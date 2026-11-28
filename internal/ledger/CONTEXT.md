@@ -52,6 +52,10 @@ _Avoid_: Unknown, misc, suspense
 One financial event, such as a purchase, a salary payment or a transfer, made of Postings that together sum to zero.
 _Avoid_: Entry, journal entry, movement
 
+**Party**:
+The person or business on the other side of a Transaction, whichever way the money moved. Typed in for cash Transactions; given by Ingestion for imported ones.
+_Avoid_: Payee, counterparty
+
 **Booking date**:
 The date the bank recorded a Transaction on the Account. It decides which month a Transaction belongs to for the Account's balance, Statement balance and Month close.
 _Avoid_: Posting date, ledger date
