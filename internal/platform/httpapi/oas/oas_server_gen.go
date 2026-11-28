@@ -11,7 +11,7 @@ type Handler interface {
 	// AcceptImportedTransaction implements acceptImportedTransaction operation.
 	//
 	// Accepts a pending Imported transaction: a balanced Ledger Transaction is recorded in the same
-	// transaction, with exactly the row's amount, dates, description and payee, between the Account and
+	// transaction, with exactly the row's amount, dates, description and Party, between the Account and
 	// `category_id`. Without `category_id`, or with the Uncategorised Category, the other side waits in
 	// Uncategorised. The Account's balance and its Transaction list reflect it immediately. An Imported
 	// transaction already Accepted gets 409 `/problems/imported-transaction-already-accepted`, and a
@@ -32,7 +32,7 @@ type Handler interface {
 	// take part in Transfers: a loan or crypto wallet Account on either side is refused.
 	//
 	// A cash counterpart gets the opposite leg, dated on the row's Transaction date, with its description
-	// and payee, and the two legs are Matched in the same transaction. With `match_transaction_id`, no
+	// and Party, and the two legs are Matched in the same transaction. With `match_transaction_id`, no
 	// cash leg is recorded: the given leg, one the cash Account already has In transit (see
 	// `listTransferSuggestions`), is Matched instead. A cash leg dated in a closed month of the cash
 	// Account gets 409 `/problems/month-closed`, naming the cash Account in `account_id`.
@@ -464,7 +464,7 @@ type Handler interface {
 	// transfer Category. A leg whose counterpart is a statement Account stays In transit until that
 	// Account's row is Accepted as a Transfer and Matched to it. A leg whose counterpart is another cash
 	// Account records that Account's leg too, with the opposite amount and the same date, description and
-	// payee, and confirms the Match between them: the response is this Account's leg, with its `match_id`.
+	// Party, and confirms the Match between them: the response is this Account's leg, with its `match_id`.
 	// Both `category_id` and `counterpart_account_id`, a counterpart that is the Account itself, isn't one
 	// of the Household's, or has another Account currency get 422 `/problems/invalid-transfer` with a
 	// `reason`. So does a date before a cash counterpart's start date (`BEFORE_START_DATE`, naming the

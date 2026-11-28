@@ -531,11 +531,13 @@ type ImportedTransactionState struct {
 	BookingDate       time.Time
 	TransactionDate   time.Time
 	// ValueDate is zero when the file has none.
-	ValueDate         time.Time
-	Amount            sharedkernel.Decimal
-	Currency          string
-	Description       string
-	Payee             string
+	ValueDate   time.Time
+	Amount      sharedkernel.Decimal
+	Currency    string
+	Description string
+	// Party is the person or business on the other side: for now, the
+	// bank's payee column.
+	Party             string
 	BankTransactionID string
 	// TransactionID is the Ledger Transaction that booked it while it is
 	// Accepted; the zero ID otherwise.
@@ -824,7 +826,7 @@ func evolveImportedTransaction(s ImportedTransactionState, e decider.Envelope[Im
 			Amount:            ev.Amount,
 			Currency:          ev.Currency,
 			Description:       ev.Description,
-			Payee:             ev.Payee,
+			Party:             ev.Payee,
 			BankTransactionID: ev.BankTransactionID,
 			Resembles:         ev.Resembles,
 		}

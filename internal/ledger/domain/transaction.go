@@ -74,7 +74,7 @@ type TransactionState struct {
 	// ValueDate is zero when unknown.
 	ValueDate   time.Time
 	Description string
-	Payee       string
+	Party       string
 	Postings    []Posting
 	// ImportedTransactionID is the Imported transaction whose Accept
 	// recorded it; the zero ID otherwise.
@@ -117,7 +117,7 @@ func (s TransactionState) CategoryID() sharedkernel.ID {
 
 // Reversal returns the command that records the reversal of this
 // Transaction, id: the opposite Postings on the same dates, with the same
-// description and payee, linked to it (ADR-0018).
+// description and Party, linked to it (ADR-0018).
 func (s TransactionState) Reversal(id sharedkernel.ID) RecordTransaction {
 	postings := make([]Posting, 0, len(s.Postings))
 	for _, p := range s.Postings {
@@ -131,7 +131,7 @@ func (s TransactionState) Reversal(id sharedkernel.ID) RecordTransaction {
 		TransactionDate: s.TransactionDate,
 		ValueDate:       s.ValueDate,
 		Description:     s.Description,
-		Payee:           s.Payee,
+		Party:           s.Party,
 		Postings:        postings,
 	}
 }
@@ -194,7 +194,7 @@ type (
 		TransactionDate       time.Time
 		ValueDate             time.Time
 		Description           string
-		Payee                 string
+		Party                 string
 		Postings              []Posting
 	}
 
@@ -241,7 +241,7 @@ type (
 		TransactionDate       string          `json:"transactiondate"`
 		ValueDate             string          `json:"valuedate,omitempty"`
 		Description           string          `json:"description"`
-		Payee                 string          `json:"payee,omitempty"`
+		Party                 string          `json:"party,omitempty"`
 		Postings              []Posting       `json:"postings"`
 	}
 
@@ -336,7 +336,7 @@ func recordTransaction(s TransactionState, c RecordTransaction) ([]TransactionEv
 		BookingDate:           c.BookingDate.Format(DateLayout),
 		TransactionDate:       transactionDate.Format(DateLayout),
 		Description:           c.Description,
-		Payee:                 c.Payee,
+		Party:                 c.Party,
 		Postings:              c.Postings,
 	}
 
@@ -492,7 +492,7 @@ func evolveTransaction(s TransactionState, e decider.Envelope[TransactionEvent])
 			s.ValueDate, _ = time.Parse(DateLayout, ev.ValueDate)
 		}
 
-		s.Description, s.Payee, s.Postings = ev.Description, ev.Payee, ev.Postings
+		s.Description, s.Party, s.Postings = ev.Description, ev.Party, ev.Postings
 		s.ImportedTransactionID, s.ReversalOf = ev.ImportedTransactionID, ev.ReversalOf
 		s.CounterpartAccountID, s.CreatedByTransfer = ev.CounterpartAccountID, ev.CreatedByTransfer
 	}

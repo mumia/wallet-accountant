@@ -31,7 +31,7 @@ http:
 docs: |-
   Accepts a pending Imported transaction: a balanced Ledger Transaction
   is recorded in the same transaction, with exactly the row's amount,
-  dates, description and payee, between the Account and `category_id`.
+  dates, description and Party, between the Account and `category_id`.
   Without `category_id`, or with the Uncategorised Category, the other
   side waits in Uncategorised. The Account's balance and its
   Transaction list reflect it immediately. An Imported transaction
@@ -60,7 +60,7 @@ docs: |-
   crypto wallet Account on either side is refused.
 
   A cash counterpart gets the opposite leg, dated on the row's
-  Transaction date, with its description and payee, and the two legs
+  Transaction date, with its description and Party, and the two legs
   are Matched in the same transaction. With `match_transaction_id`, no
   cash leg is recorded: the given leg, one the cash Account already
   has In transit (see `listTransferSuggestions`), is Matched instead.

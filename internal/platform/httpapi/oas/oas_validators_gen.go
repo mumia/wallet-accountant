@@ -496,7 +496,7 @@ func (s *CashTransactionCreation) Validate() error {
 		})
 	}
 	if err := func() error {
-		if value, ok := s.Payee.Get(); ok {
+		if value, ok := s.Party.Get(); ok {
 			if err := func() error {
 				if err := (validate.String{
 					MinLength:     0,
@@ -521,7 +521,7 @@ func (s *CashTransactionCreation) Validate() error {
 		return nil
 	}(); err != nil {
 		failures = append(failures, validate.FieldError{
-			Name:  "payee",
+			Name:  "party",
 			Error: err,
 		})
 	}

@@ -181,8 +181,8 @@ func transactionOut(d app.TransactionDetail) (*oas.Transaction, error) {
 		out.ValueDate = oas.NewOptDate(d.ValueDate)
 	}
 
-	if d.Payee != "" {
-		out.Payee = oas.NewOptString(d.Payee)
+	if d.Party != "" {
+		out.Party = oas.NewOptString(d.Party)
 	}
 
 	return out, nil

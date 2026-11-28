@@ -232,12 +232,12 @@ type ImportedBooking struct {
 	Amount              sharedkernel.Decimal
 	Currency            string
 	Description         string
-	Payee               string
+	Party               string
 }
 
 // RecordImported books an Accepted Imported transaction in the caller's
 // transaction: a Transaction between the Account and the Category, carrying
-// the row's amount, dates, description and payee and linked to it, and the
+// the row's amount, dates, description and Party and linked to it, and the
 // Account's balance and Uncategorised count for the Booking month. No
 // Category, or Uncategorised, books the other side to Uncategorised; any
 // other Internal Category is ErrInternalCategory, a Category not in the
@@ -280,7 +280,7 @@ func (t *Transactions) RecordImported(ctx context.Context, tx *eventstore.Tx, b 
 		TransactionDate:       b.TransactionDate,
 		ValueDate:             b.ValueDate,
 		Description:           b.Description,
-		Payee:                 b.Payee,
+		Party:                 b.Party,
 		Postings: []domain.Posting{
 			{AccountID: b.Account, Amount: b.Amount, Currency: b.Currency},
 			{CategoryID: category, Amount: b.Amount.Neg(), Currency: b.Currency},

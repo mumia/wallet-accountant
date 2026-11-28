@@ -18,7 +18,7 @@ type parsedRow struct {
 	TransactionDate   string  `json:"transaction_date"`
 	ValueDate         *string `json:"value_date"`
 	Description       string  `json:"description"`
-	Payee             *string `json:"payee"`
+	Party             *string `json:"party"`
 	BankTransactionID *string `json:"bank_transaction_id"`
 	Amount            money   `json:"amount"`
 }
@@ -85,7 +85,7 @@ func TestTestingAMappingOnAGoodFile(t *testing.T) {
 	first := got.Rows[0]
 	if first.Line != 2 || first.BookingDate != "2025-12-20" || first.TransactionDate != "2025-12-20" ||
 		first.Description != "Row 20" || first.Amount != (money{Amount: "-20.50", Currency: "EUR"}) ||
-		first.ValueDate != nil || first.Payee != nil || first.BankTransactionID != nil {
+		first.ValueDate != nil || first.Party != nil || first.BankTransactionID != nil {
 		t.Errorf("first row = %+v", first)
 	}
 
@@ -109,7 +109,7 @@ func TestTestingAMappingWithEveryOptionalField(t *testing.T) {
 
 	r := got.Rows[0]
 	if r.Line != 3 || r.TransactionDate != "2026-01-31" || r.ValueDate == nil || *r.ValueDate != "2026-02-02" ||
-		r.Payee == nil || *r.Payee != "Café Central" || r.BankTransactionID == nil || *r.BankTransactionID != "TX-1" ||
+		r.Party == nil || *r.Party != "Café Central" || r.BankTransactionID == nil || *r.BankTransactionID != "TX-1" ||
 		r.Amount.Amount != "-1.50" {
 		t.Errorf("row = %+v", r)
 	}

@@ -55,7 +55,7 @@ func TestMovingMoneyBetweenTwoCashAccounts(t *testing.T) {
 
 	var sent cashLeg
 	recordCash(t, app, token, household, wallet.AccountID, map[string]any{
-		"date": "2026-02-05", "amount": eur("-15.00"), "description": "To the purse", "payee": "Me",
+		"date": "2026-02-05", "amount": eur("-15.00"), "description": "To the purse", "party": "Me",
 		"counterpart_account_id": purse.AccountID,
 	}).AssertJSON(t, http.StatusCreated, &sent)
 

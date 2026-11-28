@@ -123,7 +123,7 @@ func importedBooking(b ingestionapp.Booking) ledgerapp.ImportedBooking {
 		Amount:              r.Amount,
 		Currency:            r.Currency,
 		Description:         r.Description,
-		Payee:               r.Payee,
+		Party:               r.Party,
 	}
 }
 
@@ -335,7 +335,7 @@ func (l ingestionLedger) TransferSuggestions(ctx context.Context, tx *eventstore
 		out.Legs = append(out.Legs, ingestionapp.SuggestedLeg{
 			TransactionID: d.ID, AccountID: d.AccountID, Amount: d.Amount, Currency: d.Currency,
 			BookingDate: d.BookingDate, TransactionDate: d.TransactionDate, Description: d.Description,
-			Payee: d.Payee, CategoryID: d.CategoryID, CategoryName: d.CategoryName,
+			Party: d.Party, CategoryID: d.CategoryID, CategoryName: d.CategoryName,
 			CounterpartAccountID: d.CounterpartAccountID,
 		})
 	}

@@ -733,7 +733,7 @@ type SuggestedLeg struct {
 	BookingDate          time.Time
 	TransactionDate      time.Time
 	Description          string
-	Payee                string
+	Party                string
 	CategoryID           uuid.UUID
 	CategoryName         string
 	CounterpartAccountID uuid.UUID

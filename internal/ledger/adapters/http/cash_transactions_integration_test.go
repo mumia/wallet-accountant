@@ -19,7 +19,7 @@ type transaction struct {
 	TransactionDate         string `json:"transaction_date"`
 	ValueDate               string `json:"value_date"`
 	Description             string `json:"description"`
-	Payee                   string `json:"payee"`
+	Party                   string `json:"party"`
 	CategoryID              string `json:"category_id"`
 	CategoryName            string `json:"category_name"`
 	ImportedTransactionID   string `json:"imported_transaction_id"`
@@ -64,13 +64,13 @@ func TestRecordingCashTransactions(t *testing.T) {
 
 	var coffee transaction
 	recordCash(t, app, token, household, wallet.AccountID, map[string]any{
-		"date": "2026-01-20", "amount": eur("-2.50"), "description": "Coffee", "payee": "Café Central",
+		"date": "2026-01-20", "amount": eur("-2.50"), "description": "Coffee", "party": "Café Central",
 	}).AssertJSON(t, http.StatusCreated, &coffee)
 
 	if coffee.AccountID != wallet.AccountID || coffee.Amount.Amount != "-2.50" || coffee.BookingDate != "2026-01-20" ||
 		coffee.TransactionDate != "2026-01-20" || coffee.ValueDate != "" || coffee.Description != "Coffee" ||
-		coffee.Payee != "Café Central" || coffee.CategoryName != "Uncategorised" || coffee.ImportedTransactionID != "" {
-		t.Errorf("recorded = %+v, want -2.50 on 2026-01-20, Uncategorised, with its payee", coffee)
+		coffee.Party != "Café Central" || coffee.CategoryName != "Uncategorised" || coffee.ImportedTransactionID != "" {
+		t.Errorf("recorded = %+v, want -2.50 on 2026-01-20, Uncategorised, with its Party", coffee)
 	}
 
 	// A later month than the Open month (January) is fine for cash.

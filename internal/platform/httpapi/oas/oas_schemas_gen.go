@@ -686,8 +686,8 @@ type CashTransactionCreation struct {
 	Amount Money     `json:"amount"`
 	// What it was.
 	Description string `json:"description"`
-	// Who was paid, or who paid.
-	Payee OptString `json:"payee"`
+	// The person or business on the other side, whichever way the money moved.
+	Party OptString `json:"party"`
 	// The Category on the other side, with Accept's Category rules.
 	CategoryID OptUUID `json:"category_id"`
 	// The other Account, which makes this a Transfer leg.
@@ -709,9 +709,9 @@ func (s *CashTransactionCreation) GetDescription() string {
 	return s.Description
 }
 
-// GetPayee returns the value of Payee.
-func (s *CashTransactionCreation) GetPayee() OptString {
-	return s.Payee
+// GetParty returns the value of Party.
+func (s *CashTransactionCreation) GetParty() OptString {
+	return s.Party
 }
 
 // GetCategoryID returns the value of CategoryID.
@@ -739,9 +739,9 @@ func (s *CashTransactionCreation) SetDescription(val string) {
 	s.Description = val
 }
 
-// SetPayee sets the value of Payee.
-func (s *CashTransactionCreation) SetPayee(val OptString) {
-	s.Payee = val
+// SetParty sets the value of Party.
+func (s *CashTransactionCreation) SetParty(val OptString) {
+	s.Party = val
 }
 
 // SetCategoryID sets the value of CategoryID.
@@ -1925,8 +1925,9 @@ type ImportedTransaction struct {
 	Amount    Money   `json:"amount"`
 	// The bank's description.
 	Description string `json:"description"`
-	// The payee, when the file has one.
-	Payee OptString `json:"payee"`
+	// The person or business on the other side, whichever way the money moved: for now, the bank's payee
+	// column, when the file has one.
+	Party OptString `json:"party"`
 	// The bank's own transaction ID, when the file has one.
 	BankTransactionID OptString `json:"bank_transaction_id"`
 	// The Ledger Transaction that booked it, while it is Accepted.
@@ -1984,9 +1985,9 @@ func (s *ImportedTransaction) GetDescription() string {
 	return s.Description
 }
 
-// GetPayee returns the value of Payee.
-func (s *ImportedTransaction) GetPayee() OptString {
-	return s.Payee
+// GetParty returns the value of Party.
+func (s *ImportedTransaction) GetParty() OptString {
+	return s.Party
 }
 
 // GetBankTransactionID returns the value of BankTransactionID.
@@ -2054,9 +2055,9 @@ func (s *ImportedTransaction) SetDescription(val string) {
 	s.Description = val
 }
 
-// SetPayee sets the value of Payee.
-func (s *ImportedTransaction) SetPayee(val OptString) {
-	s.Payee = val
+// SetParty sets the value of Party.
+func (s *ImportedTransaction) SetParty(val OptString) {
+	s.Party = val
 }
 
 // SetBankTransactionID sets the value of BankTransactionID.
@@ -4046,8 +4047,9 @@ type ParsedStatementRow struct {
 	ValueDate OptDate `json:"value_date"`
 	// The row's description.
 	Description string `json:"description"`
-	// The payee, when the file has one.
-	Payee OptString `json:"payee"`
+	// The person or business on the other side, whichever way the money moved: for now, the bank's payee
+	// column, when the file has one.
+	Party OptString `json:"party"`
 	// The bank's own ID for the row, when the file has one.
 	BankTransactionID OptString `json:"bank_transaction_id"`
 	Amount            Money     `json:"amount"`
@@ -4079,9 +4081,9 @@ func (s *ParsedStatementRow) GetDescription() string {
 	return s.Description
 }
 
-// GetPayee returns the value of Payee.
-func (s *ParsedStatementRow) GetPayee() OptString {
-	return s.Payee
+// GetParty returns the value of Party.
+func (s *ParsedStatementRow) GetParty() OptString {
+	return s.Party
 }
 
 // GetBankTransactionID returns the value of BankTransactionID.
@@ -4124,9 +4126,9 @@ func (s *ParsedStatementRow) SetDescription(val string) {
 	s.Description = val
 }
 
-// SetPayee sets the value of Payee.
-func (s *ParsedStatementRow) SetPayee(val OptString) {
-	s.Payee = val
+// SetParty sets the value of Party.
+func (s *ParsedStatementRow) SetParty(val OptString) {
+	s.Party = val
 }
 
 // SetBankTransactionID sets the value of BankTransactionID.
@@ -5113,8 +5115,9 @@ type Transaction struct {
 	ValueDate OptDate `json:"value_date"`
 	// The Transaction's description.
 	Description string `json:"description"`
-	// The payee, when known.
-	Payee OptString `json:"payee"`
+	// The person or business on the other side of the Transaction, whichever way the money moved, when
+	// known.
+	Party OptString `json:"party"`
 	// The Category on the other side of the Transaction.
 	CategoryID uuid.UUID `json:"category_id"`
 	// The Category's name.
@@ -5168,9 +5171,9 @@ func (s *Transaction) GetDescription() string {
 	return s.Description
 }
 
-// GetPayee returns the value of Payee.
-func (s *Transaction) GetPayee() OptString {
-	return s.Payee
+// GetParty returns the value of Party.
+func (s *Transaction) GetParty() OptString {
+	return s.Party
 }
 
 // GetCategoryID returns the value of CategoryID.
@@ -5248,9 +5251,9 @@ func (s *Transaction) SetDescription(val string) {
 	s.Description = val
 }
 
-// SetPayee sets the value of Payee.
-func (s *Transaction) SetPayee(val OptString) {
-	s.Payee = val
+// SetParty sets the value of Party.
+func (s *Transaction) SetParty(val OptString) {
+	s.Party = val
 }
 
 // SetCategoryID sets the value of CategoryID.

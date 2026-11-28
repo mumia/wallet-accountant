@@ -28,7 +28,7 @@ http:
           "currency": "EUR"
         },
         "description": "Coffee",
-        "payee": "Café Central",
+        "party": "Café Central",
         "category_id": "00000000-0000-0000-0000-000000000000",
         "counterpart_account_id": "00000000-0000-0000-0000-000000000000"
       }
@@ -57,7 +57,7 @@ docs: |-
   that Account's row is Accepted as a Transfer and Matched to it. A
   leg whose counterpart is another cash Account records that
   Account's leg too, with the opposite amount and the same date,
-  description and payee, and confirms the Match between them: the
+  description and Party, and confirms the Match between them: the
   response is this Account's leg, with its `match_id`. Both
   `category_id` and `counterpart_account_id`, a counterpart that is
   the Account itself, isn't one of the Household's, or has another

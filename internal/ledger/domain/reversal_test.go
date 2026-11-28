@@ -19,7 +19,7 @@ var (
 func coffeeRecorded() domain.TransactionEvent {
 	return domain.TransactionRecorded{
 		ImportedTransactionID: coffeeRow, BookingDate: "2026-01-20", TransactionDate: "2026-01-19",
-		ValueDate: "2026-01-21", Description: "Coffee", Payee: "Café",
+		ValueDate: "2026-01-21", Description: "Coffee", Party: "Café",
 		Postings: []domain.Posting{
 			{AccountID: mainAccount, Amount: dec("-12.30"), Currency: "EUR"},
 			{CategoryID: uncategorisedBox, Amount: dec("12.30"), Currency: "EUR"},
@@ -67,7 +67,7 @@ func TestTheReversingTransactionHasTheOppositePostings(t *testing.T) {
 		When(original.Reversal(coffeeBooked)).
 		Then(domain.TransactionRecorded{
 			ReversalOf: coffeeBooked, BookingDate: "2026-01-20", TransactionDate: "2026-01-19",
-			ValueDate: "2026-01-21", Description: "Coffee", Payee: "Café",
+			ValueDate: "2026-01-21", Description: "Coffee", Party: "Café",
 			Postings: []domain.Posting{
 				{AccountID: mainAccount, Amount: dec("12.30"), Currency: "EUR"},
 				{CategoryID: uncategorisedBox, Amount: dec("-12.30"), Currency: "EUR"},
