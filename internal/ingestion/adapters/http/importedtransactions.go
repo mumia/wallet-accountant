@@ -268,6 +268,30 @@ func (h *StatementImportHandler) KeepImportedTransaction(ctx context.Context,
 	return &out, nil
 }
 
+// bankNamesOut writes the bank's names, each left out when empty, and
+// all of them when all three are.
+func bankNamesOut(n domain.BankNames) oas.OptBankNames {
+	if n.IsZero() {
+		return oas.OptBankNames{}
+	}
+
+	var out oas.BankNames
+
+	if n.Payer != "" {
+		out.Payer = oas.NewOptString(n.Payer)
+	}
+
+	if n.Payee != "" {
+		out.Payee = oas.NewOptString(n.Payee)
+	}
+
+	if n.Merchant != "" {
+		out.Merchant = oas.NewOptString(n.Merchant)
+	}
+
+	return oas.NewOptBankNames(out)
+}
+
 // importedTransactionOut is an Imported transaction as the API writes it.
 func importedTransactionOut(i app.ImportedTransaction) (oas.ImportedTransaction, error) {
 	s := i.State
@@ -296,6 +320,8 @@ func importedTransactionOut(i app.ImportedTransaction) (oas.ImportedTransaction,
 	if s.Party != "" {
 		item.Party = oas.NewOptString(s.Party)
 	}
+
+	item.BankNames = bankNamesOut(s.Names)
 
 	if s.BankTransactionID != "" {
 		item.BankTransactionID = oas.NewOptString(s.BankTransactionID)

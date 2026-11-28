@@ -535,8 +535,10 @@ type ImportedTransactionState struct {
 	Amount      sharedkernel.Decimal
 	Currency    string
 	Description string
-	// Party is the person or business on the other side: for now, the
-	// bank's payee column.
+	// Names are the bank's names for the row, as the file gave them.
+	Names BankNames
+	// Party is the person or business on the other side, derived from
+	// Names and the amount (BankNames.Party).
 	Party             string
 	BankTransactionID string
 	// TransactionID is the Ledger Transaction that booked it while it is
@@ -565,7 +567,7 @@ type (
 		Amount            sharedkernel.Decimal
 		Currency          string
 		Description       string
-		Payee             string
+		Names             BankNames
 		BankTransactionID string
 		Resembles         sharedkernel.ID
 	}
@@ -610,7 +612,9 @@ type (
 	// TransactionImported is recorded when a row becomes an Imported
 	// transaction: pending, or a Suspected duplicate when it Resembles an
 	// earlier one. Dates are written YYYY-MM-DD; ValueDate is empty when the
-	// file has none.
+	// file has none. Payer, Payee and Merchant are the bank's names as the
+	// file gave them; the derived Party is not recorded, so a change to the
+	// rule never contradicts history.
 	TransactionImported struct {
 		StatementImportID sharedkernel.ID      `json:"statementimportid"`
 		AccountID         sharedkernel.ID      `json:"accountid"`
@@ -621,7 +625,9 @@ type (
 		Amount            sharedkernel.Decimal `json:"amount"`
 		Currency          string               `json:"currency"`
 		Description       string               `json:"description"`
+		Payer             string               `json:"payer,omitempty"`
 		Payee             string               `json:"payee,omitempty"`
+		Merchant          string               `json:"merchant,omitempty"`
 		BankTransactionID string               `json:"banktransactionid,omitempty"`
 		Resembles         sharedkernel.ID      `json:"resembles,omitzero"`
 	}
@@ -711,7 +717,9 @@ func importRow(s ImportedTransactionState, c ImportRow) ([]ImportedTransactionEv
 		Amount:            c.Amount,
 		Currency:          currency.Code(),
 		Description:       c.Description,
-		Payee:             c.Payee,
+		Payer:             c.Names.Payer,
+		Payee:             c.Names.Payee,
+		Merchant:          c.Names.Merchant,
 		BankTransactionID: c.BankTransactionID,
 		Resembles:         c.Resembles,
 	}
@@ -826,10 +834,11 @@ func evolveImportedTransaction(s ImportedTransactionState, e decider.Envelope[Im
 			Amount:            ev.Amount,
 			Currency:          ev.Currency,
 			Description:       ev.Description,
-			Party:             ev.Payee,
+			Names:             BankNames{Payer: ev.Payer, Payee: ev.Payee, Merchant: ev.Merchant},
 			BankTransactionID: ev.BankTransactionID,
 			Resembles:         ev.Resembles,
 		}
+		s.Party = s.Names.Party(s.Amount)
 
 		if ev.Resembles != sharedkernel.NilID {
 			s.State = ImportedSuspectedDuplicate

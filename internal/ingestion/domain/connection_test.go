@@ -278,6 +278,20 @@ func TestInvalidMappings(t *testing.T) {
 		"same position twice": {
 			debitCreditMapping, func(m *domain.CSVMapping) { m.Payee = domain.Column{Position: 3} }, domain.ErrColumnUsedTwice,
 		},
+		"payer and payee in one column": {
+			signedMapping, func(m *domain.CSVMapping) {
+				m.Payer, m.Payee = domain.Column{Header: "Name"}, domain.Column{Header: " name"}
+			}, domain.ErrColumnUsedTwice,
+		},
+		"merchant in the description's column": {
+			signedMapping, func(m *domain.CSVMapping) { m.Merchant = domain.Column{Header: "Description"} }, domain.ErrColumnUsedTwice,
+		},
+		"payer header without a header row": {
+			debitCreditMapping, func(m *domain.CSVMapping) { m.Payer = domain.Column{Header: "Payer"} }, domain.ErrInvalidCSVMapping,
+		},
+		"negative merchant position": {
+			debitCreditMapping, func(m *domain.CSVMapping) { m.Merchant = domain.Column{Position: -1} }, domain.ErrInvalidCSVMapping,
+		},
 		"header without a header row": {
 			debitCreditMapping, func(m *domain.CSVMapping) { m.Payee = domain.Column{Header: "Payee"} }, domain.ErrInvalidCSVMapping,
 		},

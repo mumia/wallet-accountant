@@ -1710,6 +1710,103 @@ func (s *AddAccountUnprocessableEntity) UnmarshalJSON(data []byte) error {
 }
 
 // Encode implements json.Marshaler.
+func (s *BankNames) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *BankNames) encodeFields(e *jx.Encoder) {
+	{
+		if s.Payer.Set {
+			e.FieldStart("payer")
+			s.Payer.Encode(e)
+		}
+	}
+	{
+		if s.Payee.Set {
+			e.FieldStart("payee")
+			s.Payee.Encode(e)
+		}
+	}
+	{
+		if s.Merchant.Set {
+			e.FieldStart("merchant")
+			s.Merchant.Encode(e)
+		}
+	}
+}
+
+var jsonFieldsNameOfBankNames = [3]string{
+	0: "payer",
+	1: "payee",
+	2: "merchant",
+}
+
+// Decode decodes BankNames from json.
+func (s *BankNames) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode BankNames to nil")
+	}
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "payer":
+			if err := func() error {
+				s.Payer.Reset()
+				if err := s.Payer.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"payer\"")
+			}
+		case "payee":
+			if err := func() error {
+				s.Payee.Reset()
+				if err := s.Payee.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"payee\"")
+			}
+		case "merchant":
+			if err := func() error {
+				s.Merchant.Reset()
+				if err := s.Merchant.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"merchant\"")
+			}
+		default:
+			return d.Skip()
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode BankNames")
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *BankNames) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *BankNames) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
 func (s *CashTransactionCreation) Encode(e *jx.Encoder) {
 	e.ObjStart()
 	s.encodeFields(e)
@@ -4685,9 +4782,21 @@ func (s *CsvColumns) encodeFields(e *jx.Encoder) {
 		}
 	}
 	{
+		if s.Payer.Set {
+			e.FieldStart("payer")
+			s.Payer.Encode(e)
+		}
+	}
+	{
 		if s.Payee.Set {
 			e.FieldStart("payee")
 			s.Payee.Encode(e)
+		}
+	}
+	{
+		if s.Merchant.Set {
+			e.FieldStart("merchant")
+			s.Merchant.Encode(e)
 		}
 	}
 	{
@@ -4704,17 +4813,19 @@ func (s *CsvColumns) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfCsvColumns = [10]string{
-	0: "booking_date",
-	1: "description",
-	2: "amount",
-	3: "debit",
-	4: "credit",
-	5: "transaction_date",
-	6: "value_date",
-	7: "payee",
-	8: "bank_transaction_id",
-	9: "balance",
+var jsonFieldsNameOfCsvColumns = [12]string{
+	0:  "booking_date",
+	1:  "description",
+	2:  "amount",
+	3:  "debit",
+	4:  "credit",
+	5:  "transaction_date",
+	6:  "value_date",
+	7:  "payer",
+	8:  "payee",
+	9:  "merchant",
+	10: "bank_transaction_id",
+	11: "balance",
 }
 
 // Decode decodes CsvColumns from json.
@@ -4795,6 +4906,16 @@ func (s *CsvColumns) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"value_date\"")
 			}
+		case "payer":
+			if err := func() error {
+				s.Payer.Reset()
+				if err := s.Payer.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"payer\"")
+			}
 		case "payee":
 			if err := func() error {
 				s.Payee.Reset()
@@ -4804,6 +4925,16 @@ func (s *CsvColumns) Decode(d *jx.Decoder) error {
 				return nil
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"payee\"")
+			}
+		case "merchant":
+			if err := func() error {
+				s.Merchant.Reset()
+				if err := s.Merchant.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"merchant\"")
 			}
 		case "bank_transaction_id":
 			if err := func() error {
@@ -6679,6 +6810,12 @@ func (s *ImportedTransaction) encodeFields(e *jx.Encoder) {
 		}
 	}
 	{
+		if s.BankNames.Set {
+			e.FieldStart("bank_names")
+			s.BankNames.Encode(e)
+		}
+	}
+	{
 		if s.BankTransactionID.Set {
 			e.FieldStart("bank_transaction_id")
 			s.BankTransactionID.Encode(e)
@@ -6698,7 +6835,7 @@ func (s *ImportedTransaction) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfImportedTransaction = [14]string{
+var jsonFieldsNameOfImportedTransaction = [15]string{
 	0:  "imported_transaction_id",
 	1:  "statement_import_id",
 	2:  "account_id",
@@ -6710,9 +6847,10 @@ var jsonFieldsNameOfImportedTransaction = [14]string{
 	8:  "amount",
 	9:  "description",
 	10: "party",
-	11: "bank_transaction_id",
-	12: "transaction_id",
-	13: "resembles",
+	11: "bank_names",
+	12: "bank_transaction_id",
+	13: "transaction_id",
+	14: "resembles",
 }
 
 // Decode decodes ImportedTransaction from json.
@@ -6849,6 +6987,16 @@ func (s *ImportedTransaction) Decode(d *jx.Decoder) error {
 				return nil
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"party\"")
+			}
+		case "bank_names":
+			if err := func() error {
+				s.BankNames.Reset()
+				if err := s.BankNames.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"bank_names\"")
 			}
 		case "bank_transaction_id":
 			if err := func() error {
@@ -11035,6 +11183,39 @@ func (s *OpeningRecount) UnmarshalJSON(data []byte) error {
 	return s.Decode(d)
 }
 
+// Encode encodes BankNames as json.
+func (o OptBankNames) Encode(e *jx.Encoder) {
+	if !o.Set {
+		return
+	}
+	o.Value.Encode(e)
+}
+
+// Decode decodes BankNames from json.
+func (o *OptBankNames) Decode(d *jx.Decoder) error {
+	if o == nil {
+		return errors.New("invalid: unable to decode OptBankNames to nil")
+	}
+	o.Set = true
+	if err := o.Value.Decode(d); err != nil {
+		return err
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s OptBankNames) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *OptBankNames) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
 // Encode encodes bool as json.
 func (o OptBool) Encode(e *jx.Encoder) {
 	if !o.Set {
@@ -11664,6 +11845,12 @@ func (s *ParsedStatementRow) encodeFields(e *jx.Encoder) {
 		}
 	}
 	{
+		if s.BankNames.Set {
+			e.FieldStart("bank_names")
+			s.BankNames.Encode(e)
+		}
+	}
+	{
 		if s.BankTransactionID.Set {
 			e.FieldStart("bank_transaction_id")
 			s.BankTransactionID.Encode(e)
@@ -11681,16 +11868,17 @@ func (s *ParsedStatementRow) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfParsedStatementRow = [9]string{
+var jsonFieldsNameOfParsedStatementRow = [10]string{
 	0: "line",
 	1: "booking_date",
 	2: "transaction_date",
 	3: "value_date",
 	4: "description",
 	5: "party",
-	6: "bank_transaction_id",
-	7: "amount",
-	8: "balance",
+	6: "bank_names",
+	7: "bank_transaction_id",
+	8: "amount",
+	9: "balance",
 }
 
 // Decode decodes ParsedStatementRow from json.
@@ -11770,6 +11958,16 @@ func (s *ParsedStatementRow) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"party\"")
 			}
+		case "bank_names":
+			if err := func() error {
+				s.BankNames.Reset()
+				if err := s.BankNames.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"bank_names\"")
+			}
 		case "bank_transaction_id":
 			if err := func() error {
 				s.BankTransactionID.Reset()
@@ -11781,7 +11979,7 @@ func (s *ParsedStatementRow) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"bank_transaction_id\"")
 			}
 		case "amount":
-			requiredBitSet[0] |= 1 << 7
+			requiredBitSet[1] |= 1 << 0
 			if err := func() error {
 				if err := s.Amount.Decode(d); err != nil {
 					return err
@@ -11810,8 +12008,8 @@ func (s *ParsedStatementRow) Decode(d *jx.Decoder) error {
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [2]uint8{
-		0b10010111,
-		0b00000000,
+		0b00010111,
+		0b00000001,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.

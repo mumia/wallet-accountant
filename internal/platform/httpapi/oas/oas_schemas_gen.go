@@ -652,6 +652,48 @@ type AddAccountUnprocessableEntity Problem
 
 func (*AddAccountUnprocessableEntity) addAccountRes() {}
 
+// The names exactly as the bank's file gave them, trimmed; each is absent when the file has no such
+// column or the cell is blank, and the whole object is absent when all three are.
+// Ref: #/components/schemas/BankNames
+type BankNames struct {
+	// Who paid, from the mapping's `payer` column.
+	Payer OptString `json:"payer"`
+	// Who was paid, from the mapping's `payee` column.
+	Payee OptString `json:"payee"`
+	// The shop or business, from the mapping's `merchant` column.
+	Merchant OptString `json:"merchant"`
+}
+
+// GetPayer returns the value of Payer.
+func (s *BankNames) GetPayer() OptString {
+	return s.Payer
+}
+
+// GetPayee returns the value of Payee.
+func (s *BankNames) GetPayee() OptString {
+	return s.Payee
+}
+
+// GetMerchant returns the value of Merchant.
+func (s *BankNames) GetMerchant() OptString {
+	return s.Merchant
+}
+
+// SetPayer sets the value of Payer.
+func (s *BankNames) SetPayer(val OptString) {
+	s.Payer = val
+}
+
+// SetPayee sets the value of Payee.
+func (s *BankNames) SetPayee(val OptString) {
+	s.Payee = val
+}
+
+// SetMerchant sets the value of Merchant.
+func (s *BankNames) SetMerchant(val OptString) {
+	s.Merchant = val
+}
+
 type BearerAuth struct {
 	Token string
 	Roles []string
@@ -1305,6 +1347,11 @@ func (s *CsvColumn) SetPosition(val OptInt32) {
 // it out; it lets every import check its Export balance against the file. It is read with the
 // mapping's decimal and thousands separators, within the Account currency's decimal places, and a row
 // whose balance isn't a number is an unreadable row.
+//
+// `payer`, `payee` and `merchant` are the names the bank puts on a row, each optional, in any
+// combination: who paid, who was paid, and the shop a card payment was made at. Each is kept as the
+// file gave it, trimmed, and the row's Party is derived from them: the merchant; then the payee for
+// money out (a zero amount included) or the payer for money in; then the other of the two.
 // Ref: #/components/schemas/CsvColumns
 type CsvColumns struct {
 	BookingDate       OptCsvColumn `json:"booking_date"`
@@ -1314,7 +1361,9 @@ type CsvColumns struct {
 	Credit            OptCsvColumn `json:"credit"`
 	TransactionDate   OptCsvColumn `json:"transaction_date"`
 	ValueDate         OptCsvColumn `json:"value_date"`
+	Payer             OptCsvColumn `json:"payer"`
 	Payee             OptCsvColumn `json:"payee"`
+	Merchant          OptCsvColumn `json:"merchant"`
 	BankTransactionID OptCsvColumn `json:"bank_transaction_id"`
 	Balance           OptCsvColumn `json:"balance"`
 }
@@ -1354,9 +1403,19 @@ func (s *CsvColumns) GetValueDate() OptCsvColumn {
 	return s.ValueDate
 }
 
+// GetPayer returns the value of Payer.
+func (s *CsvColumns) GetPayer() OptCsvColumn {
+	return s.Payer
+}
+
 // GetPayee returns the value of Payee.
 func (s *CsvColumns) GetPayee() OptCsvColumn {
 	return s.Payee
+}
+
+// GetMerchant returns the value of Merchant.
+func (s *CsvColumns) GetMerchant() OptCsvColumn {
+	return s.Merchant
 }
 
 // GetBankTransactionID returns the value of BankTransactionID.
@@ -1404,9 +1463,19 @@ func (s *CsvColumns) SetValueDate(val OptCsvColumn) {
 	s.ValueDate = val
 }
 
+// SetPayer sets the value of Payer.
+func (s *CsvColumns) SetPayer(val OptCsvColumn) {
+	s.Payer = val
+}
+
 // SetPayee sets the value of Payee.
 func (s *CsvColumns) SetPayee(val OptCsvColumn) {
 	s.Payee = val
+}
+
+// SetMerchant sets the value of Merchant.
+func (s *CsvColumns) SetMerchant(val OptCsvColumn) {
+	s.Merchant = val
 }
 
 // SetBankTransactionID sets the value of BankTransactionID.
@@ -1421,8 +1490,9 @@ func (s *CsvColumns) SetBalance(val OptCsvColumn) {
 
 // How a bank lays out its statement CSV. Booking date, description and the amount (one signed column,
 // or debit and credit columns) are required; Transaction date (defaulting to the Booking date), Value
-// date, payee and bank transaction ID are optional. Every field is validated together when the mapping
-// is saved, so the properties the mapping needs are checked there rather than by the schema.
+// date, the bank's payer, payee and merchant names, and bank transaction ID are optional. Every field
+// is validated together when the mapping is saved, so the properties the mapping needs are checked
+// there rather than by the schema.
 // Ref: #/components/schemas/CsvMapping
 type CsvMapping struct {
 	// How the file's bytes are decoded into text, before it is parsed; absent means `UTF_8`. A UTF-8 byte
@@ -1925,9 +1995,10 @@ type ImportedTransaction struct {
 	Amount    Money   `json:"amount"`
 	// The bank's description.
 	Description string `json:"description"`
-	// The person or business on the other side, whichever way the money moved: for now, the bank's payee
-	// column, when the file has one.
-	Party OptString `json:"party"`
+	// The person or business on the other side, whichever way the money moved, derived from `bank_names`:
+	// the merchant; then the payee for money out or the payer for money in; then the other of the two.
+	Party     OptString    `json:"party"`
+	BankNames OptBankNames `json:"bank_names"`
 	// The bank's own transaction ID, when the file has one.
 	BankTransactionID OptString `json:"bank_transaction_id"`
 	// The Ledger Transaction that booked it, while it is Accepted.
@@ -1988,6 +2059,11 @@ func (s *ImportedTransaction) GetDescription() string {
 // GetParty returns the value of Party.
 func (s *ImportedTransaction) GetParty() OptString {
 	return s.Party
+}
+
+// GetBankNames returns the value of BankNames.
+func (s *ImportedTransaction) GetBankNames() OptBankNames {
+	return s.BankNames
 }
 
 // GetBankTransactionID returns the value of BankTransactionID.
@@ -2058,6 +2134,11 @@ func (s *ImportedTransaction) SetDescription(val string) {
 // SetParty sets the value of Party.
 func (s *ImportedTransaction) SetParty(val OptString) {
 	s.Party = val
+}
+
+// SetBankNames sets the value of BankNames.
+func (s *ImportedTransaction) SetBankNames(val OptBankNames) {
+	s.BankNames = val
 }
 
 // SetBankTransactionID sets the value of BankTransactionID.
@@ -3229,6 +3310,52 @@ func (s *OpeningRecount) SetOpeningCountConfirmation(val Money) {
 	s.OpeningCountConfirmation = val
 }
 
+// NewOptBankNames returns new OptBankNames with value set to v.
+func NewOptBankNames(v BankNames) OptBankNames {
+	return OptBankNames{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptBankNames is optional BankNames.
+type OptBankNames struct {
+	Value BankNames
+	Set   bool
+}
+
+// IsSet returns true if OptBankNames was set.
+func (o OptBankNames) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptBankNames) Reset() {
+	var v BankNames
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptBankNames) SetTo(v BankNames) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptBankNames) Get() (v BankNames, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptBankNames) Or(d BankNames) BankNames {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptBool returns new OptBool with value set to v.
 func NewOptBool(v bool) OptBool {
 	return OptBool{
@@ -4047,9 +4174,10 @@ type ParsedStatementRow struct {
 	ValueDate OptDate `json:"value_date"`
 	// The row's description.
 	Description string `json:"description"`
-	// The person or business on the other side, whichever way the money moved: for now, the bank's payee
-	// column, when the file has one.
-	Party OptString `json:"party"`
+	// The person or business on the other side, whichever way the money moved, derived from `bank_names`:
+	// the merchant; then the payee for money out or the payer for money in; then the other of the two.
+	Party     OptString    `json:"party"`
+	BankNames OptBankNames `json:"bank_names"`
 	// The bank's own ID for the row, when the file has one.
 	BankTransactionID OptString `json:"bank_transaction_id"`
 	Amount            Money     `json:"amount"`
@@ -4084,6 +4212,11 @@ func (s *ParsedStatementRow) GetDescription() string {
 // GetParty returns the value of Party.
 func (s *ParsedStatementRow) GetParty() OptString {
 	return s.Party
+}
+
+// GetBankNames returns the value of BankNames.
+func (s *ParsedStatementRow) GetBankNames() OptBankNames {
+	return s.BankNames
 }
 
 // GetBankTransactionID returns the value of BankTransactionID.
@@ -4129,6 +4262,11 @@ func (s *ParsedStatementRow) SetDescription(val string) {
 // SetParty sets the value of Party.
 func (s *ParsedStatementRow) SetParty(val OptString) {
 	s.Party = val
+}
+
+// SetBankNames sets the value of BankNames.
+func (s *ParsedStatementRow) SetBankNames(val OptBankNames) {
+	s.BankNames = val
 }
 
 // SetBankTransactionID sets the value of BankTransactionID.

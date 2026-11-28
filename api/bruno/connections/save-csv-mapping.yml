@@ -61,7 +61,15 @@ http:
             "header": "Amount",
             "position": 3
           },
+          "payer": {
+            "header": "Amount",
+            "position": 3
+          },
           "payee": {
+            "header": "Amount",
+            "position": 3
+          },
+          "merchant": {
             "header": "Amount",
             "position": 3
           },
