@@ -35,12 +35,12 @@ func (TransactionFolds) Load(ctx context.Context, tx *eventstore.Tx, id uuid.UUI
 		match     *uuid.UUID
 	)
 
-	err := tx.QueryRow(ctx, `SELECT opening_balance, booking_date, transaction_date, value_date, description, payee,
+	err := tx.QueryRow(ctx, `SELECT opening_balance, booking_date, transaction_date, value_date, description, party,
 		postings, imported_transaction_id, reversal_of_transaction_id, reversed_by_transaction_id, version,
 		schema_version, counterpart_account_id, created_by_transfer, match_id
 		FROM ledger_transactions WHERE household_id = $1 AND id = $2`, tx.HouseholdID(), id).
 		Scan(&f.State.OpeningBalance, &f.State.BookingDate, &f.State.TransactionDate, &valueDate,
-			&f.State.Description, &f.State.Payee, &postings, &imported, &of, &by, &f.Version, &f.SchemaVersion,
+			&f.State.Description, &f.State.Party, &postings, &imported, &of, &by, &f.Version, &f.SchemaVersion,
 			&other, &f.State.CreatedByTransfer, &match)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return eventstore.Fold[domain.TransactionState]{}, false, nil
@@ -103,12 +103,12 @@ func (TransactionFolds) Save(ctx context.Context, tx *eventstore.Tx, id uuid.UUI
 	}
 
 	args := []any{
-		tx.HouseholdID(), id, s.OpeningBalance, s.BookingDate, s.TransactionDate, valueDate, s.Description, s.Payee,
+		tx.HouseholdID(), id, s.OpeningBalance, s.BookingDate, s.TransactionDate, valueDate, s.Description, s.Party,
 		postings, f.Version, f.SchemaVersion, imported, optionalID(s.ReversalOf), optionalID(s.ReversedBy),
 		optionalID(s.CounterpartAccountID), s.CreatedByTransfer, optionalID(s.MatchID),
 	}
 	q := `INSERT INTO ledger_transactions (household_id, id, opening_balance, booking_date, transaction_date, value_date,
-	          description, payee, postings, version, schema_version, imported_transaction_id,
+	          description, party, postings, version, schema_version, imported_transaction_id,
 	          reversal_of_transaction_id, reversed_by_transaction_id, counterpart_account_id, created_by_transfer,
 	          match_id)
 	      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)
@@ -117,7 +117,7 @@ func (TransactionFolds) Save(ctx context.Context, tx *eventstore.Tx, id uuid.UUI
 	if expected != 0 {
 		args = append(args, expected)
 		q = `UPDATE ledger_transactions SET opening_balance = $3, booking_date = $4, transaction_date = $5,
-		         value_date = $6, description = $7, payee = $8, postings = $9, version = $10, schema_version = $11,
+		         value_date = $6, description = $7, party = $8, postings = $9, version = $10, schema_version = $11,
 		         imported_transaction_id = $12, reversal_of_transaction_id = $13, reversed_by_transaction_id = $14,
 		         counterpart_account_id = $15, created_by_transfer = $16, match_id = $17
 		     WHERE household_id = $1 AND id = $2 AND version = $18`

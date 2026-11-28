@@ -293,8 +293,8 @@ func importedTransactionOut(i app.ImportedTransaction) (oas.ImportedTransaction,
 		item.ValueDate = oas.NewOptDate(s.ValueDate)
 	}
 
-	if s.Payee != "" {
-		item.Payee = oas.NewOptString(s.Payee)
+	if s.Party != "" {
+		item.Party = oas.NewOptString(s.Party)
 	}
 
 	if s.BankTransactionID != "" {

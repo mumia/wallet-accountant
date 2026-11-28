@@ -41,7 +41,7 @@ func TestImportedTransactionsAreIsolatedByRowLevelSecurity(t *testing.T) {
 		Name: "imported_transactions",
 		Insert: func(ctx context.Context, tx pgx.Tx, household uuid.UUID) error {
 			_, err := tx.Exec(ctx, `INSERT INTO imported_transactions (household_id, id, statement_import_id, account_id,
-				state, line, booking_date, transaction_date, amount, currency, description, payee, bank_transaction_id,
+				state, line, booking_date, transaction_date, amount, currency, description, party, bank_transaction_id,
 				version, schema_version)
 				VALUES ($1, $2, $3, $4, 'pending', 2, '2026-01-02', '2026-01-02', -1.50, 'EUR', 'Coffee', '', '', 1, 1)`,
 				household, uuid.New(), uuid.New(), uuid.New())

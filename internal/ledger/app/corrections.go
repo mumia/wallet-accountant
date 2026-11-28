@@ -26,7 +26,7 @@ type TransactionDetail struct {
 	TransactionDate       time.Time
 	ValueDate             time.Time
 	Description           string
-	Payee                 string
+	Party                 string
 	CategoryID            uuid.UUID
 	CategoryName          string
 	ImportedTransactionID uuid.UUID
@@ -385,7 +385,7 @@ func (t *Transactions) detail(ctx context.Context, tx *eventstore.Tx, id uuid.UU
 		TransactionDate:       s.TransactionDate,
 		ValueDate:             s.ValueDate,
 		Description:           s.Description,
-		Payee:                 s.Payee,
+		Party:                 s.Party,
 		CategoryID:            s.CategoryID(),
 		ImportedTransactionID: s.ImportedTransactionID,
 		ReversalOf:            s.ReversalOf,

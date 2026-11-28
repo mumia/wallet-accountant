@@ -38,7 +38,7 @@ func TestLedgerTransactionsAreIsolatedByRowLevelSecurity(t *testing.T) {
 		Name: "ledger_transactions",
 		Insert: func(ctx context.Context, tx pgx.Tx, household uuid.UUID) error {
 			_, err := tx.Exec(ctx, `INSERT INTO ledger_transactions (household_id, id, opening_balance, booking_date,
-				transaction_date, description, payee, postings, version, schema_version)
+				transaction_date, description, party, postings, version, schema_version)
 				VALUES ($1, $2, true, '2026-01-01', '2026-01-01', 'Opening balance', '', '[]', 1, 1)`, household, uuid.New())
 
 			return err

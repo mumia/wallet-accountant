@@ -21,7 +21,7 @@ type transaction struct {
 	TransactionDate         string `json:"transaction_date"`
 	ValueDate               string `json:"value_date"`
 	Description             string `json:"description"`
-	Payee                   string `json:"payee"`
+	Party                   string `json:"party"`
 	CategoryID              string `json:"category_id"`
 	CategoryName            string `json:"category_name"`
 	ImportedTransactionID   string `json:"imported_transaction_id"`

@@ -19,7 +19,7 @@ var (
 )
 
 // An Accepted Imported transaction is recorded with its amount, dates,
-// description and payee exactly, and links back to it (spec story 51a).
+// description and Party exactly, and links back to it (spec story 51a).
 func TestRecordingAnAcceptedImportedTransaction(t *testing.T) {
 	t.Parallel()
 
@@ -30,7 +30,7 @@ func TestRecordingAnAcceptedImportedTransaction(t *testing.T) {
 			TransactionDate:       jan20.AddDate(0, 0, -1),
 			ValueDate:             jan20.AddDate(0, 0, 1),
 			Description:           "Coffee",
-			Payee:                 "Café",
+			Party:                 "Café",
 			Postings: []domain.Posting{
 				{AccountID: mainAccount, Amount: dec("-12.30"), Currency: "EUR"},
 				{CategoryID: eatingOutBucket, Amount: dec("12.30"), Currency: "EUR"},
@@ -42,7 +42,7 @@ func TestRecordingAnAcceptedImportedTransaction(t *testing.T) {
 			TransactionDate:       "2026-01-19",
 			ValueDate:             "2026-01-21",
 			Description:           "Coffee",
-			Payee:                 "Café",
+			Party:                 "Café",
 			Postings: []domain.Posting{
 				{AccountID: mainAccount, Amount: dec("-12.30"), Currency: "EUR"},
 				{CategoryID: eatingOutBucket, Amount: dec("12.30"), Currency: "EUR"},
@@ -51,14 +51,14 @@ func TestRecordingAnAcceptedImportedTransaction(t *testing.T) {
 
 	s := decidertest.Given(t, domain.Transaction, domain.TransactionEvent(domain.TransactionRecorded{
 		ImportedTransactionID: coffeeRow, BookingDate: "2026-01-20", TransactionDate: "2026-01-19",
-		Description: "Coffee", Payee: "Café",
+		Description: "Coffee", Party: "Café",
 		Postings: []domain.Posting{
 			{AccountID: mainAccount, Amount: dec("-12.30"), Currency: "EUR"},
 			{CategoryID: eatingOutBucket, Amount: dec("12.30"), Currency: "EUR"},
 		},
 	})).State()
 
-	if s.ImportedTransactionID != coffeeRow || s.Payee != "Café" {
+	if s.ImportedTransactionID != coffeeRow || s.Party != "Café" {
 		t.Errorf("state = %+v, want it linked to its Imported transaction", s)
 	}
 }

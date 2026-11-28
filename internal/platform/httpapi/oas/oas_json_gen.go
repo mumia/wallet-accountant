@@ -1731,9 +1731,9 @@ func (s *CashTransactionCreation) encodeFields(e *jx.Encoder) {
 		e.Str(s.Description)
 	}
 	{
-		if s.Payee.Set {
-			e.FieldStart("payee")
-			s.Payee.Encode(e)
+		if s.Party.Set {
+			e.FieldStart("party")
+			s.Party.Encode(e)
 		}
 	}
 	{
@@ -1754,7 +1754,7 @@ var jsonFieldsNameOfCashTransactionCreation = [6]string{
 	0: "date",
 	1: "amount",
 	2: "description",
-	3: "payee",
+	3: "party",
 	4: "category_id",
 	5: "counterpart_account_id",
 }
@@ -1802,15 +1802,15 @@ func (s *CashTransactionCreation) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"description\"")
 			}
-		case "payee":
+		case "party":
 			if err := func() error {
-				s.Payee.Reset()
-				if err := s.Payee.Decode(d); err != nil {
+				s.Party.Reset()
+				if err := s.Party.Decode(d); err != nil {
 					return err
 				}
 				return nil
 			}(); err != nil {
-				return errors.Wrap(err, "decode field \"payee\"")
+				return errors.Wrap(err, "decode field \"party\"")
 			}
 		case "category_id":
 			if err := func() error {
@@ -6673,9 +6673,9 @@ func (s *ImportedTransaction) encodeFields(e *jx.Encoder) {
 		e.Str(s.Description)
 	}
 	{
-		if s.Payee.Set {
-			e.FieldStart("payee")
-			s.Payee.Encode(e)
+		if s.Party.Set {
+			e.FieldStart("party")
+			s.Party.Encode(e)
 		}
 	}
 	{
@@ -6709,7 +6709,7 @@ var jsonFieldsNameOfImportedTransaction = [14]string{
 	7:  "value_date",
 	8:  "amount",
 	9:  "description",
-	10: "payee",
+	10: "party",
 	11: "bank_transaction_id",
 	12: "transaction_id",
 	13: "resembles",
@@ -6840,15 +6840,15 @@ func (s *ImportedTransaction) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"description\"")
 			}
-		case "payee":
+		case "party":
 			if err := func() error {
-				s.Payee.Reset()
-				if err := s.Payee.Decode(d); err != nil {
+				s.Party.Reset()
+				if err := s.Party.Decode(d); err != nil {
 					return err
 				}
 				return nil
 			}(); err != nil {
-				return errors.Wrap(err, "decode field \"payee\"")
+				return errors.Wrap(err, "decode field \"party\"")
 			}
 		case "bank_transaction_id":
 			if err := func() error {
@@ -11658,9 +11658,9 @@ func (s *ParsedStatementRow) encodeFields(e *jx.Encoder) {
 		e.Str(s.Description)
 	}
 	{
-		if s.Payee.Set {
-			e.FieldStart("payee")
-			s.Payee.Encode(e)
+		if s.Party.Set {
+			e.FieldStart("party")
+			s.Party.Encode(e)
 		}
 	}
 	{
@@ -11687,7 +11687,7 @@ var jsonFieldsNameOfParsedStatementRow = [9]string{
 	2: "transaction_date",
 	3: "value_date",
 	4: "description",
-	5: "payee",
+	5: "party",
 	6: "bank_transaction_id",
 	7: "amount",
 	8: "balance",
@@ -11760,15 +11760,15 @@ func (s *ParsedStatementRow) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"description\"")
 			}
-		case "payee":
+		case "party":
 			if err := func() error {
-				s.Payee.Reset()
-				if err := s.Payee.Decode(d); err != nil {
+				s.Party.Reset()
+				if err := s.Party.Decode(d); err != nil {
 					return err
 				}
 				return nil
 			}(); err != nil {
-				return errors.Wrap(err, "decode field \"payee\"")
+				return errors.Wrap(err, "decode field \"party\"")
 			}
 		case "bank_transaction_id":
 			if err := func() error {
@@ -14529,9 +14529,9 @@ func (s *Transaction) encodeFields(e *jx.Encoder) {
 		e.Str(s.Description)
 	}
 	{
-		if s.Payee.Set {
-			e.FieldStart("payee")
-			s.Payee.Encode(e)
+		if s.Party.Set {
+			e.FieldStart("party")
+			s.Party.Encode(e)
 		}
 	}
 	{
@@ -14588,7 +14588,7 @@ var jsonFieldsNameOfTransaction = [16]string{
 	4:  "transaction_date",
 	5:  "value_date",
 	6:  "description",
-	7:  "payee",
+	7:  "party",
 	8:  "category_id",
 	9:  "category_name",
 	10: "imported_transaction_id",
@@ -14688,15 +14688,15 @@ func (s *Transaction) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"description\"")
 			}
-		case "payee":
+		case "party":
 			if err := func() error {
-				s.Payee.Reset()
-				if err := s.Payee.Decode(d); err != nil {
+				s.Party.Reset()
+				if err := s.Party.Decode(d); err != nil {
 					return err
 				}
 				return nil
 			}(); err != nil {
-				return errors.Wrap(err, "decode field \"payee\"")
+				return errors.Wrap(err, "decode field \"party\"")
 			}
 		case "category_id":
 			requiredBitSet[1] |= 1 << 0

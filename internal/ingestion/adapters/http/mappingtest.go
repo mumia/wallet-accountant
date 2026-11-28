@@ -104,7 +104,7 @@ func parsedRowsOut(rows []domain.StatementRow, currency string, hasBalance bool)
 		}
 
 		if r.Payee != "" {
-			row.Payee = oas.NewOptString(r.Payee)
+			row.Party = oas.NewOptString(r.Payee)
 		}
 
 		if r.BankTransactionID != "" {

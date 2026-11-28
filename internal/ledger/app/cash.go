@@ -192,7 +192,7 @@ func (t *Transactions) RecountOpening(ctx context.Context, tx *eventstore.Tx, ac
 
 // CashTransaction is a cash payment or receipt a member records by hand:
 // one date, a signed amount in the Account currency, a description, an
-// optional payee, and the Category on the other side (nil for
+// optional Party, and the Category on the other side (nil for
 // Uncategorised).
 type CashTransaction struct {
 	Account     uuid.UUID
@@ -200,7 +200,7 @@ type CashTransaction struct {
 	Amount      sharedkernel.Decimal
 	Currency    string
 	Description string
-	Payee       string
+	Party       string
 	Category    *uuid.UUID
 	// Counterpart makes it a Transfer leg naming that Account, against
 	// Account transfer; Category is then unused.
@@ -274,7 +274,7 @@ func (t *Transactions) RecordCash(ctx context.Context, household uuid.UUID, c Ca
 			BookingDate:     c.Date,
 			TransactionDate: c.Date,
 			Description:     c.Description,
-			Payee:           c.Payee,
+			Party:           c.Party,
 			Postings: []domain.Posting{
 				{AccountID: c.Account, Amount: c.Amount, Currency: c.Currency},
 				{CategoryID: category, Amount: c.Amount.Neg(), Currency: c.Currency},
@@ -300,7 +300,7 @@ func (t *Transactions) RecordCash(ctx context.Context, household uuid.UUID, c Ca
 //   - naming a statement Account, it is one leg, In transit until the bank
 //     row's Accept Matches it;
 //   - naming another cash Account, the counterpart gets the opposite leg,
-//     ids[1], on the same date with the same description and payee, both
+//     ids[1], on the same date with the same description and Party, both
 //     booked in Account ID order, and the two are Matched at once. Both
 //     Accounts must take the date: a closed month of either refuses it,
 //     naming that Account, and a date before the counterpart's start date
@@ -322,7 +322,7 @@ func (t *Transactions) recordCashLeg(ctx context.Context, tx *eventstore.Tx, ids
 	own := TransferLegBooking{
 		Account: c.Account, Counterpart: *c.Counterpart, Transaction: ids[0],
 		BookingDate: c.Date, TransactionDate: c.Date, Amount: c.Amount, Currency: c.Currency,
-		Description: c.Description, Payee: c.Payee,
+		Description: c.Description, Party: c.Party,
 	}
 	legs := []TransferLegBooking{own}
 

@@ -149,7 +149,7 @@ type TransferLegBooking struct {
 	Amount            sharedkernel.Decimal
 	Currency          string
 	Description       string
-	Payee             string
+	Party             string
 }
 
 // RecordTransferLeg records a Transfer leg in the caller's transaction: the
@@ -200,7 +200,7 @@ func (t *Transactions) RecordTransferLeg(ctx context.Context, tx *eventstore.Tx,
 		TransactionDate:       b.TransactionDate,
 		ValueDate:             b.ValueDate,
 		Description:           b.Description,
-		Payee:                 b.Payee,
+		Party:                 b.Party,
 		Postings: []domain.Posting{
 			{AccountID: b.Account, Amount: b.Amount, Currency: b.Currency},
 			{CategoryID: category, Amount: b.Amount.Neg(), Currency: b.Currency},
@@ -323,7 +323,7 @@ func transferLeg(r ImportedBooking, counterpart uuid.UUID) TransferLegBooking {
 	return TransferLegBooking{
 		Account: r.Account, Counterpart: counterpart, Transaction: r.Transaction, ImportedTx: r.ImportedTransaction,
 		BookingDate: r.BookingDate, TransactionDate: r.TransactionDate, ValueDate: r.ValueDate,
-		Amount: r.Amount, Currency: r.Currency, Description: r.Description, Payee: r.Payee,
+		Amount: r.Amount, Currency: r.Currency, Description: r.Description, Party: r.Party,
 	}
 }
 
@@ -378,7 +378,7 @@ func (t *Transactions) matchingLeg(ctx context.Context, tx *eventstore.Tx, leg u
 //     Matched; a closed month of the counterpart is refused as an
 //     *AccountError naming it;
 //   - otherwise, a cash counterpart gets the cash leg, with the opposite
-//     amount, the row's description and payee, on the row's Transaction
+//     amount, the row's description and Party, on the row's Transaction
 //     date, flagged as created by the Transfer, and the two are Matched; a
 //     closed month of the cash Account is refused as an *AccountError
 //     naming it, and a date before its start date as a
@@ -439,7 +439,7 @@ func (t *Transactions) BookTransfer(ctx context.Context, tx *eventstore.Tx, b Im
 	cashLeg := TransferLegBooking{
 		Account: b.Counterpart, Counterpart: r.Account, Transaction: b.CounterpartLeg, CreatedByTransfer: true,
 		BookingDate: r.TransactionDate, TransactionDate: r.TransactionDate,
-		Amount: r.Amount.Neg(), Currency: r.Currency, Description: r.Description, Payee: r.Payee,
+		Amount: r.Amount.Neg(), Currency: r.Currency, Description: r.Description, Party: r.Party,
 	}
 
 	for _, leg := range inAccountOrder(row, cashLeg) {

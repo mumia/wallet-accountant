@@ -938,7 +938,7 @@ paths:
         that Account's row is Accepted as a Transfer and Matched to it. A
         leg whose counterpart is another cash Account records that
         Account's leg too, with the opposite amount and the same date,
-        description and payee, and confirms the Match between them: the
+        description and Party, and confirms the Match between them: the
         response is this Account's leg, with its `match_id`. Both
         `category_id` and `counterpart_account_id`, a counterpart that is
         the Account itself, isn't one of the Household's, or has another
@@ -1225,7 +1225,7 @@ paths:
       description: |
         Accepts a pending Imported transaction: a balanced Ledger Transaction
         is recorded in the same transaction, with exactly the row's amount,
-        dates, description and payee, between the Account and `category_id`.
+        dates, description and Party, between the Account and `category_id`.
         Without `category_id`, or with the Uncategorised Category, the other
         side waits in Uncategorised. The Account's balance and its
         Transaction list reflect it immediately. An Imported transaction
@@ -1254,7 +1254,7 @@ paths:
         crypto wallet Account on either side is refused.
 
         A cash counterpart gets the opposite leg, dated on the row's
-        Transaction date, with its description and payee, and the two legs
+        Transaction date, with its description and Party, and the two legs
         are Matched in the same transaction. With `match_transaction_id`, no
         cash leg is recorded: the given leg, one the cash Account already
         has In transit (see `listTransferSuggestions`), is Matched instead.
@@ -2869,9 +2869,12 @@ components:
           type: string
           description: The row's description
           example: Coffee
-        payee:
+        party:
           type: string
-          description: The payee, when the file has one
+          description: |
+            The person or business on the other side, whichever way the
+            money moved: for now, the bank's payee column, when the file
+            has one
         bank_transaction_id:
           type: string
           description: The bank's own ID for the row, when the file has one
@@ -3369,9 +3372,11 @@ components:
           type: string
           description: The Transaction's description
           example: Coffee
-        payee:
+        party:
           type: string
-          description: The payee, when known
+          description: |
+            The person or business on the other side of the Transaction,
+            whichever way the money moved, when known
         category_id:
           type: string
           format: uuid
@@ -3427,10 +3432,12 @@ components:
           maxLength: 500
           description: What it was
           example: Coffee
-        payee:
+        party:
           type: string
           maxLength: 200
-          description: Who was paid, or who paid
+          description: |
+            The person or business on the other side, whichever way the
+            money moved
           example: Café Central
         category_id:
           type: string
@@ -3575,9 +3582,12 @@ components:
         description:
           type: string
           description: The bank's description
-        payee:
+        party:
           type: string
-          description: The payee, when the file has one
+          description: |
+            The person or business on the other side, whichever way the
+            money moved: for now, the bank's payee column, when the file
+            has one
         bank_transaction_id:
           type: string
           description: The bank's own transaction ID, when the file has one

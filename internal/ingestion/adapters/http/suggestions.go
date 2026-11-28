@@ -65,8 +65,8 @@ func (h *StatementImportHandler) ListTransferSuggestions(ctx context.Context, pa
 			CounterpartAccountID: oas.NewOptUUID(l.CounterpartAccountID),
 		}
 
-		if l.Payee != "" {
-			t.Payee = oas.NewOptString(l.Payee)
+		if l.Party != "" {
+			t.Party = oas.NewOptString(l.Party)
 		}
 
 		out.Legs = append(out.Legs, t)

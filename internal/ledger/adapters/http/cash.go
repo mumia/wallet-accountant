@@ -78,7 +78,7 @@ func (h *TransactionHandler) RecordCashTransaction(ctx context.Context, req *oas
 		Amount:      req.Amount.Amount.Value,
 		Currency:    string(req.Amount.Currency),
 		Description: req.Description,
-		Payee:       req.Payee.Or(""),
+		Party:       req.Party.Or(""),
 	}
 
 	if id, ok := req.CategoryID.Get(); ok {
