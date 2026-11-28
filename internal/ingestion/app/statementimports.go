@@ -529,7 +529,7 @@ func (s *StatementImports) Upload(ctx context.Context, household, connection uui
 				Amount:            row.Amount,
 				Currency:          r.account.Currency.Code(),
 				Description:       row.Description,
-				Payee:             row.Payee,
+				Names:             row.Names,
 				BankTransactionID: row.BankTransactionID,
 				Resembles:         row.Resembles,
 			}); err != nil {

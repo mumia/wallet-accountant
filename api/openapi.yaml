@@ -2619,7 +2619,8 @@ components:
         How a bank lays out its statement CSV. Booking date, description and
         the amount (one signed column, or debit and credit columns) are
         required; Transaction date (defaulting to the Booking date), Value
-        date, payee and bank transaction ID are optional. Every field is
+        date, the bank's payer, payee and merchant names, and bank
+        transaction ID are optional. Every field is
         validated together when the mapping is saved, so the properties the
         mapping needs are checked there rather than by the schema.
       properties:
@@ -2718,7 +2719,14 @@ components:
         its Export balance against the file. It is read with the mapping's
         decimal and thousands separators, within the Account currency's
         decimal places, and a row whose balance isn't a number is an
-        unreadable row
+        unreadable row.
+
+        `payer`, `payee` and `merchant` are the names the bank puts on a
+        row, each optional, in any combination: who paid, who was paid,
+        and the shop a card payment was made at. Each is kept as the file
+        gave it, trimmed, and the row's Party is derived from them: the
+        merchant; then the payee for money out (a zero amount included) or
+        the payer for money in; then the other of the two
       properties:
         booking_date:
           $ref: '#/components/schemas/CsvColumn'
@@ -2734,12 +2742,35 @@ components:
           $ref: '#/components/schemas/CsvColumn'
         value_date:
           $ref: '#/components/schemas/CsvColumn'
+        payer:
+          $ref: '#/components/schemas/CsvColumn'
         payee:
+          $ref: '#/components/schemas/CsvColumn'
+        merchant:
           $ref: '#/components/schemas/CsvColumn'
         bank_transaction_id:
           $ref: '#/components/schemas/CsvColumn'
         balance:
           $ref: '#/components/schemas/CsvColumn'
+    BankNames:
+      type: object
+      description: |
+        The names exactly as the bank's file gave them, trimmed; each is
+        absent when the file has no such column or the cell is blank, and
+        the whole object is absent when all three are
+      properties:
+        payer:
+          type: string
+          description: Who paid, from the mapping's `payer` column
+          example: ACME LDA
+        payee:
+          type: string
+          description: Who was paid, from the mapping's `payee` column
+          example: SUMUP *CAFE LUA
+        merchant:
+          type: string
+          description: The shop or business, from the mapping's `merchant` column
+          example: Cafe Lua
     CsvColumn:
       type: object
       description: A column, by its name in the header row or by its position counted from 1; exactly one of the two
@@ -2873,8 +2904,11 @@ components:
           type: string
           description: |
             The person or business on the other side, whichever way the
-            money moved: for now, the bank's payee column, when the file
-            has one
+            money moved, derived from `bank_names`: the merchant; then the
+            payee for money out or the payer for money in; then the other
+            of the two
+        bank_names:
+          $ref: '#/components/schemas/BankNames'
         bank_transaction_id:
           type: string
           description: The bank's own ID for the row, when the file has one
@@ -3586,8 +3620,11 @@ components:
           type: string
           description: |
             The person or business on the other side, whichever way the
-            money moved: for now, the bank's payee column, when the file
-            has one
+            money moved, derived from `bank_names`: the merchant; then the
+            payee for money out or the payer for money in; then the other
+            of the two
+        bank_names:
+          $ref: '#/components/schemas/BankNames'
         bank_transaction_id:
           type: string
           description: The bank's own transaction ID, when the file has one

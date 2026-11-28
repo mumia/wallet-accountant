@@ -556,7 +556,8 @@ type ImportedTransactionFolds struct{}
 var _ eventstore.FoldStore[domain.ImportedTransactionState] = ImportedTransactionFolds{}
 
 const importedColumns = `statement_import_id, account_id, state, line, booking_date, transaction_date, value_date,
-	amount::text, currency, description, party, bank_transaction_id, transaction_id, resembles_imported_transaction_id`
+	amount::text, currency, description, bank_payer, bank_payee, bank_merchant, party, bank_transaction_id, transaction_id,
+	resembles_imported_transaction_id`
 
 func scanImported(row pgx.Row, extra ...any) (domain.ImportedTransactionState, error) {
 	var (
@@ -570,7 +571,8 @@ func scanImported(row pgx.Row, extra ...any) (domain.ImportedTransactionState, e
 
 	dest := append([]any{
 		&s.StatementImportID, &s.AccountID, &state, &s.Line, &s.BookingDate, &s.TransactionDate, &valueDate,
-		&amount, &s.Currency, &s.Description, &s.Party, &s.BankTransactionID, &booked, &resembles,
+		&amount, &s.Currency, &s.Description, &s.Names.Payer, &s.Names.Payee, &s.Names.Merchant, &s.Party,
+		&s.BankTransactionID, &booked, &resembles,
 	}, extra...)
 
 	if err := row.Scan(dest...); err != nil {
@@ -638,12 +640,12 @@ func (ImportedTransactionFolds) Save(ctx context.Context, tx *eventstore.Tx, id 
 	args := []any{
 		tx.HouseholdID(), id, s.StatementImportID, s.AccountID, string(s.State), s.Line, s.BookingDate, s.TransactionDate,
 		valueDate, s.Amount.String(), s.Currency, s.Description, s.Party, s.BankTransactionID, f.Version, f.SchemaVersion,
-		booked, resembles,
+		booked, resembles, s.Names.Payer, s.Names.Payee, s.Names.Merchant,
 	}
 	q := `INSERT INTO imported_transactions (household_id, id, statement_import_id, account_id, state, line, booking_date,
 	          transaction_date, value_date, amount, currency, description, party, bank_transaction_id, version,
-	          schema_version, transaction_id, resembles_imported_transaction_id)
-	      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10::numeric, $11, $12, $13, $14, $15, $16, $17, $18)
+	          schema_version, transaction_id, resembles_imported_transaction_id, bank_payer, bank_payee, bank_merchant)
+	      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10::numeric, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21)
 	      ON CONFLICT (id) DO NOTHING`
 
 	if expected != 0 {
@@ -651,8 +653,9 @@ func (ImportedTransactionFolds) Save(ctx context.Context, tx *eventstore.Tx, id 
 		q = `UPDATE imported_transactions SET statement_import_id = $3, account_id = $4, state = $5, line = $6,
 		         booking_date = $7, transaction_date = $8, value_date = $9, amount = $10::numeric, currency = $11,
 		         description = $12, party = $13, bank_transaction_id = $14, version = $15, schema_version = $16,
-		         transaction_id = $17, resembles_imported_transaction_id = $18
-		     WHERE household_id = $1 AND id = $2 AND version = $19`
+		         transaction_id = $17, resembles_imported_transaction_id = $18, bank_payer = $19, bank_payee = $20,
+		         bank_merchant = $21
+		     WHERE household_id = $1 AND id = $2 AND version = $22`
 	}
 
 	tag, err := tx.Exec(ctx, q, args...)

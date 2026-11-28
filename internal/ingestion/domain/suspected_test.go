@@ -68,6 +68,22 @@ func TestRowsThatOnlyLookLikeEarlierOnesAreSuspectedDuplicates(t *testing.T) {
 	}
 }
 
+// The bank's names play no part: a row that differs from an earlier one
+// only by its names is still a Suspected duplicate (party-names spec).
+func TestRowsDifferingOnlyInNamesAreSuspectedDuplicates(t *testing.T) {
+	t.Parallel()
+
+	r := described(statementRow(2, "2026-02-02", "-10.50", ""), "Coffee shop")
+	r.Names = domain.BankNames{Payer: "Me", Payee: "SUMUP *COFFEE", Merchant: "Coffee Shop"}
+
+	got := domain.Statement{Rows: []domain.StatementRow{r}, Total: dec("-10.50")}.
+		WithSuspectedDuplicates([]domain.ImportedKey{earlier(earlierCoffee, "2026-02-02", "-10.50", "", "Coffee shop")})
+
+	if got.Rows[0].Resembles != earlierCoffee || got.Suspected != 1 {
+		t.Errorf("row resembles %s (%d suspected), want %s", got.Rows[0].Resembles, got.Suspected, earlierCoffee)
+	}
+}
+
 // waitingImport is laterImport with one Suspected duplicate of -10.50
 // among its rows, and an Export balance that its rows only meet if the
 // Suspected duplicate is Discarded: 510.50 + 1989.50 - 45.10 = 2454.90.
@@ -209,7 +225,9 @@ func TestImportingARowThatResemblesAnEarlierOneMakesASuspectedDuplicate(t *testi
 			Amount:            dec("-12.30"),
 			Currency:          "EUR",
 			Description:       "Coffee",
-			Payee:             "Café",
+			Payer:             "Me",
+			Payee:             "SUMUP *CAFE",
+			Merchant:          "Café",
 			BankTransactionID: "T-1",
 			Resembles:         earlierCoffee,
 		})

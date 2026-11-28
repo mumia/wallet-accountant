@@ -18,6 +18,15 @@ import (
 func (f acceptFixture) addStatementAccount(t *testing.T, name, kind, start, file, balance string) acceptFixture {
 	t.Helper()
 
+	return f.addMappedStatementAccount(t, name, kind, start, signed(), file, balance)
+}
+
+// addMappedStatementAccount is addStatementAccount with the Connection's
+// CSV mapping m.
+func (f acceptFixture) addMappedStatementAccount(t *testing.T, name, kind, start string, m mapping, file, balance string,
+) acceptFixture {
+	t.Helper()
+
 	var a struct {
 		AccountID string `json:"account_id"`
 	}
@@ -29,7 +38,7 @@ func (f acceptFixture) addStatementAccount(t *testing.T, name, kind, start, file
 	other := f.importFixture
 	other.account = a.AccountID
 	other.connection = other.create(t, map[string]any{
-		"name": "Statement file", "kind": "STATEMENT_FILE_IMPORT", "csv_mapping": signed(),
+		"name": "Statement file", "kind": "STATEMENT_FILE_IMPORT", "csv_mapping": m,
 	}).ConnectionID
 	other.confirm(t, file, balance)
 

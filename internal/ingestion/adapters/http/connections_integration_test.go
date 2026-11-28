@@ -232,9 +232,12 @@ func TestSavingEveryKindOfMapping(t *testing.T) {
 	c := f.create(t, map[string]any{"name": "Statement file", "kind": "STATEMENT_FILE_IMPORT"})
 
 	for name, m := range map[string]mapping{
-		"signed by header":       signed(),
-		"inverted sign":          with(signed(), mapping{"positive_amount_means": "MONEY_OUT"}),
-		"debit and credit":       debitCredit(),
+		"signed by header": signed(),
+		"inverted sign":    with(signed(), mapping{"positive_amount_means": "MONEY_OUT"}),
+		"debit and credit": debitCredit(),
+		"the bank's names": withColumns(debitCredit(), map[string]any{
+			"payer": map[string]any{"position": 9}, "merchant": map[string]any{"position": 10},
+		}),
 		"positional with header": withColumns(signed(), map[string]any{"amount": map[string]any{"position": 3}}),
 		"tab and compact dates": with(signed(), mapping{
 			"delimiter": "\t", "date_format": "YYYYMMDD", "decimal_separator": ".", "thousands_separator": "'",
@@ -294,6 +297,11 @@ func TestInvalidMappingsAreRefused(t *testing.T) {
 		},
 		"same position twice": {
 			withColumns(debitCredit(), map[string]any{"payee": map[string]any{"position": 1}}), "both read from",
+		},
+		"payer and merchant in one column": {
+			withColumns(signed(), map[string]any{
+				"payer": map[string]any{"header": "Name"}, "merchant": map[string]any{"header": "name"},
+			}), "payer and merchant are both read from",
 		},
 		"header without a header row": {
 			withColumns(debitCredit(), map[string]any{"payee": map[string]any{"header": "Payee"}}), "no header row",

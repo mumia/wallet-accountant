@@ -253,7 +253,9 @@ func mappingIn(m oas.CsvMapping) domain.CSVMapping {
 	out.Credit = columnIn(c.Credit)
 	out.TransactionDate = columnIn(c.TransactionDate)
 	out.ValueDate = columnIn(c.ValueDate)
+	out.Payer = columnIn(c.Payer)
 	out.Payee = columnIn(c.Payee)
+	out.Merchant = columnIn(c.Merchant)
 	out.BankTransactionID = columnIn(c.BankTransactionID)
 	out.Balance = columnIn(c.Balance)
 
@@ -283,7 +285,9 @@ func mappingOut(m domain.CSVMapping) oas.CsvMapping {
 			Credit:            columnOut(m.Credit),
 			TransactionDate:   columnOut(m.TransactionDate),
 			ValueDate:         columnOut(m.ValueDate),
+			Payer:             columnOut(m.Payer),
 			Payee:             columnOut(m.Payee),
+			Merchant:          columnOut(m.Merchant),
 			BankTransactionID: columnOut(m.BankTransactionID),
 			Balance:           columnOut(m.Balance),
 		}),

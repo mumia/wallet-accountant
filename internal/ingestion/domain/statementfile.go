@@ -28,9 +28,11 @@ type StatementRow struct {
 	// TransactionDate is the Booking date when the file has none.
 	TransactionDate time.Time
 	// ValueDate is zero when the file has none.
-	ValueDate         time.Time
-	Description       string
-	Payee             string
+	ValueDate   time.Time
+	Description string
+	// Names are the bank's payer, payee and merchant names, each empty when
+	// the mapping has no such column.
+	Names             BankNames
 	BankTransactionID string
 	// Amount is signed: positive is money in, negative money out.
 	Amount sharedkernel.Decimal
@@ -292,7 +294,11 @@ func (p *parser) readRow(line int, record []string) (StatementRow, bool) {
 
 	row.ValueDate = date("Value date", p.m.ValueDate, false)
 	row.Description = text("description", p.m.Description)
-	row.Payee = text("payee", p.m.Payee)
+	row.Names = BankNames{
+		Payer:    text("payer", p.m.Payer),
+		Payee:    text("payee", p.m.Payee),
+		Merchant: text("merchant", p.m.Merchant),
+	}
 	row.BankTransactionID = text("bank transaction ID", p.m.BankTransactionID)
 
 	amount, problem := p.amount(text)

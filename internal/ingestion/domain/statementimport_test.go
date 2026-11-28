@@ -191,7 +191,7 @@ func importRow() domain.ImportRow {
 		Amount:            dec("-12.30"),
 		Currency:          "EUR",
 		Description:       "Coffee",
-		Payee:             "Café",
+		Names:             domain.BankNames{Payer: "Me", Payee: "SUMUP *CAFE", Merchant: "Café"},
 		BankTransactionID: "T-1",
 	}
 }
@@ -212,7 +212,9 @@ func TestImportingARowMakesAPendingImportedTransaction(t *testing.T) {
 			Amount:            dec("-12.30"),
 			Currency:          "EUR",
 			Description:       "Coffee",
-			Payee:             "Café",
+			Payer:             "Me",
+			Payee:             "SUMUP *CAFE",
+			Merchant:          "Café",
 			BankTransactionID: "T-1",
 		})
 
@@ -223,6 +225,21 @@ func TestImportingARowMakesAPendingImportedTransaction(t *testing.T) {
 
 	if s.State != domain.ImportedPending || !s.BookingDate.Equal(bookedOn) || !s.ValueDate.Equal(bookedOn.AddDate(0, 0, 1)) {
 		t.Errorf("state = %+v, want pending, booked on 2026-01-20 with its Value date", s)
+	}
+}
+
+// An Imported transaction keeps the bank's names and derives its Party
+// from them; the event records only the names.
+func TestAnImportedTransactionDerivesItsParty(t *testing.T) {
+	t.Parallel()
+
+	s := decidertest.Given(t, domain.ImportedTransaction, domain.ImportedTransactionEvent(domain.TransactionImported{
+		StatementImportID: theImport, AccountID: theAccount, Line: 3, BookingDate: "2026-01-20",
+		TransactionDate: "2026-01-20", Amount: dec("2500"), Currency: "EUR", Payer: "ACME LDA", Payee: "Me",
+	})).State()
+
+	if want := (domain.BankNames{Payer: "ACME LDA", Payee: "Me"}); s.Names != want || s.Party != "ACME LDA" {
+		t.Errorf("names %+v and Party %q, want %+v and the payer", s.Names, s.Party, want)
 	}
 }
 

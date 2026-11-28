@@ -15,7 +15,8 @@ import (
 type row struct {
 	Line                                    int
 	BookingDate, TransactionDate, ValueDate string
-	Description, Payee, BankTransactionID   string
+	Description, BankTransactionID          string
+	Payer, Payee, Merchant                  string
 	Amount                                  string
 }
 
@@ -41,7 +42,9 @@ func parse(t *testing.T, m domain.CSVMapping, file string) []row {
 			TransactionDate:   r.TransactionDate.Format("2006-01-02"),
 			ValueDate:         valueDate,
 			Description:       r.Description,
-			Payee:             r.Payee,
+			Payer:             r.Names.Payer,
+			Payee:             r.Names.Payee,
+			Merchant:          r.Names.Merchant,
 			BankTransactionID: r.BankTransactionID,
 			Amount:            r.Amount.String(),
 		})
@@ -227,6 +230,32 @@ func TestParsingEveryOptionalField(t *testing.T) {
 			Description: "Groceries", Payee: "MERCADONA", BankTransactionID: "TX-1", Amount: "-45.1",
 		},
 		{Line: 3, BookingDate: "2026-02-05", TransactionDate: "2026-02-05", Description: "Cash", Amount: "-20"},
+	})
+}
+
+// The bank's three names are read and trimmed; a cell that is only
+// whitespace is empty.
+func TestParsingTheBankNames(t *testing.T) {
+	t.Parallel()
+
+	m := signedMapping()
+	m.Payer = domain.Column{Header: "Payer"}
+	m.Payee = domain.Column{Header: "Payee"}
+	m.Merchant = domain.Column{Header: "Merchant"}
+
+	got := parse(t, m, "Date;Description;Payer;Payee;Merchant;Amount\n"+
+		"01/02/2026;Coffee; ME ;SUMUP *CAFE LUA ;  Cafe Lua;-3,20\n"+
+		"02/02/2026;Salary;ACME LDA;   ;;2500,00\n")
+
+	assertRows(t, got, []row{
+		{
+			Line: 2, BookingDate: "2026-02-01", TransactionDate: "2026-02-01", Description: "Coffee",
+			Payer: "ME", Payee: "SUMUP *CAFE LUA", Merchant: "Cafe Lua", Amount: "-3.2",
+		},
+		{
+			Line: 3, BookingDate: "2026-02-02", TransactionDate: "2026-02-02", Description: "Salary",
+			Payer: "ACME LDA", Amount: "2500",
+		},
 	})
 }
 

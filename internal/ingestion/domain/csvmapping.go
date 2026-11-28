@@ -87,8 +87,8 @@ var (
 // CSVMapping describes how one bank lays out its statement CSV: how to read
 // the file and which column holds each field. Booking date, description and
 // the amount (one signed column, or debit and credit columns) are required;
-// Transaction date, Value date, payee, bank transaction ID and balance are
-// optional.
+// Transaction date, Value date, the bank's payer, payee and merchant names,
+// bank transaction ID and balance are optional.
 type CSVMapping struct {
 	// Encoding is how the file's bytes are decoded; empty is EncodingUTF8.
 	Encoding         Encoding `json:"encoding,omitempty"`
@@ -115,9 +115,12 @@ type CSVMapping struct {
 	Debit       Column `json:"debit"`
 	Credit      Column `json:"credit"`
 
-	TransactionDate   Column `json:"transactiondate"`
-	ValueDate         Column `json:"valuedate"`
+	TransactionDate Column `json:"transactiondate"`
+	ValueDate       Column `json:"valuedate"`
+	// Payer, Payee and Merchant are the bank's names for the row (BankNames).
+	Payer             Column `json:"payer,omitzero"`
 	Payee             Column `json:"payee"`
+	Merchant          Column `json:"merchant,omitzero"`
 	BankTransactionID Column `json:"banktransactionid"`
 	// Balance is the balance after each row, as the bank works it out:
 	// with it, every import checks its Export balance against the file's
@@ -241,7 +244,9 @@ func (m CSVMapping) fields() []field {
 		{"credit", m.Credit, debitCredit},
 		{"Transaction date", m.TransactionDate, false},
 		{"Value date", m.ValueDate, false},
+		{"payer", m.Payer, false},
 		{"payee", m.Payee, false},
+		{"merchant", m.Merchant, false},
 		{"bank transaction ID", m.BankTransactionID, false},
 		{"balance", m.Balance, false},
 	}

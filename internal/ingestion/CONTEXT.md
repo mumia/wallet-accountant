@@ -32,6 +32,14 @@ _Avoid_: Delete, undo, rollback
 A transaction brought in through a Connection, as opposed to one a User entered by hand.
 _Avoid_: Bank transaction, synced transaction
 
+**Bank names**:
+The names a bank puts on a statement row, kept on its Imported transaction exactly as the file gave them, trimmed: the payer (who paid), the payee (who was paid) and the merchant (the shop a card payment was made at). Each is optional, in any combination.
+_Avoid_: Raw names, counterparties
+
+**Party**:
+The person or business on the other side of an Imported transaction, derived from its Bank names: the merchant, then the payee for money out (zero included) or the payer for money in, then the other of the two. It is what the Ledger Transaction gets on Accept.
+_Avoid_: Payee (except for the bank's column), counterparty, merchant (except for the bank's column)
+
 **Pending**:
 The state of an Imported transaction waiting for a User to Accept or Discard it. A Suspected duplicate becomes pending when it is kept, and an Accepted one returns to pending when its Transaction is reversed. A pending row booked in a month that is Not open yet waits, untouchable, until that month opens.
 _Avoid_: Unreviewed, new, open, unconfirmed
@@ -41,7 +49,7 @@ The state of an Imported transaction that a User has confirmed as new because no
 _Avoid_: Approved, cleared
 
 **Rule**:
-A Household's instruction for categorising Imported transactions automatically, such as "payee contains MERCADONA → Groceries". When a Rule applies, it takes priority over suggestions learned from past transactions.
+A Household's instruction for categorising Imported transactions automatically, such as "party contains MERCADONA → Groceries". When a Rule applies, it takes priority over suggestions learned from past transactions.
 _Avoid_: Filter, automation, mapping
 
 **Suspected duplicate**:
