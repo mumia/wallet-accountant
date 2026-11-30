@@ -57,11 +57,19 @@ const (
 func newLearningFixture(t *testing.T, app *apitest.App, subject string) acceptFixture {
 	t.Helper()
 
+	return newNamedStatementFixture(t, app, subject, learningStatement)
+}
+
+// newNamedStatementFixture confirms the statement, read with the named()
+// mapping, as an Account's first Statement import.
+func newNamedStatementFixture(t *testing.T, app *apitest.App, subject, statement string) acceptFixture {
+	t.Helper()
+
 	base := newFixture(t, app, subject)
 	f := importFixture{fixture: base, connection: base.create(t, map[string]any{
 		"name": "Statement file", "kind": "STATEMENT_FILE_IMPORT", "csv_mapping": named(),
 	}).ConnectionID}
-	f.confirm(t, learningStatement, "2500.00")
+	f.confirm(t, statement, "2500.00")
 
 	pending := map[string]importedTransaction{}
 	for _, i := range f.imported(t, "?state=PENDING").Items {

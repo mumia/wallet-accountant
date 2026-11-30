@@ -137,6 +137,15 @@ func SourceOf(category sharedkernel.ID, suggestions []CategorySuggestion) Catego
 	return CategorySource{Kind: SourceManual}
 }
 
+// SimilarityThreshold is the least trigram similarity (pg_trgm
+// similarity()) of an Accepted row's normalised Party, or description, to a
+// pending row's for its Category to be suggested as similar.
+const SimilarityThreshold = 0.4
+
+// MaxSimilarSuggestions is how many Categories similar suggestions give at
+// most: the ones of the most similar rows.
+const MaxSimilarSuggestions = 3
+
 // LearnedKey is what learned suggestions look a pending row up by: its
 // normalised Party, or, for a row with no Party, its DescriptionKey; and
 // its direction.
