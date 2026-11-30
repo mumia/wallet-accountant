@@ -340,6 +340,22 @@ func importedTransactionOut(i app.ImportedTransaction) (oas.ImportedTransaction,
 		item.Resembles = oas.NewOptResembledImportedTransaction(resembled)
 	}
 
+	if i.Suggestions != nil {
+		item.CategorySuggestions = make([]oas.CategorySuggestion, 0, len(i.Suggestions))
+
+		for _, g := range i.Suggestions {
+			item.CategorySuggestions = append(item.CategorySuggestions, oas.CategorySuggestion{
+				CategoryID: g.CategoryID, Source: string(g.Source), RuleIds: g.RuleIDs,
+			})
+		}
+	}
+
+	if s.State == domain.ImportedAccepted && s.Source.Kind != "" {
+		item.CategorySource = oas.NewOptCategorySource(oas.CategorySource{
+			Kind: string(s.Source.Kind), RuleIds: s.Source.RuleIDs,
+		})
+	}
+
 	return item, nil
 }
 

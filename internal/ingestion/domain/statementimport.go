@@ -3,6 +3,7 @@ package domain
 import (
 	"errors"
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/mumia/wallet-accountant/internal/sharedkernel"
@@ -547,6 +548,13 @@ type ImportedTransactionState struct {
 	// Resembles is the earlier Imported transaction it was imported as a
 	// Suspected duplicate of; the zero ID otherwise.
 	Resembles sharedkernel.ID
+	// CategoryID is the Category its Ledger Transaction has while it is
+	// Accepted with one; the zero ID in Uncategorised, as a Transfer leg, or
+	// while it isn't Accepted.
+	CategoryID sharedkernel.ID
+	// Source is where CategoryID came from (ADR-0027); its Kind is empty
+	// when CategoryID is the zero ID.
+	Source CategorySource
 }
 
 type (
@@ -596,14 +604,25 @@ type (
 	// KeepImportedTransaction keeps a Suspected duplicate as a real
 	// transaction: it becomes pending.
 	KeepImportedTransaction struct{}
+
+	// CategoriseImportedTransaction records the Category the Ledger
+	// Transaction TransactionID, which booked the Accepted row, now has,
+	// and where it came from, in the same database transaction (ADR-0027).
+	// CategoryID is the zero ID for Uncategorised, with no Source.
+	CategoriseImportedTransaction struct {
+		TransactionID sharedkernel.ID
+		CategoryID    sharedkernel.ID
+		Source        CategorySource
+	}
 )
 
-func (ImportRow) isImportedTransactionCommand()                  {}
-func (AcceptImportedTransaction) isImportedTransactionCommand()  {}
-func (ReturnToPending) isImportedTransactionCommand()            {}
-func (DiscardImportedTransaction) isImportedTransactionCommand() {}
-func (DiscardForVoid) isImportedTransactionCommand()             {}
-func (KeepImportedTransaction) isImportedTransactionCommand()    {}
+func (ImportRow) isImportedTransactionCommand()                     {}
+func (AcceptImportedTransaction) isImportedTransactionCommand()     {}
+func (ReturnToPending) isImportedTransactionCommand()               {}
+func (DiscardImportedTransaction) isImportedTransactionCommand()    {}
+func (DiscardForVoid) isImportedTransactionCommand()                {}
+func (KeepImportedTransaction) isImportedTransactionCommand()       {}
+func (CategoriseImportedTransaction) isImportedTransactionCommand() {}
 
 type (
 	// ImportedTransactionEvent is an Imported transaction's event.
@@ -653,6 +672,16 @@ type (
 	// ImportedTransactionKept is recorded when a Suspected duplicate is
 	// kept as a real transaction.
 	ImportedTransactionKept struct{}
+
+	// ImportedTransactionCategorised is recorded when the Category of an
+	// Accepted row's Ledger Transaction is set, at Accept or later, with
+	// where it came from (ADR-0027). CategoryID is absent for
+	// Uncategorised, and then so are Source and RuleIDs.
+	ImportedTransactionCategorised struct {
+		CategoryID sharedkernel.ID   `json:"categoryid,omitzero"`
+		Source     SourceKind        `json:"source,omitempty"`
+		RuleIDs    []sharedkernel.ID `json:"ruleids,omitempty"`
+	}
 )
 
 func (TransactionImported) isImportedTransactionEvent()                  {}
@@ -660,6 +689,7 @@ func (ImportedTransactionAccepted) isImportedTransactionEvent()          {}
 func (ImportedTransactionReturnedToPending) isImportedTransactionEvent() {}
 func (ImportedTransactionDiscarded) isImportedTransactionEvent()         {}
 func (ImportedTransactionKept) isImportedTransactionEvent()              {}
+func (ImportedTransactionCategorised) isImportedTransactionEvent()       {}
 
 // DateLayout is how events write a calendar date.
 const DateLayout = time.DateOnly
@@ -684,6 +714,8 @@ func decideImportedTransaction(s ImportedTransactionState, c ImportedTransaction
 		return discardForVoid(s)
 	case KeepImportedTransaction:
 		return keepImportedTransaction(s)
+	case CategoriseImportedTransaction:
+		return categoriseImportedTransaction(s, c)
 	default:
 		return nil, nil
 	}
@@ -814,12 +846,43 @@ func keepImportedTransaction(s ImportedTransactionState) ([]ImportedTransactionE
 	return []ImportedTransactionEvent{ImportedTransactionKept{}}, nil
 }
 
+// ErrCategorySourceWithoutCategory is returned for a Category source given
+// with Uncategorised, or a Category given with no source.
+var ErrCategorySourceWithoutCategory = errors.New("a category source goes with a category, and only with one")
+
+// categoriseImportedTransaction records an Accepted row's Category and its
+// source; the same Category and source again records nothing.
+func categoriseImportedTransaction(s ImportedTransactionState, c CategoriseImportedTransaction,
+) ([]ImportedTransactionEvent, error) {
+	switch {
+	case !s.Imported:
+		return nil, ErrImportedTransactionNotImported
+	case s.State != ImportedAccepted:
+		return nil, fmt.Errorf("%w: it is %s", ErrImportedTransactionNotAccepted, s.State)
+	case s.TransactionID != c.TransactionID:
+		return nil, ErrNotBookedByTransaction
+	case (c.CategoryID == sharedkernel.NilID) != (c.Source.Kind == ""),
+		c.Source.Kind != SourceRule && len(c.Source.RuleIDs) > 0:
+		return nil, ErrCategorySourceWithoutCategory
+	case s.CategoryID == c.CategoryID && s.Source.Kind == c.Source.Kind &&
+		slices.Equal(s.Source.RuleIDs, c.Source.RuleIDs):
+		return nil, nil
+	}
+
+	return []ImportedTransactionEvent{ImportedTransactionCategorised{
+		CategoryID: c.CategoryID, Source: c.Source.Kind, RuleIDs: c.Source.RuleIDs,
+	}}, nil
+}
+
 func evolveImportedTransaction(s ImportedTransactionState, e decider.Envelope[ImportedTransactionEvent]) ImportedTransactionState {
 	switch ev := e.Event.(type) {
 	case ImportedTransactionAccepted:
 		s.State, s.TransactionID = ImportedAccepted, ev.TransactionID
 	case ImportedTransactionReturnedToPending:
 		s.State, s.TransactionID = ImportedPending, sharedkernel.NilID
+		s.CategoryID, s.Source = sharedkernel.NilID, CategorySource{}
+	case ImportedTransactionCategorised:
+		s.CategoryID, s.Source = ev.CategoryID, CategorySource{Kind: ev.Source, RuleIDs: ev.RuleIDs}
 	case ImportedTransactionDiscarded:
 		s.State = ImportedDiscarded
 	case ImportedTransactionKept:

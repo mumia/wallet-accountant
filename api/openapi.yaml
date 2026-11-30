@@ -3634,6 +3634,79 @@ components:
           description: The Ledger Transaction that booked it, while it is Accepted
         resembles:
           $ref: '#/components/schemas/ResembledImportedTransaction'
+        category_suggestions:
+          type: array
+          description: |
+            The Categories suggested for a `PENDING` row, worked out when it
+            is read; absent for any other state, and empty when nothing is
+            suggested. Each step runs only when the ones before it found
+            nothing: the Household's Rules that match it; then the Category
+            of its latest Accepted row with the same Party (or, without a
+            Party, the same description, digits ignored) and direction;
+            then up to three Categories of rows with a similar one. Two or
+            more suggestions are a conflict the User resolves by choosing.
+            Accepting with a suggested Category records it as the source.
+          items:
+            $ref: '#/components/schemas/CategorySuggestion'
+        category_source:
+          $ref: '#/components/schemas/CategorySource'
+    CategorySuggestion:
+      type: object
+      description: A Category suggested for a pending Imported transaction, and why
+      required:
+        - category_id
+        - source
+      properties:
+        category_id:
+          type: string
+          format: uuid
+          description: The suggested Category
+        source:
+          type: string
+          description: |
+            Why it is suggested. `RULE`: the Rules in `rule_ids` match the
+            row. `LEARNED`: the latest Accepted row with the same Party (or
+            description) and direction has this Category. `SIMILAR`: rows
+            with a similar Party (or description) have this Category.
+          x-extensible-enum:
+            - RULE
+            - LEARNED
+            - SIMILAR
+          example: LEARNED
+        rule_ids:
+          type: array
+          description: Every Rule that suggests this Category; only for `RULE`
+          items:
+            type: string
+            format: uuid
+    CategorySource:
+      type: object
+      description: |
+        Where the Category of an `ACCEPTED` row's Transaction came from;
+        absent in Uncategorised, for a Transfer leg, and for any other
+        state. A Rule applied to past Transactions never changes a `MANUAL`
+        one.
+      required:
+        - kind
+      properties:
+        kind:
+          type: string
+          description: |
+            `RULE`: Accepted with a Category Rules suggested, or set by a
+            Rule applied to past Transactions. `LEARNED`: Accepted with a
+            learned or similar suggestion. `MANUAL`: Accepted with any other
+            Category, or set later by a User.
+          x-extensible-enum:
+            - RULE
+            - LEARNED
+            - MANUAL
+          example: MANUAL
+        rule_ids:
+          type: array
+          description: Every Rule that suggested it; only for `RULE`. A Rule may have been deleted since
+          items:
+            type: string
+            format: uuid
     ResembledImportedTransaction:
       type: object
       description: |

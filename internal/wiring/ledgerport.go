@@ -156,30 +156,33 @@ func (l ingestionLedger) BookTransfer(ctx context.Context, tx *eventstore.Tx, b 
 }
 
 // BookAccepted implements ingestionapp.Ledger.
-func (l ingestionLedger) BookAccepted(ctx context.Context, tx *eventstore.Tx, b ingestionapp.Booking) error {
-	err := l.transactions.RecordImported(ctx, tx, importedBooking(b))
+func (l ingestionLedger) BookAccepted(ctx context.Context, tx *eventstore.Tx, b ingestionapp.Booking) (uuid.UUID, error) {
+	category, err := l.transactions.RecordImported(ctx, tx, importedBooking(b))
+	if err == nil {
+		return category, nil
+	}
 
 	if m := monthError(err); m != nil {
 		// Ingestion checked the month first; this is a Close that ran
 		// meanwhile.
-		return m
+		return uuid.Nil, m
 	}
 
 	if refused, ok := errors.AsType[*ledgerdomain.DirectionError](err); ok {
-		return &ingestionapp.CategoryDirectionError{
+		return uuid.Nil, &ingestionapp.CategoryDirectionError{
 			Kind: strings.ToUpper(string(refused.Kind)), Direction: strings.ToUpper(string(refused.Direction)), Err: err,
 		}
 	}
 
 	switch {
 	case errors.Is(err, ledgerapp.ErrCategoryNotFound):
-		return ingestionapp.ErrCategoryNotFound
+		return uuid.Nil, ingestionapp.ErrCategoryNotFound
 	case errors.Is(err, ledgerapp.ErrInternalCategory):
-		return fmt.Errorf("%w: %w", ingestionapp.ErrInternalCategory, err)
+		return uuid.Nil, fmt.Errorf("%w: %w", ingestionapp.ErrInternalCategory, err)
 	case errors.Is(err, ledgerapp.ErrAccountNotFound):
-		return ingestionapp.ErrAccountNotFound
+		return uuid.Nil, ingestionapp.ErrAccountNotFound
 	default:
-		return err //nolint:wrapcheck // already wrapped by the Ledger
+		return uuid.Nil, err //nolint:wrapcheck // already wrapped by the Ledger
 	}
 }
 
@@ -205,6 +208,13 @@ var _ ledgerapp.Ingestion = ledgerIngestion{}
 func (i ledgerIngestion) ReturnToPending(ctx context.Context, tx *eventstore.Tx, importedTransaction, transaction uuid.UUID,
 ) error {
 	return i.imported.ReturnToPending(ctx, tx, importedTransaction, transaction) //nolint:wrapcheck // already wrapped by Ingestion
+}
+
+// CategorySetByUser implements ledgerapp.Ingestion.
+func (i ledgerIngestion) CategorySetByUser(ctx context.Context, tx *eventstore.Tx,
+	importedTransaction, transaction, category uuid.UUID,
+) error {
+	return i.imported.CategorySetByUser(ctx, tx, importedTransaction, transaction, category) //nolint:wrapcheck // already wrapped by Ingestion
 }
 
 // MonthImports implements ledgerapp.Ingestion.
