@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
+	"strconv"
 	"time"
 
 	"github.com/google/uuid"
@@ -840,6 +842,88 @@ func (ImportedTransactionReader) LearnedCategories(ctx context.Context, tx *even
 
 	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("find learned categories: %w", err)
+	}
+
+	return out, nil
+}
+
+// SimilarCategories implements app.ImportedTransactionReader: for each key,
+// the Categories of the Household's Accepted rows with a Category (not
+// Uncategorised and not a Transfer leg: category_id is NULL for both), the
+// key's direction and a normalised Party, or description for a key
+// ByDescription, whose pg_trgm similarity() to the key's is at least
+// domain.SimilarityThreshold. Each Category counts by its most similar row;
+// the most similar come first, then by ID, and only the first
+// domain.MaxSimilarSuggestions are kept. A key with no such row is absent.
+func (ImportedTransactionReader) SimilarCategories(ctx context.Context, tx *eventstore.Tx, keys []domain.LearnedKey,
+) (map[domain.LearnedKey][]uuid.UUID, error) {
+	out := make(map[domain.LearnedKey][]uuid.UUID, len(keys))
+	if len(keys) == 0 {
+		return out, nil
+	}
+
+	// % is what the trigram indexes serve; it compares with this
+	// transaction's threshold, so it keeps exactly the rows similarity()
+	// does.
+	if _, err := tx.Exec(ctx, `SELECT set_config('pg_trgm.similarity_threshold', $1, true)`,
+		strconv.FormatFloat(domain.SimilarityThreshold, 'f', -1, 64)); err != nil {
+		return nil, fmt.Errorf("find similar categories: %w", err)
+	}
+
+	byDescription, values, in := make([]bool, len(keys)), make([]string, len(keys)), make([]bool, len(keys))
+	for n, k := range keys {
+		byDescription[n], values[n], in[n] = k.ByDescription, k.Key, k.Direction == domain.DirectionIn
+	}
+
+	// One branch of the UNION runs per key, each on its own trigram index.
+	rows, err := tx.Query(ctx, `SELECT q.by_description, q.key, q.money_in, s.category_id
+		FROM unnest($2::bool[], $3::text[], $4::bool[]) WITH ORDINALITY AS q(by_description, key, money_in, n)
+		JOIN LATERAL (
+		    SELECT c.category_id, max(c.similarity) AS similarity
+		    FROM (
+		        SELECT t.category_id, similarity(t.party_key, q.key) AS similarity FROM imported_transactions t
+		        WHERE NOT q.by_description AND t.household_id = $1 AND t.party_key % q.key
+		          AND t.category_id IS NOT NULL AND (t.amount > 0) = q.money_in
+		        UNION ALL
+		        SELECT t.category_id, similarity(t.description_key, q.key) FROM imported_transactions t
+		        WHERE q.by_description AND t.household_id = $1 AND t.description_key % q.key
+		          AND t.category_id IS NOT NULL AND (t.amount > 0) = q.money_in
+		    ) AS c
+		    GROUP BY c.category_id
+		    ORDER BY max(c.similarity) DESC, c.category_id
+		    LIMIT $5
+		) AS s ON true
+		ORDER BY q.n, s.similarity DESC, s.category_id`,
+		tx.HouseholdID(), byDescription, values, in, domain.MaxSimilarSuggestions)
+	if err != nil {
+		return nil, fmt.Errorf("find similar categories: %w", err)
+	}
+
+	defer rows.Close()
+
+	for rows.Next() {
+		var (
+			k        domain.LearnedKey
+			moneyIn  bool
+			category uuid.UUID
+		)
+
+		if err := rows.Scan(&k.ByDescription, &k.Key, &moneyIn, &category); err != nil {
+			return nil, fmt.Errorf("find similar categories: %w", err)
+		}
+
+		k.Direction = domain.DirectionOut
+		if moneyIn {
+			k.Direction = domain.DirectionIn
+		}
+
+		if !slices.Contains(out[k], category) {
+			out[k] = append(out[k], category)
+		}
+	}
+
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("find similar categories: %w", err)
 	}
 
 	return out, nil

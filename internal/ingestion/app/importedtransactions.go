@@ -190,6 +190,14 @@ type ImportedTransactionReader interface {
 	// is absent.
 	LearnedCategories(ctx context.Context, tx *eventstore.Tx, keys []domain.LearnedKey,
 	) (map[domain.LearnedKey]uuid.UUID, error)
+	// SimilarCategories returns, for each key, the Categories of the
+	// Household's Accepted rows with a Category, the key's direction and a
+	// Party (or description) at least domain.SimilarityThreshold similar to
+	// the key's: each Category by its most similar row, most similar first,
+	// then by ID, at most domain.MaxSimilarSuggestions. A key with no such
+	// row is absent.
+	SimilarCategories(ctx context.Context, tx *eventstore.Tx, keys []domain.LearnedKey,
+	) (map[domain.LearnedKey][]uuid.UUID, error)
 }
 
 // ImportedTransactions lists Accounts' Imported transactions, Accepts them
@@ -891,20 +899,28 @@ func (s *ImportedTransactions) TransferSuggestions(ctx context.Context, househol
 }
 
 // suggest fills in the Category suggestions of every pending row, in one
-// lookup for them all: the Category of the Household's latest Accepted row
-// with the same normalised Party, or description for a row with no Party,
-// and direction (rules-and-suggestions spec "Solution", step 2). Other rows
-// keep none.
+// lookup per step for them all (rules-and-suggestions spec "Solution"):
+//  2. learned: the Category of the Household's latest Accepted row with
+//     the same normalised Party, or description for a row with no Party,
+//     and direction;
+//  3. similar, only for a row step 2 found nothing for: the Categories of
+//     the rows whose Party, or description, is most similar.
+//
+// Other rows keep none.
 func (s *ImportedTransactions) suggest(ctx context.Context, tx *eventstore.Tx, items []ImportedTransaction,
 ) ([]ImportedTransaction, error) {
-	var keys []domain.LearnedKey
+	keyOf := make(map[int]domain.LearnedKey, len(items))
+	keys := make([]domain.LearnedKey, 0, len(items))
 
-	for _, i := range items {
+	for n, i := range items {
 		if i.State.State != domain.ImportedPending {
 			continue
 		}
 
+		items[n].Suggestions = []domain.CategorySuggestion{}
+
 		if k, ok := domain.LearnedKeyOf(i.State); ok {
+			keyOf[n] = k
 			keys = append(keys, k)
 		}
 	}
@@ -914,20 +930,29 @@ func (s *ImportedTransactions) suggest(ctx context.Context, tx *eventstore.Tx, i
 		return nil, err //nolint:wrapcheck // the adapter's error
 	}
 
-	for n, i := range items {
-		if i.State.State != domain.ImportedPending {
-			continue
+	unlearned := keys[:0]
+
+	for _, k := range keys {
+		if _, found := learned[k]; !found {
+			unlearned = append(unlearned, k)
 		}
+	}
 
-		items[n].Suggestions = []domain.CategorySuggestion{}
+	similar, err := s.reader.SimilarCategories(ctx, tx, unlearned)
+	if err != nil {
+		return nil, err //nolint:wrapcheck // the adapter's error
+	}
 
-		k, ok := domain.LearnedKeyOf(i.State)
-		if !ok {
-			continue
-		}
-
+	for n, k := range keyOf {
 		if category, found := learned[k]; found {
 			items[n].Suggestions = []domain.CategorySuggestion{{CategoryID: category, Source: domain.SuggestedLearned}}
+
+			continue
+		}
+
+		for _, category := range similar[k] {
+			items[n].Suggestions = append(items[n].Suggestions,
+				domain.CategorySuggestion{CategoryID: category, Source: domain.SuggestedAsSimilar})
 		}
 	}
 
