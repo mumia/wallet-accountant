@@ -1,0 +1,57 @@
+info:
+  name: Create a Rule
+  type: http
+  seq: 2
+http:
+  method: POST
+  url: '{{baseUrl}}/households/:household_id/rules'
+  params:
+    - name: household_id
+      value: '{{household_id}}'
+      type: path
+      description: The Household's ID
+  headers:
+    - name: Idempotency-Key
+      value: '{{$randomUUID}}'
+      description: A key the client chooses for one request, such as a UUID.
+  body:
+    type: json
+    data: |-
+      {
+        "name": "Supermarket",
+        "enabled": false,
+        "conditions": {
+          "party": {
+            "operator": "CONTAINS",
+            "value": "MERCADONA"
+          },
+          "description": {
+            "operator": "CONTAINS",
+            "value": "MERCADONA"
+          },
+          "account_id": "00000000-0000-0000-0000-000000000000",
+          "direction": "OUT"
+        },
+        "category_id": "00000000-0000-0000-0000-000000000000",
+        "apply_retroactively": false,
+        "expected_count": 0
+      }
+  auth: inherit
+docs: |-
+  Creates a Rule: a named instruction that suggests `category_id` for
+  every pending Imported transaction its `conditions` all hold for,
+  while it is `enabled`. Any member may create one. A definition the
+  domain refuses gets 422 with the problem type
+  `/problems/invalid-rule` and a `reason`; an Internal Category
+  `/problems/internal-category`, and a Category that isn't the
+  Household's `/problems/invalid-category`. A name another of the
+  Household's Rules has, ignoring case and accents, gets 409 with the
+  problem type `/problems/rule-name-taken`.
+
+  `apply_retroactively` also recategorises the Accepted Transactions
+  the Rule matches, after a preview gave `expected_count`. Applying is
+  not supported yet: `apply_retroactively: true`, or any
+  `expected_count`, gets 400 with the problem type
+  `/problems/not-yet-supported`.
+
+  Operation `createRule`.

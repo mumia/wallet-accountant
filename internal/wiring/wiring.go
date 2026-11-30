@@ -135,6 +135,7 @@ func runAPI(ctx context.Context, cfg config.Config, tel *telemetry.Telemetry, op
 		ledgerHandler:       ledgerhttp.NewHandler(contexts.Categories),
 		AccountHandler:      ledgerhttp.NewAccountHandler(contexts.Accounts),
 		ConnectionHandler:   ingestionhttp.NewConnectionHandler(contexts.Connections),
+		RuleHandler:         ingestionhttp.NewRuleHandler(contexts.Rules),
 		TransactionHandler:  ledgerhttp.NewTransactionHandler(contexts.Transactions),
 		MonthHandler:        ledgerhttp.NewMonthHandler(contexts.Months),
 		StatementImportHandler: ingestionhttp.NewStatementImportHandler(contexts.StatementImports,
@@ -309,6 +310,7 @@ type apiHandler struct {
 	*ledgerHandler
 	*ledgerhttp.AccountHandler
 	*ingestionhttp.ConnectionHandler
+	*ingestionhttp.RuleHandler
 	*ledgerhttp.TransactionHandler
 	*ledgerhttp.MonthHandler
 	*ingestionhttp.StatementImportHandler

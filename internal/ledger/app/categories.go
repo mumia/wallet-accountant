@@ -222,6 +222,18 @@ func (c *Categories) List(ctx context.Context, household uuid.UUID) ([]Category,
 	return list, nil
 }
 
+// ListIn returns every Category of the Household the caller's transaction
+// is set to, as List does. Ingestion reads the Categories of its Rules
+// through it.
+func (c *Categories) ListIn(ctx context.Context, tx *eventstore.Tx) ([]Category, error) {
+	list, err := c.reader.Categories(ctx, tx)
+	if err != nil {
+		return nil, fmt.Errorf("list categories: %w", err)
+	}
+
+	return list, nil
+}
+
 // inTree runs fn in the Household's request transaction with its Category
 // tree locked and read.
 func (c *Categories) inTree(ctx context.Context, household uuid.UUID,

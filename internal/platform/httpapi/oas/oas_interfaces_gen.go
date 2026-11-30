@@ -25,6 +25,10 @@ type ChangeMeRes interface {
 	changeMeRes()
 }
 
+type ChangeRuleRes interface {
+	changeRuleRes()
+}
+
 type ChangeTransactionRes interface {
 	changeTransactionRes()
 }
@@ -57,6 +61,14 @@ type CreateRegistrationRes interface {
 	createRegistrationRes()
 }
 
+type CreateRuleRes interface {
+	createRuleRes()
+}
+
+type DeleteRuleRes interface {
+	deleteRuleRes()
+}
+
 type DiscardImportedTransactionRes interface {
 	discardImportedTransactionRes()
 }
@@ -79,6 +91,10 @@ type GetMatchRes interface {
 
 type GetMeRes interface {
 	getMeRes()
+}
+
+type GetRuleRes interface {
+	getRuleRes()
 }
 
 type KeepImportedTransactionRes interface {
@@ -127,6 +143,10 @@ type ListMembersRes interface {
 
 type ListNotificationsRes interface {
 	listNotificationsRes()
+}
+
+type ListRulesRes interface {
+	listRulesRes()
 }
 
 type ListStatementImportsRes interface {

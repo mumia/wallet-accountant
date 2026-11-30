@@ -45,6 +45,8 @@ type Contexts struct {
 	// the Ledger.
 	StatementImports     *ingestionapp.StatementImports
 	ImportedTransactions *ingestionapp.ImportedTransactions
+	// Rules checks Accounts and reads Categories through the Ledger.
+	Rules *ingestionapp.Rules
 	// Months shows and closes Accounts' months, reading unresolved Imported
 	// transactions and Balance checks through Ingestion.
 	Months        *ledgerapp.Months
@@ -87,11 +89,12 @@ func NewContexts(pool *pgxpool.Pool, now func() time.Time) Contexts {
 	months := ledgerapp.NewMonths(households, accountAggregate, ledgerIngestion{imported: imported},
 		ledgerpg.MonthReader{})
 	connections := ingestionapp.NewConnectionAggregate(ingestionpg.ConnectionFolds{})
-	ledger := ingestionLedger{accounts: accounts, transactions: transactions, months: months}
+	ledger := ingestionLedger{accounts: accounts, transactions: transactions, months: months, categories: categories}
 	rows := ingestionapp.NewImportedTransactionAggregate(ingestionpg.ImportedTransactionFolds{})
 	statementImports := ingestionapp.NewStatementImportAggregate(ingestionpg.StatementImportFolds{})
-	*imported = *ingestionapp.NewImportedTransactions(households, accounts, ledger, rows,
-		ingestionpg.ImportedTransactionReader{}, statementImports, ingestionpg.StatementImportReader{})
+	*imported = *ingestionapp.NewImportedTransactions(households, accounts, ledger, ledger, rows,
+		ingestionpg.ImportedTransactionReader{}, ingestionpg.RuleReader{}, statementImports,
+		ingestionpg.StatementImportReader{})
 
 	return Contexts{
 		Users:        NewUsers(pool, now),
@@ -103,7 +106,9 @@ func NewContexts(pool *pgxpool.Pool, now func() time.Time) Contexts {
 		StatementImports: ingestionapp.NewStatementImports(households, ledger, connections, statementImports, rows,
 			ingestionpg.StatementImportReader{}),
 		ImportedTransactions: imported,
-		Months:               months,
+		Rules: ingestionapp.NewRules(households, accounts, ledger,
+			ingestionapp.NewRuleAggregate(ingestionpg.RuleFolds{}), ingestionpg.RuleReader{}),
+		Months: months,
 		Notifications: householdsapp.NewNotifications(households,
 			householdsapp.NewNotificationAggregate(householdspg.NotificationFolds{}), householdspg.NotificationReader{}),
 		Invitations: householdsapp.NewInvitations(households,
@@ -134,6 +139,7 @@ func rebuildTargets() []eventstore.RebuildTarget {
 		ledgerapp.NewMatchAggregate(ledgerpg.MatchFolds{}).RebuildTarget(),
 		ingestionapp.NewStatementImportAggregate(ingestionpg.StatementImportFolds{}).RebuildTarget(),
 		ingestionapp.NewImportedTransactionAggregate(ingestionpg.ImportedTransactionFolds{}).RebuildTarget(),
+		ingestionapp.NewRuleAggregate(ingestionpg.RuleFolds{}).RebuildTarget(),
 		householdsapp.NewNotificationAggregate(householdspg.NotificationFolds{}).RebuildTarget(),
 	}
 }

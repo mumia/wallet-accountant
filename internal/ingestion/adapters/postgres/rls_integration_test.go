@@ -31,3 +31,21 @@ func TestConnectionsAreIsolatedByRowLevelSecurity(t *testing.T) {
 		},
 	})
 }
+
+func TestRulesAreIsolatedByRowLevelSecurity(t *testing.T) {
+	t.Parallel()
+	urls := databasetest.New(t)
+
+	databasetest.AssertHouseholdIsolation(t, urls, databasetest.HouseholdTable{
+		Name: "rules",
+		Insert: func(ctx context.Context, tx pgx.Tx, household uuid.UUID) error {
+			_, err := tx.Exec(ctx, `INSERT INTO rules (household_id, id, name, name_key, enabled, conditions,
+				category_id, deleted, created_at, updated_at, version, schema_version)
+				VALUES ($1, $2, 'Mercadona', 'mercadona', true, '{"party": {"operator": "CONTAINS", "value": "mercadona"}}',
+				$3, false, now(), now(), 1, 1)`,
+				household, uuid.New(), uuid.New())
+
+			return err
+		},
+	})
+}

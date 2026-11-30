@@ -32,7 +32,8 @@ const (
 	IdempotencyKeyInUseType = "/problems/idempotency-key-in-use"
 )
 
-// IdempotencyKeyHeader is the header a client names a POST request with.
+// IdempotencyKeyHeader is the header a client names a POST, PATCH or DELETE
+// request with.
 const IdempotencyKeyHeader = "Idempotency-Key"
 
 const (
@@ -69,10 +70,14 @@ func ResponseBelongsTo(ctx context.Context, household uuid.UUID) {
 	}
 }
 
-// idempotency makes every POST request with an Idempotency-Key header safe to
-// retry. Keys belong to the caller's OIDC identity. The first request
-// reserves its key before it runs, so a concurrent retry gets 409 instead of
-// running it twice. A successful (2xx) response is stored and returned to
+// idempotentMethods are the methods of the requests an Idempotency-Key
+// makes safe to retry: every write.
+var idempotentMethods = map[string]bool{http.MethodPost: true, http.MethodPatch: true, http.MethodDelete: true}
+
+// idempotency makes every POST, PATCH or DELETE request with an
+// Idempotency-Key header safe to retry. Keys belong to the caller's OIDC
+// identity. The first request reserves its key before it runs, so a
+// concurrent retry gets 409 instead of running it twice. A successful (2xx) response is stored and returned to
 // every replay with the same body; the same key with another body gets 422.
 // Any other response releases the key, so the request can be corrected and
 // sent again. A response holding a Household's data is stored in that
@@ -89,7 +94,7 @@ type idempotency struct {
 
 func (i *idempotency) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	key := r.Header.Get(IdempotencyKeyHeader)
-	if r.Method != http.MethodPost || key == "" || len(key) > maxIdempotencyKey {
+	if !idempotentMethods[r.Method] || key == "" || len(key) > maxIdempotencyKey {
 		i.next.ServeHTTP(w, r) // ogen validates the header
 
 		return
@@ -521,6 +526,7 @@ func (r *recorder) response() storedResponse {
 		status:      r.status,
 		contentType: r.header.Get("Content-Type"),
 		location:    r.header.Get("Location"),
-		body:        r.body.Bytes(),
+		// Never nil, which would be stored as NULL: a 204 has no body.
+		body: append([]byte{}, r.body.Bytes()...),
 	}
 }
