@@ -73,7 +73,9 @@ func (t *Transactions) chooseCategory(ctx context.Context, tx *eventstore.Tx, ch
 // Accept's rules for the Category, and moves it in or out of its Account's
 // Uncategorised count for the Booking month, in one transaction. Its amount
 // never changes. A reversed Transaction, a reversal and the Opening balance
-// Transaction keep their Category (consistency map: Set Transaction
+// Transaction keep their Category. When an Accept recorded it, Ingestion
+// marks its Imported transaction's Category source Manual, even when the
+// Category didn't change (ADR-0027; consistency map: Set Transaction
 // Category).
 func (t *Transactions) SetCategory(ctx context.Context, household, id, category uuid.UUID) (TransactionDetail, error) {
 	var out TransactionDetail
@@ -120,6 +122,17 @@ func (t *Transactions) SetCategory(ctx context.Context, household, id, category 
 				}); err != nil {
 					return fmt.Errorf("recategorise on account %s: %w", p.AccountID, err)
 				}
+			}
+		}
+
+		if imported := res.State.ImportedTransactionID; imported != uuid.Nil {
+			set := chosen
+			if set == uncategorised {
+				set = uuid.Nil
+			}
+
+			if err := t.ingestion.CategorySetByUser(ctx, tx, imported, id, set); err != nil {
+				return err //nolint:wrapcheck // the port's error
 			}
 		}
 

@@ -37,6 +37,10 @@ linters:
             - "**/internal/*/domain/**"
           allow:
             - $gostd
+            # Unicode decomposition, which the standard library lacks:
+            # Ingestion's domain removes accents to compare names
+            # (rules-and-suggestions spec "Matching").
+            - golang.org/x/text/unicode/norm
             - github.com/mumia/wallet-accountant/internal/sharedkernel
             # A domain's external tests (package domain_test) import the
             # domain they test. The per-context rules below still deny

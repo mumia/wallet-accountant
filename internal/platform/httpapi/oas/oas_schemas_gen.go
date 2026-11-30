@@ -987,6 +987,82 @@ func (s *CategoryNode) SetChildren(val []CategoryNode) {
 	s.Children = val
 }
 
+// Where the Category of an `ACCEPTED` row's Transaction came from; absent in Uncategorised, for a
+// Transfer leg, and for any other state. A Rule applied to past Transactions never changes a `MANUAL`
+// one.
+// Ref: #/components/schemas/CategorySource
+type CategorySource struct {
+	// `RULE`: Accepted with a Category Rules suggested, or set by a Rule applied to past Transactions.
+	// `LEARNED`: Accepted with a learned or similar suggestion. `MANUAL`: Accepted with any other
+	// Category, or set later by a User.
+	Kind string `json:"kind"`
+	// Every Rule that suggested it; only for `RULE`. A Rule may have been deleted since.
+	RuleIds []uuid.UUID `json:"rule_ids"`
+}
+
+// GetKind returns the value of Kind.
+func (s *CategorySource) GetKind() string {
+	return s.Kind
+}
+
+// GetRuleIds returns the value of RuleIds.
+func (s *CategorySource) GetRuleIds() []uuid.UUID {
+	return s.RuleIds
+}
+
+// SetKind sets the value of Kind.
+func (s *CategorySource) SetKind(val string) {
+	s.Kind = val
+}
+
+// SetRuleIds sets the value of RuleIds.
+func (s *CategorySource) SetRuleIds(val []uuid.UUID) {
+	s.RuleIds = val
+}
+
+// A Category suggested for a pending Imported transaction, and why.
+// Ref: #/components/schemas/CategorySuggestion
+type CategorySuggestion struct {
+	// The suggested Category.
+	CategoryID uuid.UUID `json:"category_id"`
+	// Why it is suggested. `RULE`: the Rules in `rule_ids` match the row. `LEARNED`: the latest Accepted
+	// row with the same Party (or description) and direction has this Category. `SIMILAR`: rows with a
+	// similar Party (or description) have this Category.
+	Source string `json:"source"`
+	// Every Rule that suggests this Category; only for `RULE`.
+	RuleIds []uuid.UUID `json:"rule_ids"`
+}
+
+// GetCategoryID returns the value of CategoryID.
+func (s *CategorySuggestion) GetCategoryID() uuid.UUID {
+	return s.CategoryID
+}
+
+// GetSource returns the value of Source.
+func (s *CategorySuggestion) GetSource() string {
+	return s.Source
+}
+
+// GetRuleIds returns the value of RuleIds.
+func (s *CategorySuggestion) GetRuleIds() []uuid.UUID {
+	return s.RuleIds
+}
+
+// SetCategoryID sets the value of CategoryID.
+func (s *CategorySuggestion) SetCategoryID(val uuid.UUID) {
+	s.CategoryID = val
+}
+
+// SetSource sets the value of Source.
+func (s *CategorySuggestion) SetSource(val string) {
+	s.Source = val
+}
+
+// SetRuleIds sets the value of RuleIds.
+func (s *CategorySuggestion) SetRuleIds(val []uuid.UUID) {
+	s.RuleIds = val
+}
+
 // A Household's Categories as a tree.
 // Ref: #/components/schemas/CategoryTree
 type CategoryTree struct {
@@ -2004,6 +2080,14 @@ type ImportedTransaction struct {
 	// The Ledger Transaction that booked it, while it is Accepted.
 	TransactionID OptUUID                         `json:"transaction_id"`
 	Resembles     OptResembledImportedTransaction `json:"resembles"`
+	// The Categories suggested for a `PENDING` row, worked out when it is read; absent for any other
+	// state, and empty when nothing is suggested. Each step runs only when the ones before it found
+	// nothing: the Household's Rules that match it; then the Category of its latest Accepted row with the
+	// same Party (or, without a Party, the same description, digits ignored) and direction; then up to
+	// three Categories of rows with a similar one. Two or more suggestions are a conflict the User
+	// resolves by choosing. Accepting with a suggested Category records it as the source.
+	CategorySuggestions []CategorySuggestion `json:"category_suggestions"`
+	CategorySource      OptCategorySource    `json:"category_source"`
 }
 
 // GetImportedTransactionID returns the value of ImportedTransactionID.
@@ -2081,6 +2165,16 @@ func (s *ImportedTransaction) GetResembles() OptResembledImportedTransaction {
 	return s.Resembles
 }
 
+// GetCategorySuggestions returns the value of CategorySuggestions.
+func (s *ImportedTransaction) GetCategorySuggestions() []CategorySuggestion {
+	return s.CategorySuggestions
+}
+
+// GetCategorySource returns the value of CategorySource.
+func (s *ImportedTransaction) GetCategorySource() OptCategorySource {
+	return s.CategorySource
+}
+
 // SetImportedTransactionID sets the value of ImportedTransactionID.
 func (s *ImportedTransaction) SetImportedTransactionID(val uuid.UUID) {
 	s.ImportedTransactionID = val
@@ -2154,6 +2248,16 @@ func (s *ImportedTransaction) SetTransactionID(val OptUUID) {
 // SetResembles sets the value of Resembles.
 func (s *ImportedTransaction) SetResembles(val OptResembledImportedTransaction) {
 	s.Resembles = val
+}
+
+// SetCategorySuggestions sets the value of CategorySuggestions.
+func (s *ImportedTransaction) SetCategorySuggestions(val []CategorySuggestion) {
+	s.CategorySuggestions = val
+}
+
+// SetCategorySource sets the value of CategorySource.
+func (s *ImportedTransaction) SetCategorySource(val OptCategorySource) {
+	s.CategorySource = val
 }
 
 func (*ImportedTransaction) acceptImportedTransactionRes()  {}
@@ -3396,6 +3500,52 @@ func (o OptBool) Get() (v bool, ok bool) {
 
 // Or returns value if set, or given parameter if does not.
 func (o OptBool) Or(d bool) bool {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptCategorySource returns new OptCategorySource with value set to v.
+func NewOptCategorySource(v CategorySource) OptCategorySource {
+	return OptCategorySource{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptCategorySource is optional CategorySource.
+type OptCategorySource struct {
+	Value CategorySource
+	Set   bool
+}
+
+// IsSet returns true if OptCategorySource was set.
+func (o OptCategorySource) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptCategorySource) Reset() {
+	var v CategorySource
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptCategorySource) SetTo(v CategorySource) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptCategorySource) Get() (v CategorySource, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptCategorySource) Or(d CategorySource) CategorySource {
 	if v, ok := o.Get(); ok {
 		return v
 	}

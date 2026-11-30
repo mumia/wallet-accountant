@@ -139,11 +139,14 @@ func notOpenYet(row domain.ImportedTransactionState, openMonth string) error {
 
 // ImportedTransaction is an Imported transaction as the API sees it.
 // Resembles is the earlier Imported transaction a Suspected duplicate
-// looks like, nil for any other row.
+// looks like, nil for any other row. Suggestions are the Categories
+// suggested for a pending row, worked out when it is read; nil for any
+// other row.
 type ImportedTransaction struct {
-	ID        uuid.UUID
-	State     domain.ImportedTransactionState
-	Resembles *ImportedTransaction
+	ID          uuid.UUID
+	State       domain.ImportedTransactionState
+	Resembles   *ImportedTransaction
+	Suggestions []domain.CategorySuggestion
 }
 
 // ImportedFilter picks a page of an Account's Imported transactions. State
@@ -181,6 +184,12 @@ type ImportedTransactionReader interface {
 	// Accounts with q's amount and currency and a Transaction date within
 	// SuggestionWindowDays of q's, closest date first, then by ID.
 	PendingTransferRows(ctx context.Context, tx *eventstore.Tx, q PendingRowQuery) ([]ImportedTransaction, error)
+	// LearnedCategories returns, for each key, the Category of the
+	// Household's latest Accepted row with a Category and that key: the
+	// latest Booking date wins, then the highest ID. A key with no such row
+	// is absent.
+	LearnedCategories(ctx context.Context, tx *eventstore.Tx, keys []domain.LearnedKey,
+	) (map[domain.LearnedKey]uuid.UUID, error)
 }
 
 // ImportedTransactions lists Accounts' Imported transactions, Accepts them
@@ -233,7 +242,9 @@ const TransferNotAMatchingRow = "NOT_A_MATCHING_ROW"
 // Accepts can't deadlock, and the Ledger books both legs and their Match.
 // A row in a closed month, then one in a month not open yet, is refused
 // before its own state is checked, and the Ledger checks the month again
-// as it books. The Imported transactions, the Ledger Transactions and the
+// as it books. Accepted with a Category (or Uncategorised), the row then
+// records the Category booked and where it came from, judged against the
+// suggestions it had (ADR-0027). The Imported transactions, the Ledger Transactions and the
 // Accounts each check their own version, and a conflict retries the whole
 // transaction with the same Transaction IDs (ADR-0011, ADR-0013, ADR-0024;
 // consistency map: Accept imported transaction).
@@ -276,6 +287,18 @@ func (s *ImportedTransactions) Accept(ctx context.Context, household, id uuid.UU
 			return err
 		}
 
+		// Worked out before the row is Accepted, as the User saw them.
+		var suggestions []domain.CategorySuggestion
+
+		if a.TransferAccount == nil {
+			suggested, err := s.suggest(ctx, tx, []ImportedTransaction{{ID: id, State: fold.State}})
+			if err != nil {
+				return err
+			}
+
+			suggestions = suggested[0].Suggestions
+		}
+
 		var paired *Booking
 
 		if a.MatchRow != nil && a.TransferAccount != nil {
@@ -308,12 +331,23 @@ func (s *ImportedTransactions) Accept(ctx context.Context, household, id uuid.UU
 				Booking: booking, Counterpart: *a.TransferAccount, CounterpartLeg: counterpartLeg, MatchLeg: a.MatchLeg,
 				MatchRow: paired,
 			})
+			if err != nil {
+				return err //nolint:wrapcheck // the port's error
+			}
 		} else {
-			err = s.ledger.BookAccepted(ctx, tx, booking)
-		}
+			category, err := s.ledger.BookAccepted(ctx, tx, booking)
+			if err != nil {
+				return err //nolint:wrapcheck // the port's error
+			}
 
-		if err != nil {
-			return err //nolint:wrapcheck // the port's error
+			res, err := s.rows.Execute(ctx, tx, id, domain.CategoriseImportedTransaction{
+				TransactionID: transaction, CategoryID: category, Source: domain.SourceOf(category, suggestions),
+			})
+			if err != nil {
+				return fmt.Errorf("record the category source: %w", err)
+			}
+
+			state = res.State
 		}
 
 		accepted, err = s.withResembled(ctx, tx, ImportedTransaction{ID: id, State: state})
@@ -426,6 +460,28 @@ func (s *ImportedTransactions) acceptInIDOrder(ctx context.Context, tx *eventsto
 	}
 
 	return state, nil
+}
+
+// CategorySetByUser records, in the caller's transaction, that a User set
+// the Category of the Ledger Transaction transaction, which booked the
+// Imported transaction: category, or uuid.Nil for Uncategorised. Its
+// Category source becomes Manual, or none in Uncategorised, so a Rule never
+// overwrites it (ADR-0027; consistency map: Set Transaction Category).
+func (s *ImportedTransactions) CategorySetByUser(ctx context.Context, tx *eventstore.Tx, id, transaction,
+	category uuid.UUID,
+) error {
+	var source domain.CategorySource
+	if category != uuid.Nil {
+		source.Kind = domain.SourceManual
+	}
+
+	if _, err := s.rows.Execute(ctx, tx, id, domain.CategoriseImportedTransaction{
+		TransactionID: transaction, CategoryID: category, Source: source,
+	}); err != nil {
+		return fmt.Errorf("record the category of imported transaction %s: %w", id, err)
+	}
+
+	return nil
 }
 
 // ReturnToPending returns the Imported transaction, Accepted by the Ledger
@@ -588,9 +644,18 @@ func (s *ImportedTransactions) decide(ctx context.Context, household, id uuid.UU
 			}
 		}
 
-		decided, err = s.withResembled(ctx, tx, ImportedTransaction{ID: id, State: res.State})
+		if decided, err = s.withResembled(ctx, tx, ImportedTransaction{ID: id, State: res.State}); err != nil {
+			return err
+		}
 
-		return err
+		suggested, err := s.suggest(ctx, tx, []ImportedTransaction{decided})
+		if err != nil {
+			return err
+		}
+
+		decided = suggested[0]
+
+		return nil
 	})
 	if err != nil {
 		return ImportedTransaction{}, fmt.Errorf("%s imported transaction %s: %w", action, id, err)
@@ -685,9 +750,9 @@ func (s *ImportedTransactions) List(ctx context.Context, household, account uuid
 			}
 		}
 
-		page.Items = items
+		page.Items, err = s.suggest(ctx, tx, items)
 
-		return nil
+		return err
 	})
 	if err != nil {
 		return ImportedPage{}, fmt.Errorf("list imported transactions of account %s: %w", account, err)
@@ -806,16 +871,65 @@ func (s *ImportedTransactions) TransferSuggestions(ctx context.Context, househol
 			return nil
 		}
 
-		out.Rows, err = s.reader.PendingTransferRows(ctx, tx, PendingRowQuery{
+		rows, err := s.reader.PendingTransferRows(ctx, tx, PendingRowQuery{
 			Accounts: ledger.StatementAccounts, Amount: row.Amount.Neg(), Currency: row.Currency,
 			TransactionDate: row.TransactionDate,
 		})
+		if err != nil {
+			return err //nolint:wrapcheck // the adapter's error
+		}
 
-		return err //nolint:wrapcheck // the adapter's error
+		out.Rows, err = s.suggest(ctx, tx, rows)
+
+		return err
 	})
 	if err != nil {
 		return TransferSuggestions{}, fmt.Errorf("transfer suggestions for imported transaction %s: %w", id, err)
 	}
 
 	return out, nil
+}
+
+// suggest fills in the Category suggestions of every pending row, in one
+// lookup for them all: the Category of the Household's latest Accepted row
+// with the same normalised Party, or description for a row with no Party,
+// and direction (rules-and-suggestions spec "Solution", step 2). Other rows
+// keep none.
+func (s *ImportedTransactions) suggest(ctx context.Context, tx *eventstore.Tx, items []ImportedTransaction,
+) ([]ImportedTransaction, error) {
+	var keys []domain.LearnedKey
+
+	for _, i := range items {
+		if i.State.State != domain.ImportedPending {
+			continue
+		}
+
+		if k, ok := domain.LearnedKeyOf(i.State); ok {
+			keys = append(keys, k)
+		}
+	}
+
+	learned, err := s.reader.LearnedCategories(ctx, tx, keys)
+	if err != nil {
+		return nil, err //nolint:wrapcheck // the adapter's error
+	}
+
+	for n, i := range items {
+		if i.State.State != domain.ImportedPending {
+			continue
+		}
+
+		items[n].Suggestions = []domain.CategorySuggestion{}
+
+		k, ok := domain.LearnedKeyOf(i.State)
+		if !ok {
+			continue
+		}
+
+		if category, found := learned[k]; found {
+			items[n].Suggestions = []domain.CategorySuggestion{{CategoryID: category, Source: domain.SuggestedLearned}}
+		}
+	}
+
+	return items, nil
 }
