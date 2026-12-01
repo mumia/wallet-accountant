@@ -116,6 +116,23 @@ type Handler interface {
 	//
 	// PATCH /me
 	ChangeMe(ctx context.Context, req *MeChange) (ChangeMeRes, error)
+	// ChangeRule implements changeRule operation.
+	//
+	// Changes what is given and keeps the rest: renames the Rule, enables or disables it, or changes its
+	// `conditions` or `category_id`, which are validated as a whole as on create (422,
+	// `/problems/invalid-rule`, `/problems/internal-category` or `/problems/invalid-category`; 409,
+	// `/problems/rule-name-taken`). `conditions`, when given, replaces every condition. Disabling a Rule
+	// never touches Accepted Transactions.
+	//
+	// A change to `conditions` or `category_id` always applies the Rule to the Accepted Transactions it
+	// matches, and `apply_retroactively: true` (only with `enabled: true` on a disabled Rule; otherwise
+	// 400) applies it on enable, as on create: `expected_count` is required then (`previewRule` with the
+	// Rule's `rule_id` and its definition as changed), and 409 `/problems/rule-preview-stale` refuses a
+	// stale one. A rename, enable or disable alone applies nothing, and `expected_count` with it is
+	// refused (400).
+	//
+	// PATCH /households/{household_id}/rules/{rule_id}
+	ChangeRule(ctx context.Context, req *RuleChange, params ChangeRuleParams) (ChangeRuleRes, error)
 	// ChangeTransaction implements changeTransaction operation.
 	//
 	// Sets the Category on the non-Account side of the Transaction, for example to categorise one Accepted
@@ -228,6 +245,32 @@ type Handler interface {
 	//
 	// POST /registrations
 	CreateRegistration(ctx context.Context, req *Registration, params CreateRegistrationParams) (CreateRegistrationRes, error)
+	// CreateRule implements createRule operation.
+	//
+	// Creates a Rule: a named instruction that suggests `category_id` for every pending Imported
+	// transaction its `conditions` all hold for, while it is `enabled`. Any member may create one. A
+	// definition the domain refuses gets 422 with the problem type `/problems/invalid-rule` and a
+	// `reason`; an Internal Category `/problems/internal-category`, and a Category that isn't the
+	// Household's `/problems/invalid-category`. A name another of the Household's Rules has, ignoring case
+	// and accents, gets 409 with the problem type `/problems/rule-name-taken`.
+	//
+	// `apply_retroactively: true` also applies the Rule to the Accepted Transactions it matches, as
+	// `previewRule` lists them, in the same transaction: each gets the Rule's Category and a `RULE`
+	// source, and a Rule application is recorded, unless there are none (`rule_application_id` names it).
+	// `expected_count`, the `count` the preview gave, is then required, and is refused (400) without
+	// `apply_retroactively`. When the Rule now changes a different number of Transactions, the request
+	// gets 409 with the problem type `/problems/rule-preview-stale`, `expected_count` and `count`, and
+	// nothing is recorded: preview again.
+	//
+	// POST /households/{household_id}/rules
+	CreateRule(ctx context.Context, req *RuleCreation, params CreateRuleParams) (CreateRuleRes, error)
+	// DeleteRule implements deleteRule operation.
+	//
+	// Deletes the Rule: it suggests nothing from now on, and its name can be used again. Accepted
+	// Transactions keep their Category, and their `category_source` keeps naming it.
+	//
+	// DELETE /households/{household_id}/rules/{rule_id}
+	DeleteRule(ctx context.Context, params DeleteRuleParams) (DeleteRuleRes, error)
 	// DiscardImportedTransaction implements discardImportedTransaction operation.
 	//
 	// Discards a pending Imported transaction, for example one whose Transaction was reversed, or a
@@ -284,6 +327,13 @@ type Handler interface {
 	//
 	// GET /me
 	GetMe(ctx context.Context) (GetMeRes, error)
+	// GetRule implements getRule operation.
+	//
+	// The Rule. A deleted Rule is 404, even though Accepted rows may still name it in their
+	// `category_source`.
+	//
+	// GET /households/{household_id}/rules/{rule_id}
+	GetRule(ctx context.Context, params GetRuleParams) (GetRuleRes, error)
 	// KeepImportedTransaction implements keepImportedTransaction operation.
 	//
 	// Keeps a Suspected duplicate as a real transaction: it becomes pending, to be Accepted or Discarded
@@ -387,6 +437,28 @@ type Handler interface {
 	//
 	// GET /households/{household_id}/notifications
 	ListNotifications(ctx context.Context, params ListNotificationsParams) (ListNotificationsRes, error)
+	// ListRuleApplicationItems implements listRuleApplicationItems operation.
+	//
+	// Every Transaction the Rule application recategorised, in the order it recorded them, with its
+	// Category and source before, the Category applied, and what its undo did with it (`outcome`), paged
+	// with a cursor.
+	//
+	// GET /households/{household_id}/rule-applications/{rule_application_id}/items
+	ListRuleApplicationItems(ctx context.Context, params ListRuleApplicationItemsParams) (ListRuleApplicationItemsRes, error)
+	// ListRuleApplications implements listRuleApplications operation.
+	//
+	// Lists the times a Rule was applied to Accepted Transactions, newest first, of every Rule or only of
+	// `rule_id`, paged with a cursor. A Rule application stays listed after its Rule is deleted.
+	//
+	// GET /households/{household_id}/rule-applications
+	ListRuleApplications(ctx context.Context, params ListRuleApplicationsParams) (ListRuleApplicationsRes, error)
+	// ListRules implements listRules operation.
+	//
+	// Lists the Household's Rules, enabled and disabled, sorted by name (ignoring case and accents), paged
+	// with a cursor. Deleted Rules aren't listed.
+	//
+	// GET /households/{household_id}/rules
+	ListRules(ctx context.Context, params ListRulesParams) (ListRulesRes, error)
 	// ListStatementImports implements listStatementImports operation.
 	//
 	// Lists every Statement import of the Connection, in the order they were recorded.
@@ -422,6 +494,20 @@ type Handler interface {
 	//
 	// POST /households/{household_id}/notifications/{notification_id}/read
 	MarkNotificationRead(ctx context.Context, params MarkNotificationReadParams) (MarkNotificationReadRes, error)
+	// PreviewRule implements previewRule operation.
+	//
+	// Works out every Accepted Transaction a Rule with this definition would recategorise if it were
+	// applied now, and records nothing: an Accepted Imported transaction that isn't a Transfer leg, whose
+	// Category source isn't `MANUAL`, that the conditions match, that the Category fits (an Expense
+	// Category never for money in, an Income one never for money out), and whose Category differs, closed
+	// months included. It gives their `count`, which `createRule` and `changeRule` take as
+	// `expected_count`, and a page of them, latest Booking date first, then by ID. `rule_id` names the
+	// Rule being changed or enabled; every other enabled Rule that matches an item is in its
+	// `overlapping_rule_ids`. The definition is refused as `createRule` refuses it (422). `POST`, because
+	// the definition is a body.
+	//
+	// POST /households/{household_id}/rule-previews
+	PreviewRule(ctx context.Context, req *RulePreviewRequest, params PreviewRuleParams) (PreviewRuleRes, error)
 	// PreviewStatementImport implements previewStatementImport operation.
 	//
 	// Reads a statement file with the Connection's CSV mapping and shows the Opening balance the Account's
@@ -562,6 +648,18 @@ type Handler interface {
 	//
 	// POST /households/{household_id}/accounts/{account_id}/csv-mapping-tests
 	TestCsvMapping(ctx context.Context, req *CsvMappingTestUploadMultipart, params TestCsvMappingParams) (TestCsvMappingRes, error)
+	// UndoRuleApplication implements undoRuleApplication operation.
+	//
+	// Undoes the Rule application, once (a second undo gets 409 with the problem type
+	// `/problems/rule-application-undone`), at any time, even after its Rule was changed or deleted. Each
+	// Transaction still Accepted with the Category applied and a `RULE` source naming the Rule gets its
+	// previous Category and source back (`RESTORED`). The rest keep what they have: `SKIPPED_CHANGED` when
+	// its Category or source changed since, `SKIPPED_REVERSED` when it is no longer Accepted, and
+	// `SKIPPED_CLOSED_MONTH` when its previous Category is Uncategorised and its month is closed. The Rule
+	// isn't changed.
+	//
+	// POST /households/{household_id}/rule-applications/{rule_application_id}/undo
+	UndoRuleApplication(ctx context.Context, params UndoRuleApplicationParams) (UndoRuleApplicationRes, error)
 	// UploadStatementImport implements uploadStatementImport operation.
 	//
 	// Imports a statement file through the Connection: every row booked on or after the Account's start

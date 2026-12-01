@@ -175,6 +175,12 @@ type Ingestion interface {
 	// Transaction that was just reversed, to pending, in the caller's
 	// transaction (consistency map: Reverse Transaction).
 	ReturnToPending(ctx context.Context, tx *eventstore.Tx, importedTransaction, transaction uuid.UUID) error
+	// CategorySetByUser records, in the caller's transaction, that a User
+	// set the Category of the Transaction that booked the Imported
+	// transaction: category, or uuid.Nil for Uncategorised. Ingestion marks
+	// its Category source Manual, so a Rule never overwrites it (ADR-0027;
+	// consistency map: Set Transaction Category).
+	CategorySetByUser(ctx context.Context, tx *eventstore.Tx, importedTransaction, transaction, category uuid.UUID) error
 	// MonthImports reports, in the caller's transaction, what the Account's
 	// Statement imports leave unresolved in the Booking month month.
 	MonthImports(ctx context.Context, tx *eventstore.Tx, account uuid.UUID, month time.Time) (domain.MonthImports, error)
@@ -243,35 +249,36 @@ type ImportedBooking struct {
 // other Internal Category is ErrInternalCategory, a Category not in the
 // Household ErrCategoryNotFound, and an Expense Category on money in or an
 // Income Category on money out ErrCategoryDirection, as a
-// *domain.DirectionError. Ingestion calls it when a User Accepts
-// (consistency map: Accept imported transaction).
-func (t *Transactions) RecordImported(ctx context.Context, tx *eventstore.Tx, b ImportedBooking) error {
+// *domain.DirectionError. It returns the Category booked, uuid.Nil for
+// Uncategorised. Ingestion calls it when a User Accepts (consistency map:
+// Accept imported transaction).
+func (t *Transactions) RecordImported(ctx context.Context, tx *eventstore.Tx, b ImportedBooking) (uuid.UUID, error) {
 	category, uncategorised, kind, err := t.chooseCategory(ctx, tx, b.Category)
 	if err != nil {
-		return err
+		return uuid.Nil, err
 	}
 
 	if err := domain.FitsDirection(kind, b.Amount); err != nil {
-		return err //nolint:wrapcheck // the domain's refusal, as a *domain.DirectionError
+		return uuid.Nil, err //nolint:wrapcheck // the domain's refusal, as a *domain.DirectionError
 	}
 
 	fold, found, err := t.accounts.Folds.Load(ctx, tx, b.Account)
 	if err != nil {
-		return fmt.Errorf("load account %s: %w", b.Account, err)
+		return uuid.Nil, fmt.Errorf("load account %s: %w", b.Account, err)
 	}
 
 	switch {
 	case !found:
-		return ErrAccountNotFound
+		return uuid.Nil, ErrAccountNotFound
 	case fold.State.Currency != b.Currency:
-		return fmt.Errorf("%w: %s, not %s", ErrCurrencyMismatch, b.Currency, fold.State.Currency)
+		return uuid.Nil, fmt.Errorf("%w: %s, not %s", ErrCurrencyMismatch, b.Currency, fold.State.Currency)
 	}
 
 	if _, err := t.accounts.Execute(ctx, tx, b.Account, domain.BookTransaction{
 		TransactionID: b.Transaction, BookingDate: b.BookingDate, Amount: b.Amount,
 		Uncategorised: category == uncategorised,
 	}); err != nil {
-		return fmt.Errorf("book transaction on account %s: %w", b.Account, err)
+		return uuid.Nil, fmt.Errorf("book transaction on account %s: %w", b.Account, err)
 	}
 
 	if _, err := t.transactions.Execute(ctx, tx, b.Transaction, domain.RecordTransaction{
@@ -286,10 +293,14 @@ func (t *Transactions) RecordImported(ctx context.Context, tx *eventstore.Tx, b 
 			{CategoryID: category, Amount: b.Amount.Neg(), Currency: b.Currency},
 		},
 	}); err != nil {
-		return fmt.Errorf("record transaction: %w", err)
+		return uuid.Nil, fmt.Errorf("record transaction: %w", err)
 	}
 
-	return nil
+	if category == uncategorised {
+		return uuid.Nil, nil
+	}
+
+	return category, nil
 }
 
 // RecordOpeningBalance records the Account's Opening balance worked out by

@@ -73,57 +73,31 @@ func (t *Transactions) chooseCategory(ctx context.Context, tx *eventstore.Tx, ch
 // Accept's rules for the Category, and moves it in or out of its Account's
 // Uncategorised count for the Booking month, in one transaction. Its amount
 // never changes. A reversed Transaction, a reversal and the Opening balance
-// Transaction keep their Category (consistency map: Set Transaction
+// Transaction keep their Category. When an Accept recorded it, Ingestion
+// marks its Imported transaction's Category source Manual, even when the
+// Category didn't change (ADR-0027; consistency map: Set Transaction
 // Category).
 func (t *Transactions) SetCategory(ctx context.Context, household, id, category uuid.UUID) (TransactionDetail, error) {
 	var out TransactionDetail
 
 	err := t.scope.InHousehold(ctx, household, func(ctx context.Context, tx *eventstore.Tx, _ uuid.UUID) error {
-		fold, found, err := t.transactions.Folds.Load(ctx, tx, id)
-
-		switch {
-		case err != nil:
-			return fmt.Errorf("load transaction %s: %w", id, err)
-		case !found:
-			return ErrTransactionNotFound
-		case fold.State.IsTransferLeg():
-			// Before the Category is read, so any Category gets this.
-			return ErrTransferLeg
-		}
-
-		chosen, uncategorised, kind, err := t.chooseCategory(ctx, tx, &category)
+		state, chosen, uncategorised, err := t.setCategory(ctx, tx, id, &category)
 		if err != nil {
 			return err
 		}
 
-		res, err := t.transactions.Execute(ctx, tx, id, domain.SetTransactionCategory{CategoryID: chosen, Kind: kind})
-		if err != nil {
-			return err //nolint:wrapcheck // the Decider's refusal or the runtime's error
-		}
-
-		for _, e := range res.Events {
-			set, ok := e.Event.(domain.TransactionCategorySet)
-			if !ok {
-				continue
+		if imported := state.ImportedTransactionID; imported != uuid.Nil {
+			set := chosen
+			if set == uncategorised {
+				set = uuid.Nil
 			}
 
-			for _, p := range res.State.Postings {
-				if p.AccountID == uuid.Nil {
-					continue
-				}
-
-				if _, err := t.accounts.Execute(ctx, tx, p.AccountID, domain.RecategoriseTransaction{
-					TransactionID:    id,
-					BookingDate:      res.State.BookingDate,
-					WasUncategorised: set.PreviousCategoryID == uncategorised,
-					Uncategorised:    set.CategoryID == uncategorised,
-				}); err != nil {
-					return fmt.Errorf("recategorise on account %s: %w", p.AccountID, err)
-				}
+			if err := t.ingestion.CategorySetByUser(ctx, tx, imported, id, set); err != nil {
+				return err //nolint:wrapcheck // the port's error
 			}
 		}
 
-		out, err = t.detail(ctx, tx, id, res.State)
+		out, err = t.detail(ctx, tx, id, state)
 
 		return err
 	})
@@ -132,6 +106,91 @@ func (t *Transactions) SetCategory(ctx context.Context, household, id, category 
 	}
 
 	return out, nil
+}
+
+// Recategorise sets the Category of the Transaction's non-Account side in
+// the caller's transaction, as SetCategory does but without telling
+// Ingestion: Ingestion calls it to apply a Rule to an Accepted Transaction,
+// or to undo that, and records the Category source itself
+// (rules-and-suggestions spec "Ledger"). category is uuid.Nil for
+// Uncategorised, which is refused in a closed month (ADR-0024).
+func (t *Transactions) Recategorise(ctx context.Context, tx *eventstore.Tx, id, category uuid.UUID) error {
+	var chosen *uuid.UUID
+	if category != uuid.Nil {
+		chosen = &category
+	}
+
+	if _, _, _, err := t.setCategory(ctx, tx, id, chosen); err != nil {
+		return fmt.Errorf("recategorise transaction %s: %w", id, err)
+	}
+
+	return nil
+}
+
+// Uncategorised returns the Household's Uncategorised Category, in the
+// caller's transaction.
+func (t *Transactions) Uncategorised(ctx context.Context, tx *eventstore.Tx) (uuid.UUID, error) {
+	id, err := t.internal.InternalCategory(ctx, tx, domain.RoleUncategorised)
+	if err != nil {
+		return uuid.Nil, fmt.Errorf("find the uncategorised category: %w", err)
+	}
+
+	return id, nil
+}
+
+// setCategory sets the Category of the Transaction's non-Account side to
+// the chosen one (nil for Uncategorised) and moves it in or out of its
+// Accounts' Uncategorised counts, in the caller's transaction. It returns
+// the Transaction's new state, the Category set, and the Household's
+// Uncategorised Category.
+func (t *Transactions) setCategory(ctx context.Context, tx *eventstore.Tx, id uuid.UUID, category *uuid.UUID,
+) (state domain.TransactionState, chosen, uncategorised uuid.UUID, err error) {
+	fold, found, err := t.transactions.Folds.Load(ctx, tx, id)
+
+	switch {
+	case err != nil:
+		return domain.TransactionState{}, uuid.Nil, uuid.Nil, fmt.Errorf("load transaction %s: %w", id, err)
+	case !found:
+		return domain.TransactionState{}, uuid.Nil, uuid.Nil, ErrTransactionNotFound
+	case fold.State.IsTransferLeg():
+		// Before the Category is read, so any Category gets this.
+		return domain.TransactionState{}, uuid.Nil, uuid.Nil, ErrTransferLeg
+	}
+
+	chosen, uncategorised, kind, err := t.chooseCategory(ctx, tx, category)
+	if err != nil {
+		return domain.TransactionState{}, uuid.Nil, uuid.Nil, err
+	}
+
+	res, err := t.transactions.Execute(ctx, tx, id, domain.SetTransactionCategory{CategoryID: chosen, Kind: kind})
+	if err != nil {
+		return domain.TransactionState{}, uuid.Nil, uuid.Nil, err //nolint:wrapcheck // the Decider's refusal or the runtime's error
+	}
+
+	for _, e := range res.Events {
+		set, ok := e.Event.(domain.TransactionCategorySet)
+		if !ok {
+			continue
+		}
+
+		for _, p := range res.State.Postings {
+			if p.AccountID == uuid.Nil {
+				continue
+			}
+
+			if _, err := t.accounts.Execute(ctx, tx, p.AccountID, domain.RecategoriseTransaction{
+				TransactionID:    id,
+				BookingDate:      res.State.BookingDate,
+				WasUncategorised: set.PreviousCategoryID == uncategorised,
+				Uncategorised:    set.CategoryID == uncategorised,
+			}); err != nil {
+				return domain.TransactionState{}, uuid.Nil, uuid.Nil,
+					fmt.Errorf("recategorise on account %s: %w", p.AccountID, err)
+			}
+		}
+	}
+
+	return res.State, chosen, uncategorised, nil
 }
 
 // Reverse reverses a mistaken Transaction in one transaction: it is marked

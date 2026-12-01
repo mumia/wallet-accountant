@@ -1,0 +1,34 @@
+info:
+  name: The Household's Rule applications
+  type: http
+  seq: 7
+http:
+  method: GET
+  url: '{{baseUrl}}/households/:household_id/rule-applications'
+  params:
+    - name: household_id
+      value: '{{household_id}}'
+      type: path
+      description: The Household's ID
+    - name: rule_id
+      value: ""
+      type: query
+      description: Only the Rule applications of this Rule
+      disabled: true
+    - name: cursor
+      value: ""
+      type: query
+      description: Where the page starts, the `next_cursor` of the previous page; absent for the first page
+      disabled: true
+    - name: limit
+      value: "50"
+      type: query
+      description: The most items a page holds
+      disabled: true
+  auth: inherit
+docs: |-
+  Lists the times a Rule was applied to Accepted Transactions, newest
+  first, of every Rule or only of `rule_id`, paged with a cursor. A
+  Rule application stays listed after its Rule is deleted.
+
+  Operation `listRuleApplications`.

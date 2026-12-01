@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
+	"strconv"
 	"time"
 
 	"github.com/google/uuid"
@@ -557,7 +559,7 @@ var _ eventstore.FoldStore[domain.ImportedTransactionState] = ImportedTransactio
 
 const importedColumns = `statement_import_id, account_id, state, line, booking_date, transaction_date, value_date,
 	amount::text, currency, description, bank_payer, bank_payee, bank_merchant, party, bank_transaction_id, transaction_id,
-	resembles_imported_transaction_id`
+	resembles_imported_transaction_id, category_id, COALESCE(category_source, ''), category_rule_ids, transfer_leg`
 
 func scanImported(row pgx.Row, extra ...any) (domain.ImportedTransactionState, error) {
 	var (
@@ -567,12 +569,14 @@ func scanImported(row pgx.Row, extra ...any) (domain.ImportedTransactionState, e
 		amount    string
 		booked    *uuid.UUID
 		resembles *uuid.UUID
+		category  *uuid.UUID
+		source    string
 	)
 
 	dest := append([]any{
 		&s.StatementImportID, &s.AccountID, &state, &s.Line, &s.BookingDate, &s.TransactionDate, &valueDate,
 		&amount, &s.Currency, &s.Description, &s.Names.Payer, &s.Names.Payee, &s.Names.Merchant, &s.Party,
-		&s.BankTransactionID, &booked, &resembles,
+		&s.BankTransactionID, &booked, &resembles, &category, &source, &s.Source.RuleIDs, &s.TransferLeg,
 	}, extra...)
 
 	if err := row.Scan(dest...); err != nil {
@@ -580,6 +584,15 @@ func scanImported(row pgx.Row, extra ...any) (domain.ImportedTransactionState, e
 	}
 
 	s.Imported, s.State = true, domain.ImportedState(state)
+	s.Source.Kind = domain.SourceKind(source)
+
+	if category != nil {
+		s.CategoryID = *category
+	}
+
+	if len(s.Source.RuleIDs) == 0 {
+		s.Source.RuleIDs = nil
+	}
 
 	if booked != nil {
 		s.TransactionID = *booked
@@ -637,15 +650,33 @@ func (ImportedTransactionFolds) Save(ctx context.Context, tx *eventstore.Tx, id 
 		resembles = &s.Resembles
 	}
 
+	var category *uuid.UUID
+	if s.CategoryID != uuid.Nil {
+		category = &s.CategoryID
+	}
+
+	var source *string
+	if s.Source.Kind != "" {
+		source = new(string(s.Source.Kind))
+	}
+
+	ruleIDs := s.Source.RuleIDs
+	if ruleIDs == nil {
+		ruleIDs = []uuid.UUID{}
+	}
+
 	args := []any{
 		tx.HouseholdID(), id, s.StatementImportID, s.AccountID, string(s.State), s.Line, s.BookingDate, s.TransactionDate,
 		valueDate, s.Amount.String(), s.Currency, s.Description, s.Party, s.BankTransactionID, f.Version, f.SchemaVersion,
-		booked, resembles, s.Names.Payer, s.Names.Payee, s.Names.Merchant,
+		booked, resembles, s.Names.Payer, s.Names.Payee, s.Names.Merchant, category, source, ruleIDs,
+		domain.Normalise(s.Party), domain.DescriptionKey(s.Description), s.TransferLeg,
 	}
 	q := `INSERT INTO imported_transactions (household_id, id, statement_import_id, account_id, state, line, booking_date,
 	          transaction_date, value_date, amount, currency, description, party, bank_transaction_id, version,
-	          schema_version, transaction_id, resembles_imported_transaction_id, bank_payer, bank_payee, bank_merchant)
-	      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10::numeric, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21)
+	          schema_version, transaction_id, resembles_imported_transaction_id, bank_payer, bank_payee, bank_merchant,
+	          category_id, category_source, category_rule_ids, party_key, description_key, transfer_leg)
+	      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10::numeric, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21,
+	              $22, $23, $24, $25, $26, $27)
 	      ON CONFLICT (id) DO NOTHING`
 
 	if expected != 0 {
@@ -654,8 +685,9 @@ func (ImportedTransactionFolds) Save(ctx context.Context, tx *eventstore.Tx, id 
 		         booking_date = $7, transaction_date = $8, value_date = $9, amount = $10::numeric, currency = $11,
 		         description = $12, party = $13, bank_transaction_id = $14, version = $15, schema_version = $16,
 		         transaction_id = $17, resembles_imported_transaction_id = $18, bank_payer = $19, bank_payee = $20,
-		         bank_merchant = $21
-		     WHERE household_id = $1 AND id = $2 AND version = $22`
+		         bank_merchant = $21, category_id = $22, category_source = $23, category_rule_ids = $24, party_key = $25,
+		         description_key = $26, transfer_leg = $27
+		     WHERE household_id = $1 AND id = $2 AND version = $28`
 	}
 
 	tag, err := tx.Exec(ctx, q, args...)
@@ -722,6 +754,58 @@ func (ImportedTransactionReader) ImportedTransactions(ctx context.Context, tx *e
 	return list, nil
 }
 
+// ApplyCandidates implements app.ImportedTransactionReader.
+func (ImportedTransactionReader) ApplyCandidates(ctx context.Context, tx *eventstore.Tx) ([]app.ApplyCandidate, error) {
+	rows, err := tx.Query(ctx, `SELECT `+importedColumns+`, id, version FROM imported_transactions
+		WHERE household_id = $1 AND state = $2 AND NOT transfer_leg AND category_source IS DISTINCT FROM $3
+		ORDER BY id`,
+		tx.HouseholdID(), string(domain.ImportedAccepted), string(domain.SourceManual))
+	if err != nil {
+		return nil, fmt.Errorf("list apply candidates: %w", err)
+	}
+
+	list, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (app.ApplyCandidate, error) {
+		var c app.ApplyCandidate
+
+		s, err := scanImported(r, &c.ID, &c.Version)
+		c.State = s
+
+		return c, err
+	})
+	if err != nil {
+		return nil, fmt.Errorf("list apply candidates: %w", err)
+	}
+
+	return list, nil
+}
+
+// LockImported implements app.ImportedTransactionReader.
+func (ImportedTransactionReader) LockImported(ctx context.Context, tx *eventstore.Tx, ids []uuid.UUID,
+) (map[uuid.UUID]int64, error) {
+	rows, err := tx.Query(ctx, `SELECT id, version FROM imported_transactions
+		WHERE household_id = $1 AND id = ANY($2::uuid[]) ORDER BY id FOR UPDATE`, tx.HouseholdID(), ids)
+	if err != nil {
+		return nil, fmt.Errorf("lock imported transactions: %w", err)
+	}
+
+	out := make(map[uuid.UUID]int64, len(ids))
+
+	var (
+		id      uuid.UUID
+		version int64
+	)
+
+	if _, err := pgx.ForEachRow(rows, []any{&id, &version}, func() error {
+		out[id] = version
+
+		return nil
+	}); err != nil {
+		return nil, fmt.Errorf("lock imported transactions: %w", err)
+	}
+
+	return out, nil
+}
+
 // PendingTransferRows implements app.ImportedTransactionReader.
 func (ImportedTransactionReader) PendingTransferRows(ctx context.Context, tx *eventstore.Tx, q app.PendingRowQuery,
 ) ([]app.ImportedTransaction, error) {
@@ -749,4 +833,150 @@ func (ImportedTransactionReader) PendingTransferRows(ctx context.Context, tx *ev
 	}
 
 	return list, nil
+}
+
+// LearnedCategories implements app.ImportedTransactionReader: for each key,
+// the Category of the Household's latest Accepted row with a Category (not
+// Uncategorised and not a Transfer leg: category_id is NULL for both) with
+// the same normalised Party, or description for a key ByDescription, and
+// the same direction; the latest Booking date wins, then the highest ID. A
+// key with no such row is absent.
+func (ImportedTransactionReader) LearnedCategories(ctx context.Context, tx *eventstore.Tx, keys []domain.LearnedKey,
+) (map[domain.LearnedKey]uuid.UUID, error) {
+	out := make(map[domain.LearnedKey]uuid.UUID, len(keys))
+	if len(keys) == 0 {
+		return out, nil
+	}
+
+	byDescription, values, in := make([]bool, len(keys)), make([]string, len(keys)), make([]bool, len(keys))
+	for n, k := range keys {
+		byDescription[n], values[n], in[n] = k.ByDescription, k.Key, k.Direction == domain.DirectionIn
+	}
+
+	// One branch of the UNION runs per key, each on its own partial index.
+	rows, err := tx.Query(ctx, `SELECT q.by_description, q.key, q.money_in, l.category_id
+		FROM unnest($2::bool[], $3::text[], $4::bool[]) AS q(by_description, key, money_in)
+		JOIN LATERAL (
+		    (SELECT t.category_id FROM imported_transactions t
+		     WHERE NOT q.by_description AND t.household_id = $1 AND t.party_key = q.key
+		       AND t.category_id IS NOT NULL AND (t.amount > 0) = q.money_in
+		     ORDER BY t.booking_date DESC, t.id DESC LIMIT 1)
+		    UNION ALL
+		    (SELECT t.category_id FROM imported_transactions t
+		     WHERE q.by_description AND t.household_id = $1 AND t.description_key = q.key
+		       AND t.category_id IS NOT NULL AND (t.amount > 0) = q.money_in
+		     ORDER BY t.booking_date DESC, t.id DESC LIMIT 1)
+		) AS l ON true`, tx.HouseholdID(), byDescription, values, in)
+	if err != nil {
+		return nil, fmt.Errorf("find learned categories: %w", err)
+	}
+
+	defer rows.Close()
+
+	for rows.Next() {
+		var (
+			k        domain.LearnedKey
+			moneyIn  bool
+			category uuid.UUID
+		)
+
+		if err := rows.Scan(&k.ByDescription, &k.Key, &moneyIn, &category); err != nil {
+			return nil, fmt.Errorf("find learned categories: %w", err)
+		}
+
+		k.Direction = domain.DirectionOut
+		if moneyIn {
+			k.Direction = domain.DirectionIn
+		}
+
+		out[k] = category
+	}
+
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("find learned categories: %w", err)
+	}
+
+	return out, nil
+}
+
+// SimilarCategories implements app.ImportedTransactionReader: for each key,
+// the Categories of the Household's Accepted rows with a Category (not
+// Uncategorised and not a Transfer leg: category_id is NULL for both), the
+// key's direction and a normalised Party, or description for a key
+// ByDescription, whose pg_trgm similarity() to the key's is at least
+// domain.SimilarityThreshold. Each Category counts by its most similar row;
+// the most similar come first, then by ID, and only the first
+// domain.MaxSimilarSuggestions are kept. A key with no such row is absent.
+func (ImportedTransactionReader) SimilarCategories(ctx context.Context, tx *eventstore.Tx, keys []domain.LearnedKey,
+) (map[domain.LearnedKey][]uuid.UUID, error) {
+	out := make(map[domain.LearnedKey][]uuid.UUID, len(keys))
+	if len(keys) == 0 {
+		return out, nil
+	}
+
+	// % is what the trigram indexes serve; it compares with this
+	// transaction's threshold, so it keeps exactly the rows similarity()
+	// does.
+	if _, err := tx.Exec(ctx, `SELECT set_config('pg_trgm.similarity_threshold', $1, true)`,
+		strconv.FormatFloat(domain.SimilarityThreshold, 'f', -1, 64)); err != nil {
+		return nil, fmt.Errorf("find similar categories: %w", err)
+	}
+
+	byDescription, values, in := make([]bool, len(keys)), make([]string, len(keys)), make([]bool, len(keys))
+	for n, k := range keys {
+		byDescription[n], values[n], in[n] = k.ByDescription, k.Key, k.Direction == domain.DirectionIn
+	}
+
+	// One branch of the UNION runs per key, each on its own trigram index.
+	rows, err := tx.Query(ctx, `SELECT q.by_description, q.key, q.money_in, s.category_id
+		FROM unnest($2::bool[], $3::text[], $4::bool[]) WITH ORDINALITY AS q(by_description, key, money_in, n)
+		JOIN LATERAL (
+		    SELECT c.category_id, max(c.similarity) AS similarity
+		    FROM (
+		        SELECT t.category_id, similarity(t.party_key, q.key) AS similarity FROM imported_transactions t
+		        WHERE NOT q.by_description AND t.household_id = $1 AND t.party_key % q.key
+		          AND t.category_id IS NOT NULL AND (t.amount > 0) = q.money_in
+		        UNION ALL
+		        SELECT t.category_id, similarity(t.description_key, q.key) FROM imported_transactions t
+		        WHERE q.by_description AND t.household_id = $1 AND t.description_key % q.key
+		          AND t.category_id IS NOT NULL AND (t.amount > 0) = q.money_in
+		    ) AS c
+		    GROUP BY c.category_id
+		    ORDER BY max(c.similarity) DESC, c.category_id
+		    LIMIT $5
+		) AS s ON true
+		ORDER BY q.n, s.similarity DESC, s.category_id`,
+		tx.HouseholdID(), byDescription, values, in, domain.MaxSimilarSuggestions)
+	if err != nil {
+		return nil, fmt.Errorf("find similar categories: %w", err)
+	}
+
+	defer rows.Close()
+
+	for rows.Next() {
+		var (
+			k        domain.LearnedKey
+			moneyIn  bool
+			category uuid.UUID
+		)
+
+		if err := rows.Scan(&k.ByDescription, &k.Key, &moneyIn, &category); err != nil {
+			return nil, fmt.Errorf("find similar categories: %w", err)
+		}
+
+		k.Direction = domain.DirectionOut
+		if moneyIn {
+			k.Direction = domain.DirectionIn
+		}
+
+		if !slices.Contains(out[k], category) {
+			out[k] = append(out[k], category)
+		}
+	}
+
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("find similar categories: %w", err)
+	}
+
+	return out, nil
 }

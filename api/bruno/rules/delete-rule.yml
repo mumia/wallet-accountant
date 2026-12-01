@@ -1,0 +1,27 @@
+info:
+  name: Delete a Rule
+  type: http
+  seq: 5
+http:
+  method: DELETE
+  url: '{{baseUrl}}/households/:household_id/rules/:rule_id'
+  params:
+    - name: household_id
+      value: '{{household_id}}'
+      type: path
+      description: The Household's ID
+    - name: rule_id
+      value: '{{rule_id}}'
+      type: path
+      description: The Rule's ID
+  headers:
+    - name: Idempotency-Key
+      value: '{{$randomUUID}}'
+      description: A key the client chooses for one request, such as a UUID.
+  auth: inherit
+docs: |-
+  Deletes the Rule: it suggests nothing from now on, and its name can
+  be used again. Accepted Transactions keep their Category, and their
+  `category_source` keeps naming it.
+
+  Operation `deleteRule`.

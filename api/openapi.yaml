@@ -35,6 +35,8 @@ tags:
     description: What money was received for or spent on (ADR-0004)
   - name: Accounts
     description: Places where money is held or owed (ADR-0004)
+  - name: Rules
+    description: A Household's instructions that suggest Categories for pending Imported transactions
   - name: Connections
     description: Links between an Account and an outside source of its transactions
   - name: Transactions
@@ -520,6 +522,337 @@ paths:
           $ref: '#/components/responses/Conflict'
         '422':
           $ref: '#/components/responses/UnprocessableEntity'
+        default:
+          $ref: '#/components/responses/Problem'
+  /households/{household_id}/rules:
+    get:
+      operationId: listRules
+      summary: The Household's Rules
+      description: |
+        Lists the Household's Rules, enabled and disabled, sorted by name
+        (ignoring case and accents), paged with a cursor. Deleted Rules
+        aren't listed.
+      tags:
+        - Rules
+      parameters:
+        - $ref: '#/components/parameters/HouseholdID'
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: A page of the Household's Rules
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RulePage'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        default:
+          $ref: '#/components/responses/Problem'
+    post:
+      operationId: createRule
+      summary: Create a Rule
+      description: |
+        Creates a Rule: a named instruction that suggests `category_id` for
+        every pending Imported transaction its `conditions` all hold for,
+        while it is `enabled`. Any member may create one. A definition the
+        domain refuses gets 422 with the problem type
+        `/problems/invalid-rule` and a `reason`; an Internal Category
+        `/problems/internal-category`, and a Category that isn't the
+        Household's `/problems/invalid-category`. A name another of the
+        Household's Rules has, ignoring case and accents, gets 409 with the
+        problem type `/problems/rule-name-taken`.
+
+        `apply_retroactively: true` also applies the Rule to the Accepted
+        Transactions it matches, as `previewRule` lists them, in the same
+        transaction: each gets the Rule's Category and a `RULE` source, and
+        a Rule application is recorded, unless there are none
+        (`rule_application_id` names it). `expected_count`, the `count` the
+        preview gave, is then required, and is refused (400) without
+        `apply_retroactively`. When the Rule now changes a different number
+        of Transactions, the request gets 409 with the problem type
+        `/problems/rule-preview-stale`, `expected_count` and `count`, and
+        nothing is recorded: preview again.
+      tags:
+        - Rules
+      parameters:
+        - $ref: '#/components/parameters/HouseholdID'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RuleCreation'
+      responses:
+        '201':
+          description: The new Rule
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RuleWritten'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/RuleConflict'
+        '422':
+          $ref: '#/components/responses/RuleRefused'
+        default:
+          $ref: '#/components/responses/Problem'
+  /households/{household_id}/rules/{rule_id}:
+    get:
+      operationId: getRule
+      summary: A Rule
+      description: |
+        The Rule. A deleted Rule is 404, even though Accepted rows may still
+        name it in their `category_source`.
+      tags:
+        - Rules
+      parameters:
+        - $ref: '#/components/parameters/HouseholdID'
+        - $ref: '#/components/parameters/RuleID'
+      responses:
+        '200':
+          description: The Rule
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Rule'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        default:
+          $ref: '#/components/responses/Problem'
+    patch:
+      operationId: changeRule
+      summary: Change, enable or disable a Rule
+      description: |
+        Changes what is given and keeps the rest: renames the Rule, enables
+        or disables it, or changes its `conditions` or `category_id`, which
+        are validated as a whole as on create (422, `/problems/invalid-rule`,
+        `/problems/internal-category` or `/problems/invalid-category`; 409,
+        `/problems/rule-name-taken`). `conditions`, when given, replaces
+        every condition. Disabling a Rule never touches Accepted
+        Transactions.
+
+        A change to `conditions` or `category_id` always applies the Rule
+        to the Accepted Transactions it matches, and `apply_retroactively:
+        true` (only with `enabled: true` on a disabled Rule; otherwise 400)
+        applies it on enable, as on create: `expected_count` is required
+        then (`previewRule` with the Rule's `rule_id` and its definition as
+        changed), and 409 `/problems/rule-preview-stale` refuses a stale
+        one. A rename, enable or disable alone applies nothing, and
+        `expected_count` with it is refused (400).
+      tags:
+        - Rules
+      parameters:
+        - $ref: '#/components/parameters/HouseholdID'
+        - $ref: '#/components/parameters/RuleID'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RuleChange'
+      responses:
+        '200':
+          description: The Rule as changed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RuleWritten'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/RuleConflict'
+        '422':
+          $ref: '#/components/responses/RuleRefused'
+        default:
+          $ref: '#/components/responses/Problem'
+    delete:
+      operationId: deleteRule
+      summary: Delete a Rule
+      description: |
+        Deletes the Rule: it suggests nothing from now on, and its name can
+        be used again. Accepted Transactions keep their Category, and their
+        `category_source` keeps naming it.
+      tags:
+        - Rules
+      parameters:
+        - $ref: '#/components/parameters/HouseholdID'
+        - $ref: '#/components/parameters/RuleID'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '204':
+          description: The Rule was deleted
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        default:
+          $ref: '#/components/responses/Problem'
+  /households/{household_id}/rule-previews:
+    post:
+      operationId: previewRule
+      summary: Preview applying a Rule
+      description: |
+        Works out every Accepted Transaction a Rule with this definition
+        would recategorise if it were applied now, and records nothing: an
+        Accepted Imported transaction that isn't a Transfer leg, whose
+        Category source isn't `MANUAL`, that the conditions match, that the
+        Category fits (an Expense Category never for money in, an Income one
+        never for money out), and whose Category differs, closed months
+        included. It gives their `count`, which `createRule` and
+        `changeRule` take as `expected_count`, and a page of them, latest
+        Booking date first, then by ID. `rule_id` names the Rule being
+        changed or enabled; every other enabled Rule that matches an item
+        is in its `overlapping_rule_ids`. The definition is refused as
+        `createRule` refuses it (422). `POST`, because the definition is a
+        body.
+      tags:
+        - Rules
+      parameters:
+        - $ref: '#/components/parameters/HouseholdID'
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RulePreviewRequest'
+      responses:
+        '200':
+          description: The Transactions the Rule would recategorise
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RulePreview'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/RuleRefused'
+        default:
+          $ref: '#/components/responses/Problem'
+  /households/{household_id}/rule-applications:
+    get:
+      operationId: listRuleApplications
+      summary: The Household's Rule applications
+      description: |
+        Lists the times a Rule was applied to Accepted Transactions, newest
+        first, of every Rule or only of `rule_id`, paged with a cursor. A
+        Rule application stays listed after its Rule is deleted.
+      tags:
+        - Rules
+      parameters:
+        - $ref: '#/components/parameters/HouseholdID'
+        - name: rule_id
+          in: query
+          required: false
+          description: Only the Rule applications of this Rule
+          schema:
+            type: string
+            format: uuid
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: A page of the Household's Rule applications
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RuleApplicationPage'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        default:
+          $ref: '#/components/responses/Problem'
+  /households/{household_id}/rule-applications/{rule_application_id}/items:
+    get:
+      operationId: listRuleApplicationItems
+      summary: The Transactions a Rule application recategorised
+      description: |
+        Every Transaction the Rule application recategorised, in the order
+        it recorded them, with its Category and source before, the Category
+        applied, and what its undo did with it (`outcome`), paged with a
+        cursor.
+      tags:
+        - Rules
+      parameters:
+        - $ref: '#/components/parameters/HouseholdID'
+        - $ref: '#/components/parameters/RuleApplicationID'
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: A page of the Rule application's Transactions
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RuleApplicationItemPage'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        default:
+          $ref: '#/components/responses/Problem'
+  /households/{household_id}/rule-applications/{rule_application_id}/undo:
+    post:
+      operationId: undoRuleApplication
+      summary: Undo a Rule application
+      description: |
+        Undoes the Rule application, once (a second undo gets 409 with the
+        problem type `/problems/rule-application-undone`), at any time, even
+        after its Rule was changed or deleted. Each Transaction still
+        Accepted with the Category applied and a `RULE` source naming the
+        Rule gets its previous Category and source back (`RESTORED`). The
+        rest keep what they have: `SKIPPED_CHANGED` when its Category or
+        source changed since, `SKIPPED_REVERSED` when it is no longer
+        Accepted, and `SKIPPED_CLOSED_MONTH` when its previous Category is
+        Uncategorised and its month is closed. The Rule isn't changed.
+      tags:
+        - Rules
+      parameters:
+        - $ref: '#/components/parameters/HouseholdID'
+        - $ref: '#/components/parameters/RuleApplicationID'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '200':
+          description: The Rule application as undone, and how many Transactions it restored and skipped
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RuleApplicationUndo'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
         default:
           $ref: '#/components/responses/Problem'
   /households/{household_id}/accounts:
@@ -1956,6 +2289,22 @@ components:
       schema:
         type: string
         format: uuid
+    RuleApplicationID:
+      name: rule_application_id
+      in: path
+      required: true
+      description: The Rule application's ID
+      schema:
+        type: string
+        format: uuid
+    RuleID:
+      name: rule_id
+      in: path
+      required: true
+      description: The Rule's ID
+      schema:
+        type: string
+        format: uuid
     BookingMonth:
       name: booking_month
       in: query
@@ -2087,6 +2436,24 @@ components:
         application/problem+json:
           schema:
             $ref: '#/components/schemas/MonthReopenProblem'
+    RuleRefused:
+      description: |
+        The Rule is refused: its definition (`/problems/invalid-rule`, with
+        a `reason`), or its Category (`/problems/internal-category`,
+        `/problems/invalid-category`)
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/RuleProblem'
+    RuleConflict:
+      description: |
+        The Rule's name is taken (`/problems/rule-name-taken`), or the
+        Transactions it applies to changed since the preview
+        (`/problems/rule-preview-stale`, with `expected_count` and `count`)
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/RuleConflictProblem'
     Problem:
       description: An error
       content:
@@ -3634,6 +4001,79 @@ components:
           description: The Ledger Transaction that booked it, while it is Accepted
         resembles:
           $ref: '#/components/schemas/ResembledImportedTransaction'
+        category_suggestions:
+          type: array
+          description: |
+            The Categories suggested for a `PENDING` row, worked out when it
+            is read; absent for any other state, and empty when nothing is
+            suggested. Each step runs only when the ones before it found
+            nothing: the Household's Rules that match it; then the Category
+            of its latest Accepted row with the same Party (or, without a
+            Party, the same description, digits ignored) and direction;
+            then up to three Categories of rows with a similar one. Two or
+            more suggestions are a conflict the User resolves by choosing.
+            Accepting with a suggested Category records it as the source.
+          items:
+            $ref: '#/components/schemas/CategorySuggestion'
+        category_source:
+          $ref: '#/components/schemas/CategorySource'
+    CategorySuggestion:
+      type: object
+      description: A Category suggested for a pending Imported transaction, and why
+      required:
+        - category_id
+        - source
+      properties:
+        category_id:
+          type: string
+          format: uuid
+          description: The suggested Category
+        source:
+          type: string
+          description: |
+            Why it is suggested. `RULE`: the Rules in `rule_ids` match the
+            row. `LEARNED`: the latest Accepted row with the same Party (or
+            description) and direction has this Category. `SIMILAR`: rows
+            with a similar Party (or description) have this Category.
+          x-extensible-enum:
+            - RULE
+            - LEARNED
+            - SIMILAR
+          example: LEARNED
+        rule_ids:
+          type: array
+          description: Every Rule that suggests this Category; only for `RULE`
+          items:
+            type: string
+            format: uuid
+    CategorySource:
+      type: object
+      description: |
+        Where the Category of an `ACCEPTED` row's Transaction came from;
+        absent in Uncategorised, for a Transfer leg, and for any other
+        state. A Rule applied to past Transactions never changes a `MANUAL`
+        one.
+      required:
+        - kind
+      properties:
+        kind:
+          type: string
+          description: |
+            `RULE`: Accepted with a Category Rules suggested, or set by a
+            Rule applied to past Transactions. `LEARNED`: Accepted with a
+            learned or similar suggestion. `MANUAL`: Accepted with any other
+            Category, or set later by a User.
+          x-extensible-enum:
+            - RULE
+            - LEARNED
+            - MANUAL
+          example: MANUAL
+        rule_ids:
+          type: array
+          description: Every Rule that suggested it; only for `RULE`. A Rule may have been deleted since
+          items:
+            type: string
+            format: uuid
     ResembledImportedTransaction:
       type: object
       description: |
@@ -4207,3 +4647,487 @@ components:
           type: string
           format: uri-reference
           description: Identifies this occurrence of the problem
+    TextCondition:
+      type: object
+      description: A condition on a row's text, compared ignoring case, accents and repeated spaces
+      required:
+        - operator
+        - value
+      properties:
+        operator:
+          type: string
+          description: How the row's text is compared with `value`
+          x-extensible-enum:
+            - EQUALS
+            - CONTAINS
+            - STARTS_WITH
+          example: CONTAINS
+        value:
+          type: string
+          maxLength: 200
+          description: The text to compare with; not blank, kept trimmed
+          example: MERCADONA
+    RuleConditions:
+      type: object
+      description: |
+        What a row must be for the Rule to match it: every condition given
+        holds. At least one of `party` and `description` is required. A row
+        with no Party never meets a `party` condition.
+      properties:
+        party:
+          $ref: '#/components/schemas/TextCondition'
+        description:
+          $ref: '#/components/schemas/TextCondition'
+        account_id:
+          type: string
+          format: uuid
+          description: Only rows on this Account
+        direction:
+          type: string
+          description: |
+            Only money in (`IN`, a positive amount) or money out (`OUT`, a
+            negative or zero amount). `IN` with an Expense Category, or
+            `OUT` with an Income one, is refused.
+          x-extensible-enum:
+            - IN
+            - OUT
+          example: OUT
+    RuleName:
+      type: string
+      minLength: 1
+      maxLength: 100
+      description: The Rule's name, trimmed, unique in the Household ignoring case and accents
+      example: Supermarket
+    Rule:
+      type: object
+      description: |
+        A Household's instruction to suggest a Category for the pending
+        Imported transactions it matches. Rules have no order: several
+        matching with different Categories is a conflict the User resolves,
+        and a Rule whose Category doesn't fit a row's direction is skipped
+        for it.
+      required:
+        - rule_id
+        - name
+        - enabled
+        - conditions
+        - category_id
+        - created_at
+        - updated_at
+      properties:
+        rule_id:
+          type: string
+          format: uuid
+          description: The Rule's ID (UUIDv7)
+        name:
+          $ref: '#/components/schemas/RuleName'
+        enabled:
+          type: boolean
+          description: Whether it suggests anything; a disabled Rule doesn't
+        conditions:
+          $ref: '#/components/schemas/RuleConditions'
+        category_id:
+          type: string
+          format: uuid
+          description: The Income or Expense Category it suggests
+        created_at:
+          type: string
+          format: date-time
+          description: When it was created
+          example: '2026-11-30T10:00:00Z'
+        updated_at:
+          type: string
+          format: date-time
+          description: When it was last created, changed, enabled or disabled
+          example: '2026-11-30T10:00:00Z'
+    RuleCreation:
+      type: object
+      description: A Rule to create
+      required:
+        - name
+        - enabled
+        - conditions
+        - category_id
+      properties:
+        name:
+          $ref: '#/components/schemas/RuleName'
+        enabled:
+          type: boolean
+          description: Whether it suggests anything from the start
+        conditions:
+          $ref: '#/components/schemas/RuleConditions'
+        category_id:
+          type: string
+          format: uuid
+          description: The Income or Expense Category it suggests
+        apply_retroactively:
+          type: boolean
+          description: Also apply it to the Accepted Transactions it matches
+        expected_count:
+          type: integer
+          format: int32
+          minimum: 0
+          description: How many Transactions the preview said an apply changes; required with `apply_retroactively`, and only then
+    RuleChange:
+      type: object
+      description: What to change on a Rule; what is left out is kept
+      properties:
+        name:
+          $ref: '#/components/schemas/RuleName'
+        enabled:
+          type: boolean
+          description: Enable or disable it
+        conditions:
+          $ref: '#/components/schemas/RuleConditions'
+        category_id:
+          type: string
+          format: uuid
+          description: The Income or Expense Category it suggests
+        apply_retroactively:
+          type: boolean
+          description: With `enabled` on a disabled Rule, also apply it to the Accepted Transactions it matches
+        expected_count:
+          type: integer
+          format: int32
+          minimum: 0
+          description: How many Transactions the preview said an apply changes; required when the change applies the Rule, and only then
+    RuleWritten:
+      type: object
+      description: A Rule as created or changed, and the Rule application that applied it, if one did
+      required:
+        - rule
+      properties:
+        rule:
+          $ref: '#/components/schemas/Rule'
+        rule_application_id:
+          type: string
+          format: uuid
+          description: The Rule application recorded, when the Rule was applied to Accepted Transactions
+    RulePage:
+      type: object
+      description: A page of a Household's Rules
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          description: The Rules on this page
+          items:
+            $ref: '#/components/schemas/Rule'
+        next_cursor:
+          type: string
+          description: The cursor of the next page; absent on the last page
+    RuleProblem:
+      type: object
+      description: |
+        Problem details (RFC 9457) of a Rule that is refused. A refused
+        definition (`/problems/invalid-rule`) says why in `reason`.
+      required:
+        - type
+        - title
+        - status
+      properties:
+        type:
+          type: string
+          format: uri-reference
+          description: Identifies the problem type
+          example: /problems/invalid-rule
+        title:
+          type: string
+          description: A short, human-readable summary of the problem type
+          example: Invalid Rule
+        status:
+          type: integer
+          format: int32
+          minimum: 100
+          maximum: 599
+          description: The HTTP status code
+          example: 422
+        detail:
+          type: string
+          description: A human-readable explanation of this occurrence
+        reason:
+          type: string
+          description: |
+            Why the Rule is refused. `NO_TEXT_CONDITION`: neither `party`
+            nor `description`. `EMPTY_VALUE`: a text value is blank.
+            `DIRECTION_CATEGORY_KIND`: `IN` with an Expense Category, or
+            `OUT` with an Income one. `UNKNOWN_ACCOUNT`: `account_id` isn't
+            one of the Household's Accounts. `INVALID_NAME`: the name is
+            blank once trimmed. `UNKNOWN_OPERATOR` and `UNKNOWN_DIRECTION`:
+            a value the API doesn't know.
+          x-extensible-enum:
+            - NO_TEXT_CONDITION
+            - EMPTY_VALUE
+            - DIRECTION_CATEGORY_KIND
+            - UNKNOWN_ACCOUNT
+            - INVALID_NAME
+            - UNKNOWN_OPERATOR
+            - UNKNOWN_DIRECTION
+          example: NO_TEXT_CONDITION
+    RuleConflictProblem:
+      type: object
+      description: |
+        Problem details (RFC 9457) of a Rule command that conflicts: its
+        name is taken (`/problems/rule-name-taken`), or the Transactions it
+        applies to changed since the preview (`/problems/rule-preview-stale`),
+        which gives the `expected_count` sent and the `count` now.
+      required:
+        - type
+        - title
+        - status
+      properties:
+        type:
+          type: string
+          format: uri-reference
+          description: Identifies the problem type
+          example: /problems/rule-preview-stale
+        title:
+          type: string
+          description: A short, human-readable summary of the problem type
+          example: Rule preview out of date
+        status:
+          type: integer
+          format: int32
+          minimum: 100
+          maximum: 599
+          description: The HTTP status code
+          example: 409
+        detail:
+          type: string
+          description: A human-readable explanation of this occurrence
+        expected_count:
+          type: integer
+          format: int32
+          description: The `expected_count` the request gave
+          example: 12
+        count:
+          type: integer
+          format: int32
+          description: How many Transactions applying the Rule changes now
+          example: 13
+    RulePreviewRequest:
+      type: object
+      description: A Rule definition to preview
+      required:
+        - conditions
+        - category_id
+      properties:
+        rule_id:
+          type: string
+          format: uuid
+          description: The Rule being changed or enabled; absent for a new one
+        conditions:
+          $ref: '#/components/schemas/RuleConditions'
+        category_id:
+          type: string
+          format: uuid
+          description: The Income or Expense Category it would apply
+    RulePreview:
+      type: object
+      description: The Accepted Transactions applying a Rule would recategorise
+      required:
+        - count
+        - items
+      properties:
+        count:
+          type: integer
+          format: int32
+          description: How many Transactions it would recategorise, on every page; the `expected_count` of the apply
+          example: 12
+        items:
+          type: array
+          description: The Transactions on this page, latest Booking date first, then by ID
+          items:
+            $ref: '#/components/schemas/RulePreviewItem'
+        next_cursor:
+          type: string
+          description: The cursor of the next page; absent on the last page
+    RulePreviewItem:
+      type: object
+      description: An Accepted Transaction applying a Rule would recategorise
+      required:
+        - imported_transaction_id
+        - transaction_id
+        - account_id
+        - booking_date
+        - amount
+        - description
+        - current_category_id
+        - new_category_id
+        - overlapping_rule_ids
+      properties:
+        imported_transaction_id:
+          type: string
+          format: uuid
+          description: The Imported transaction
+        transaction_id:
+          type: string
+          format: uuid
+          description: The Ledger Transaction that booked it
+        account_id:
+          type: string
+          format: uuid
+          description: The Account whose statement it is on
+        booking_date:
+          type: string
+          format: date
+          description: The date the bank recorded it on the Account
+          example: '2026-01-15'
+        amount:
+          $ref: '#/components/schemas/Money'
+        party:
+          type: string
+          description: The person or business on the other side, when there is one
+        description:
+          type: string
+          description: The bank's description
+        current_category_id:
+          type: string
+          format: uuid
+          description: Its Category now, Uncategorised included
+        current_source:
+          $ref: '#/components/schemas/CategorySource'
+        new_category_id:
+          type: string
+          format: uuid
+          description: The Category it would get
+        overlapping_rule_ids:
+          type: array
+          description: Every other enabled Rule that also matches it, and whose Category fits it
+          items:
+            type: string
+            format: uuid
+    RuleApplication:
+      type: object
+      description: A Rule applied to Accepted Transactions, which can be undone once
+      required:
+        - rule_application_id
+        - rule_id
+        - applied_at
+        - applied_by
+        - count
+      properties:
+        rule_application_id:
+          type: string
+          format: uuid
+          description: The Rule application's ID (UUIDv7)
+        rule_id:
+          type: string
+          format: uuid
+          description: The Rule applied; it may have been deleted since
+        applied_at:
+          type: string
+          format: date-time
+          description: When it was applied
+          example: '2026-11-30T10:00:00Z'
+        applied_by:
+          type: string
+          format: uuid
+          description: The User who applied it
+        count:
+          type: integer
+          format: int32
+          description: How many Transactions it recategorised
+          example: 12
+        undone_at:
+          type: string
+          format: date-time
+          description: When it was undone; absent until then
+          example: '2026-11-30T11:00:00Z'
+        undone_by:
+          type: string
+          format: uuid
+          description: The User who undid it; absent until then
+    RuleApplicationPage:
+      type: object
+      description: A page of a Household's Rule applications
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          description: The Rule applications on this page, newest first
+          items:
+            $ref: '#/components/schemas/RuleApplication'
+        next_cursor:
+          type: string
+          description: The cursor of the next page; absent on the last page
+    RuleApplicationItem:
+      type: object
+      description: A Transaction a Rule application recategorised, and what its undo did with it
+      required:
+        - imported_transaction_id
+        - transaction_id
+        - previous_category_id
+        - applied_category_id
+        - outcome
+      properties:
+        imported_transaction_id:
+          type: string
+          format: uuid
+          description: The Imported transaction
+        transaction_id:
+          type: string
+          format: uuid
+          description: The Ledger Transaction that booked it
+        previous_category_id:
+          type: string
+          format: uuid
+          description: Its Category before, Uncategorised included
+        previous_source:
+          $ref: '#/components/schemas/CategorySource'
+        applied_category_id:
+          type: string
+          format: uuid
+          description: The Category the Rule gave it
+        outcome:
+          type: string
+          description: |
+            `APPLIED` until the Rule application is undone. Then `RESTORED`:
+            it got its previous Category and source back;
+            `SKIPPED_CHANGED`: its Category or source had changed since;
+            `SKIPPED_REVERSED`: it was no longer Accepted;
+            `SKIPPED_CLOSED_MONTH`: its previous Category is Uncategorised,
+            which a closed month can't take.
+          x-extensible-enum:
+            - APPLIED
+            - RESTORED
+            - SKIPPED_CHANGED
+            - SKIPPED_REVERSED
+            - SKIPPED_CLOSED_MONTH
+          example: APPLIED
+    RuleApplicationItemPage:
+      type: object
+      description: A page of the Transactions a Rule application recategorised
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          description: The Transactions on this page, in the order the Rule application recorded them
+          items:
+            $ref: '#/components/schemas/RuleApplicationItem'
+        next_cursor:
+          type: string
+          description: The cursor of the next page; absent on the last page
+    RuleApplicationUndo:
+      type: object
+      description: A Rule application as its undo left it
+      required:
+        - rule_application
+        - restored
+        - skipped
+      properties:
+        rule_application:
+          $ref: '#/components/schemas/RuleApplication'
+        restored:
+          type: integer
+          format: int32
+          description: How many Transactions got their previous Category back
+          example: 11
+        skipped:
+          type: integer
+          format: int32
+          description: How many Transactions were left as they are; `listRuleApplicationItems` says why
+          example: 1

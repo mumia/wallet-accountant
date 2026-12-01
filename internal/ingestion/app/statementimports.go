@@ -28,6 +28,7 @@ const (
 	ImportedTransactionReturnedToPendingType = "io.walletaccountant.ingestion.importedtransaction.returnedtopending.v1"
 	ImportedTransactionDiscardedType         = "io.walletaccountant.ingestion.importedtransaction.discarded.v1"
 	ImportedTransactionKeptType              = "io.walletaccountant.ingestion.importedtransaction.kept.v1"
+	ImportedTransactionCategorisedType       = "io.walletaccountant.ingestion.importedtransaction.categorised.v1"
 )
 
 var (
@@ -111,10 +112,11 @@ type Ledger interface {
 	// ErrOpeningBalanceAlreadyRecorded.
 	RecordOpeningBalance(ctx context.Context, tx *eventstore.Tx, account, transaction uuid.UUID, amount sharedkernel.Decimal) error
 	// BookAccepted records the Ledger Transaction of an Accepted Imported
-	// transaction and moves its Account's balance, or returns
-	// ErrCategoryNotFound or ErrInternalCategory for a Category it can't be
-	// booked to (consistency map: Accept imported transaction).
-	BookAccepted(ctx context.Context, tx *eventstore.Tx, booking Booking) error
+	// transaction and moves its Account's balance, and returns the Category
+	// booked, uuid.Nil for Uncategorised; or ErrCategoryNotFound or
+	// ErrInternalCategory for a Category it can't be booked to (consistency
+	// map: Accept imported transaction).
+	BookAccepted(ctx context.Context, tx *eventstore.Tx, booking Booking) (uuid.UUID, error)
 	// BookTransfer records an Imported transaction Accepted as a Transfer:
 	// the row's Transfer leg and, for a cash counterpart, the cash leg and
 	// their Match; with MatchLeg, the Match with that In transit leg; with
@@ -136,6 +138,12 @@ type Ledger interface {
 	// first Statement import again (consistency map: Void Statement
 	// import).
 	ReverseOpeningBalance(ctx context.Context, tx *eventstore.Tx, account, reversal uuid.UUID) error
+	// Recategorise sets the Category of the Ledger Transaction that booked
+	// an Accepted Imported transaction, without marking its source Manual:
+	// category, or uuid.Nil for Uncategorised. It refuses what
+	// changeTransaction refuses, such as Uncategorised in a closed month
+	// (rules-and-suggestions spec "Ledger").
+	Recategorise(ctx context.Context, tx *eventstore.Tx, transaction, category uuid.UUID) error
 }
 
 // Booking is an Accepted Imported transaction as the Ledger books it:
@@ -204,6 +212,8 @@ func NewImportedTransactionAggregate(folds eventstore.FoldStore[domain.ImportedT
 		ImportedTransactionDiscardedType)
 	eventstore.Register[domain.ImportedTransactionEvent, domain.ImportedTransactionKept](codec,
 		ImportedTransactionKeptType)
+	eventstore.Register[domain.ImportedTransactionEvent, domain.ImportedTransactionCategorised](codec,
+		ImportedTransactionCategorisedType)
 
 	return ImportedTransactionAggregate{
 		StreamType: ImportedTransactionStreamType,
@@ -211,8 +221,9 @@ func NewImportedTransactionAggregate(folds eventstore.FoldStore[domain.ImportedT
 		Codec:      codec,
 		Folds:      folds,
 		// 2: the Ledger Transaction that booked it; 3: the earlier Imported
-		// transaction a Suspected duplicate resembles.
-		FoldSchemaVersion: 3,
+		// transaction a Suspected duplicate resembles; 4: its Category and
+		// Category source, and its learned-suggestion keys.
+		FoldSchemaVersion: 4,
 	}
 }
 

@@ -1,0 +1,29 @@
+info:
+  name: The Household's Rules
+  type: http
+  seq: 1
+http:
+  method: GET
+  url: '{{baseUrl}}/households/:household_id/rules'
+  params:
+    - name: household_id
+      value: '{{household_id}}'
+      type: path
+      description: The Household's ID
+    - name: cursor
+      value: ""
+      type: query
+      description: Where the page starts, the `next_cursor` of the previous page; absent for the first page
+      disabled: true
+    - name: limit
+      value: "50"
+      type: query
+      description: The most items a page holds
+      disabled: true
+  auth: inherit
+docs: |-
+  Lists the Household's Rules, enabled and disabled, sorted by name
+  (ignoring case and accents), paged with a cursor. Deleted Rules
+  aren't listed.
+
+  Operation `listRules`.
