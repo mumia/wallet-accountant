@@ -545,6 +545,9 @@ type ImportedTransactionState struct {
 	// TransactionID is the Ledger Transaction that booked it while it is
 	// Accepted; the zero ID otherwise.
 	TransactionID sharedkernel.ID
+	// TransferLeg is whether it is Accepted as a Transfer leg: it then has
+	// no Category, and a Rule never applies to it.
+	TransferLeg bool
 	// Resembles is the earlier Imported transaction it was imported as a
 	// Suspected duplicate of; the zero ID otherwise.
 	Resembles sharedkernel.ID
@@ -582,9 +585,10 @@ type (
 
 	// AcceptImportedTransaction Accepts a pending Imported transaction,
 	// booked by the Ledger Transaction TransactionID in the same database
-	// transaction (ADR-0013).
+	// transaction (ADR-0013); Transfer when it is booked as a Transfer leg.
 	AcceptImportedTransaction struct {
 		TransactionID sharedkernel.ID
+		Transfer      bool
 	}
 
 	// ReturnToPending returns an Accepted Imported transaction to pending
@@ -653,9 +657,12 @@ type (
 
 	// ImportedTransactionAccepted is recorded when a User Accepts a pending
 	// Imported transaction: TransactionID is the Ledger Transaction that
-	// booked it.
+	// booked it, as a Transfer leg when Transfer is set. Events recorded
+	// before Transfer existed don't have it; there was no data to keep
+	// (rules-and-suggestions spec "Database").
 	ImportedTransactionAccepted struct {
 		TransactionID sharedkernel.ID `json:"transactionid"`
+		Transfer      bool            `json:"transfer,omitempty"`
 	}
 
 	// ImportedTransactionReturnedToPending is recorded when the Ledger
@@ -877,9 +884,9 @@ func categoriseImportedTransaction(s ImportedTransactionState, c CategoriseImpor
 func evolveImportedTransaction(s ImportedTransactionState, e decider.Envelope[ImportedTransactionEvent]) ImportedTransactionState {
 	switch ev := e.Event.(type) {
 	case ImportedTransactionAccepted:
-		s.State, s.TransactionID = ImportedAccepted, ev.TransactionID
+		s.State, s.TransactionID, s.TransferLeg = ImportedAccepted, ev.TransactionID, ev.Transfer
 	case ImportedTransactionReturnedToPending:
-		s.State, s.TransactionID = ImportedPending, sharedkernel.NilID
+		s.State, s.TransactionID, s.TransferLeg = ImportedPending, sharedkernel.NilID, false
 		s.CategoryID, s.Source = sharedkernel.NilID, CategorySource{}
 	case ImportedTransactionCategorised:
 		s.CategoryID, s.Source = ev.CategoryID, CategorySource{Kind: ev.Source, RuleIDs: ev.RuleIDs}

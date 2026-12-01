@@ -50,6 +50,9 @@ request:
     - name: rule_id
       value: ""
       description: The Rule's ID
+    - name: rule_application_id
+      value: ""
+      description: The Rule application's ID
     - name: account_id
       value: ""
       description: The Account's ID

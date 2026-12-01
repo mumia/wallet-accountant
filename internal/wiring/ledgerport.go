@@ -54,6 +54,21 @@ func (l ingestionLedger) Categories(ctx context.Context, tx *eventstore.Tx) (map
 	return out, nil
 }
 
+// Uncategorised implements ingestionapp.LedgerCategories.
+func (l ingestionLedger) Uncategorised(ctx context.Context, tx *eventstore.Tx) (uuid.UUID, error) {
+	return l.transactions.Uncategorised(ctx, tx) //nolint:wrapcheck // already wrapped by the Ledger
+}
+
+// Recategorise implements ingestionapp.Ledger.
+func (l ingestionLedger) Recategorise(ctx context.Context, tx *eventstore.Tx, transaction, category uuid.UUID) error {
+	err := l.transactions.Recategorise(ctx, tx, transaction, category)
+	if m := monthError(err); m != nil {
+		return m
+	}
+
+	return err //nolint:wrapcheck // already wrapped by the Ledger
+}
+
 // ImportAccount implements ingestionapp.Ledger.
 func (l ingestionLedger) ImportAccount(ctx context.Context, tx *eventstore.Tx, account uuid.UUID) (ingestionapp.ImportAccount, error) {
 	a, err := l.accounts.AccountForImport(ctx, tx, account)

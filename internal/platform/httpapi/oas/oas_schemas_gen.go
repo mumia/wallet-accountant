@@ -1138,10 +1138,6 @@ type ChangeRuleBadRequest Problem
 
 func (*ChangeRuleBadRequest) changeRuleRes() {}
 
-type ChangeRuleConflict Problem
-
-func (*ChangeRuleConflict) changeRuleRes() {}
-
 type ChangeRuleNotFound Problem
 
 func (*ChangeRuleNotFound) changeRuleRes() {}
@@ -1409,10 +1405,6 @@ func (*CreateRegistrationUnprocessableEntity) createRegistrationRes() {}
 type CreateRuleBadRequest Problem
 
 func (*CreateRuleBadRequest) createRuleRes() {}
-
-type CreateRuleConflict Problem
-
-func (*CreateRuleConflict) createRuleRes() {}
 
 type CreateRuleNotFound Problem
 
@@ -2616,6 +2608,30 @@ func (*ListNotificationsNotFound) listNotificationsRes() {}
 type ListNotificationsUnauthorized Problem
 
 func (*ListNotificationsUnauthorized) listNotificationsRes() {}
+
+type ListRuleApplicationItemsBadRequest Problem
+
+func (*ListRuleApplicationItemsBadRequest) listRuleApplicationItemsRes() {}
+
+type ListRuleApplicationItemsNotFound Problem
+
+func (*ListRuleApplicationItemsNotFound) listRuleApplicationItemsRes() {}
+
+type ListRuleApplicationItemsUnauthorized Problem
+
+func (*ListRuleApplicationItemsUnauthorized) listRuleApplicationItemsRes() {}
+
+type ListRuleApplicationsBadRequest Problem
+
+func (*ListRuleApplicationsBadRequest) listRuleApplicationsRes() {}
+
+type ListRuleApplicationsNotFound Problem
+
+func (*ListRuleApplicationsNotFound) listRuleApplicationsRes() {}
+
+type ListRuleApplicationsUnauthorized Problem
+
+func (*ListRuleApplicationsUnauthorized) listRuleApplicationsRes() {}
 
 type ListRulesBadRequest Problem
 
@@ -4637,6 +4653,18 @@ func (s *ParsedStatementRow) SetBalance(val OptMoney) {
 	s.Balance = val
 }
 
+type PreviewRuleBadRequest Problem
+
+func (*PreviewRuleBadRequest) previewRuleRes() {}
+
+type PreviewRuleNotFound Problem
+
+func (*PreviewRuleNotFound) previewRuleRes() {}
+
+type PreviewRuleUnauthorized Problem
+
+func (*PreviewRuleUnauthorized) previewRuleRes() {}
+
 type PreviewStatementImportNotFound Problem
 
 func (*PreviewStatementImportNotFound) previewStatementImportRes() {}
@@ -5052,6 +5080,278 @@ func (s *Rule) SetUpdatedAt(val time.Time) {
 
 func (*Rule) getRuleRes() {}
 
+// A Rule applied to Accepted Transactions, which can be undone once.
+// Ref: #/components/schemas/RuleApplication
+type RuleApplication struct {
+	// The Rule application's ID (UUIDv7).
+	RuleApplicationID uuid.UUID `json:"rule_application_id"`
+	// The Rule applied; it may have been deleted since.
+	RuleID uuid.UUID `json:"rule_id"`
+	// When it was applied.
+	AppliedAt time.Time `json:"applied_at"`
+	// The User who applied it.
+	AppliedBy uuid.UUID `json:"applied_by"`
+	// How many Transactions it recategorised.
+	Count int32 `json:"count"`
+	// When it was undone; absent until then.
+	UndoneAt OptDateTime `json:"undone_at"`
+	// The User who undid it; absent until then.
+	UndoneBy OptUUID `json:"undone_by"`
+}
+
+// GetRuleApplicationID returns the value of RuleApplicationID.
+func (s *RuleApplication) GetRuleApplicationID() uuid.UUID {
+	return s.RuleApplicationID
+}
+
+// GetRuleID returns the value of RuleID.
+func (s *RuleApplication) GetRuleID() uuid.UUID {
+	return s.RuleID
+}
+
+// GetAppliedAt returns the value of AppliedAt.
+func (s *RuleApplication) GetAppliedAt() time.Time {
+	return s.AppliedAt
+}
+
+// GetAppliedBy returns the value of AppliedBy.
+func (s *RuleApplication) GetAppliedBy() uuid.UUID {
+	return s.AppliedBy
+}
+
+// GetCount returns the value of Count.
+func (s *RuleApplication) GetCount() int32 {
+	return s.Count
+}
+
+// GetUndoneAt returns the value of UndoneAt.
+func (s *RuleApplication) GetUndoneAt() OptDateTime {
+	return s.UndoneAt
+}
+
+// GetUndoneBy returns the value of UndoneBy.
+func (s *RuleApplication) GetUndoneBy() OptUUID {
+	return s.UndoneBy
+}
+
+// SetRuleApplicationID sets the value of RuleApplicationID.
+func (s *RuleApplication) SetRuleApplicationID(val uuid.UUID) {
+	s.RuleApplicationID = val
+}
+
+// SetRuleID sets the value of RuleID.
+func (s *RuleApplication) SetRuleID(val uuid.UUID) {
+	s.RuleID = val
+}
+
+// SetAppliedAt sets the value of AppliedAt.
+func (s *RuleApplication) SetAppliedAt(val time.Time) {
+	s.AppliedAt = val
+}
+
+// SetAppliedBy sets the value of AppliedBy.
+func (s *RuleApplication) SetAppliedBy(val uuid.UUID) {
+	s.AppliedBy = val
+}
+
+// SetCount sets the value of Count.
+func (s *RuleApplication) SetCount(val int32) {
+	s.Count = val
+}
+
+// SetUndoneAt sets the value of UndoneAt.
+func (s *RuleApplication) SetUndoneAt(val OptDateTime) {
+	s.UndoneAt = val
+}
+
+// SetUndoneBy sets the value of UndoneBy.
+func (s *RuleApplication) SetUndoneBy(val OptUUID) {
+	s.UndoneBy = val
+}
+
+// A Transaction a Rule application recategorised, and what its undo did with it.
+// Ref: #/components/schemas/RuleApplicationItem
+type RuleApplicationItem struct {
+	// The Imported transaction.
+	ImportedTransactionID uuid.UUID `json:"imported_transaction_id"`
+	// The Ledger Transaction that booked it.
+	TransactionID uuid.UUID `json:"transaction_id"`
+	// Its Category before, Uncategorised included.
+	PreviousCategoryID uuid.UUID         `json:"previous_category_id"`
+	PreviousSource     OptCategorySource `json:"previous_source"`
+	// The Category the Rule gave it.
+	AppliedCategoryID uuid.UUID `json:"applied_category_id"`
+	// `APPLIED` until the Rule application is undone. Then `RESTORED`: it got its previous Category and
+	// source back; `SKIPPED_CHANGED`: its Category or source had changed since; `SKIPPED_REVERSED`: it was
+	// no longer Accepted; `SKIPPED_CLOSED_MONTH`: its previous Category is Uncategorised, which a closed
+	// month can't take.
+	Outcome string `json:"outcome"`
+}
+
+// GetImportedTransactionID returns the value of ImportedTransactionID.
+func (s *RuleApplicationItem) GetImportedTransactionID() uuid.UUID {
+	return s.ImportedTransactionID
+}
+
+// GetTransactionID returns the value of TransactionID.
+func (s *RuleApplicationItem) GetTransactionID() uuid.UUID {
+	return s.TransactionID
+}
+
+// GetPreviousCategoryID returns the value of PreviousCategoryID.
+func (s *RuleApplicationItem) GetPreviousCategoryID() uuid.UUID {
+	return s.PreviousCategoryID
+}
+
+// GetPreviousSource returns the value of PreviousSource.
+func (s *RuleApplicationItem) GetPreviousSource() OptCategorySource {
+	return s.PreviousSource
+}
+
+// GetAppliedCategoryID returns the value of AppliedCategoryID.
+func (s *RuleApplicationItem) GetAppliedCategoryID() uuid.UUID {
+	return s.AppliedCategoryID
+}
+
+// GetOutcome returns the value of Outcome.
+func (s *RuleApplicationItem) GetOutcome() string {
+	return s.Outcome
+}
+
+// SetImportedTransactionID sets the value of ImportedTransactionID.
+func (s *RuleApplicationItem) SetImportedTransactionID(val uuid.UUID) {
+	s.ImportedTransactionID = val
+}
+
+// SetTransactionID sets the value of TransactionID.
+func (s *RuleApplicationItem) SetTransactionID(val uuid.UUID) {
+	s.TransactionID = val
+}
+
+// SetPreviousCategoryID sets the value of PreviousCategoryID.
+func (s *RuleApplicationItem) SetPreviousCategoryID(val uuid.UUID) {
+	s.PreviousCategoryID = val
+}
+
+// SetPreviousSource sets the value of PreviousSource.
+func (s *RuleApplicationItem) SetPreviousSource(val OptCategorySource) {
+	s.PreviousSource = val
+}
+
+// SetAppliedCategoryID sets the value of AppliedCategoryID.
+func (s *RuleApplicationItem) SetAppliedCategoryID(val uuid.UUID) {
+	s.AppliedCategoryID = val
+}
+
+// SetOutcome sets the value of Outcome.
+func (s *RuleApplicationItem) SetOutcome(val string) {
+	s.Outcome = val
+}
+
+// A page of the Transactions a Rule application recategorised.
+// Ref: #/components/schemas/RuleApplicationItemPage
+type RuleApplicationItemPage struct {
+	// The Transactions on this page, in the order the Rule application recorded them.
+	Items []RuleApplicationItem `json:"items"`
+	// The cursor of the next page; absent on the last page.
+	NextCursor OptString `json:"next_cursor"`
+}
+
+// GetItems returns the value of Items.
+func (s *RuleApplicationItemPage) GetItems() []RuleApplicationItem {
+	return s.Items
+}
+
+// GetNextCursor returns the value of NextCursor.
+func (s *RuleApplicationItemPage) GetNextCursor() OptString {
+	return s.NextCursor
+}
+
+// SetItems sets the value of Items.
+func (s *RuleApplicationItemPage) SetItems(val []RuleApplicationItem) {
+	s.Items = val
+}
+
+// SetNextCursor sets the value of NextCursor.
+func (s *RuleApplicationItemPage) SetNextCursor(val OptString) {
+	s.NextCursor = val
+}
+
+func (*RuleApplicationItemPage) listRuleApplicationItemsRes() {}
+
+// A page of a Household's Rule applications.
+// Ref: #/components/schemas/RuleApplicationPage
+type RuleApplicationPage struct {
+	// The Rule applications on this page, newest first.
+	Items []RuleApplication `json:"items"`
+	// The cursor of the next page; absent on the last page.
+	NextCursor OptString `json:"next_cursor"`
+}
+
+// GetItems returns the value of Items.
+func (s *RuleApplicationPage) GetItems() []RuleApplication {
+	return s.Items
+}
+
+// GetNextCursor returns the value of NextCursor.
+func (s *RuleApplicationPage) GetNextCursor() OptString {
+	return s.NextCursor
+}
+
+// SetItems sets the value of Items.
+func (s *RuleApplicationPage) SetItems(val []RuleApplication) {
+	s.Items = val
+}
+
+// SetNextCursor sets the value of NextCursor.
+func (s *RuleApplicationPage) SetNextCursor(val OptString) {
+	s.NextCursor = val
+}
+
+func (*RuleApplicationPage) listRuleApplicationsRes() {}
+
+// A Rule application as its undo left it.
+// Ref: #/components/schemas/RuleApplicationUndo
+type RuleApplicationUndo struct {
+	RuleApplication RuleApplication `json:"rule_application"`
+	// How many Transactions got their previous Category back.
+	Restored int32 `json:"restored"`
+	// How many Transactions were left as they are; `listRuleApplicationItems` says why.
+	Skipped int32 `json:"skipped"`
+}
+
+// GetRuleApplication returns the value of RuleApplication.
+func (s *RuleApplicationUndo) GetRuleApplication() RuleApplication {
+	return s.RuleApplication
+}
+
+// GetRestored returns the value of Restored.
+func (s *RuleApplicationUndo) GetRestored() int32 {
+	return s.Restored
+}
+
+// GetSkipped returns the value of Skipped.
+func (s *RuleApplicationUndo) GetSkipped() int32 {
+	return s.Skipped
+}
+
+// SetRuleApplication sets the value of RuleApplication.
+func (s *RuleApplicationUndo) SetRuleApplication(val RuleApplication) {
+	s.RuleApplication = val
+}
+
+// SetRestored sets the value of Restored.
+func (s *RuleApplicationUndo) SetRestored(val int32) {
+	s.Restored = val
+}
+
+// SetSkipped sets the value of Skipped.
+func (s *RuleApplicationUndo) SetSkipped(val int32) {
+	s.Skipped = val
+}
+
+func (*RuleApplicationUndo) undoRuleApplicationRes() {}
+
 // What to change on a Rule; what is left out is kept.
 // Ref: #/components/schemas/RuleChange
 type RuleChange struct {
@@ -5061,10 +5361,10 @@ type RuleChange struct {
 	Conditions OptRuleConditions `json:"conditions"`
 	// The Income or Expense Category it suggests.
 	CategoryID OptUUID `json:"category_id"`
-	// With `enabled` on a disabled Rule, also recategorise the Accepted Transactions it matches; not
-	// supported yet.
+	// With `enabled` on a disabled Rule, also apply it to the Accepted Transactions it matches.
 	ApplyRetroactively OptBool `json:"apply_retroactively"`
-	// How many Transactions the preview said an apply changes; not supported yet.
+	// How many Transactions the preview said an apply changes; required when the change applies the Rule,
+	// and only then.
 	ExpectedCount OptInt32 `json:"expected_count"`
 }
 
@@ -5181,6 +5481,88 @@ func (s *RuleConditions) SetDirection(val OptString) {
 	s.Direction = val
 }
 
+// Problem details (RFC 9457) of a Rule command that conflicts: its name is taken
+// (`/problems/rule-name-taken`), or the Transactions it applies to changed since the preview
+// (`/problems/rule-preview-stale`), which gives the `expected_count` sent and the `count` now.
+// Ref: #/components/schemas/RuleConflictProblem
+type RuleConflictProblem struct {
+	// Identifies the problem type.
+	Type string `json:"type"`
+	// A short, human-readable summary of the problem type.
+	Title string `json:"title"`
+	// The HTTP status code.
+	Status int32 `json:"status"`
+	// A human-readable explanation of this occurrence.
+	Detail OptString `json:"detail"`
+	// The `expected_count` the request gave.
+	ExpectedCount OptInt32 `json:"expected_count"`
+	// How many Transactions applying the Rule changes now.
+	Count OptInt32 `json:"count"`
+}
+
+// GetType returns the value of Type.
+func (s *RuleConflictProblem) GetType() string {
+	return s.Type
+}
+
+// GetTitle returns the value of Title.
+func (s *RuleConflictProblem) GetTitle() string {
+	return s.Title
+}
+
+// GetStatus returns the value of Status.
+func (s *RuleConflictProblem) GetStatus() int32 {
+	return s.Status
+}
+
+// GetDetail returns the value of Detail.
+func (s *RuleConflictProblem) GetDetail() OptString {
+	return s.Detail
+}
+
+// GetExpectedCount returns the value of ExpectedCount.
+func (s *RuleConflictProblem) GetExpectedCount() OptInt32 {
+	return s.ExpectedCount
+}
+
+// GetCount returns the value of Count.
+func (s *RuleConflictProblem) GetCount() OptInt32 {
+	return s.Count
+}
+
+// SetType sets the value of Type.
+func (s *RuleConflictProblem) SetType(val string) {
+	s.Type = val
+}
+
+// SetTitle sets the value of Title.
+func (s *RuleConflictProblem) SetTitle(val string) {
+	s.Title = val
+}
+
+// SetStatus sets the value of Status.
+func (s *RuleConflictProblem) SetStatus(val int32) {
+	s.Status = val
+}
+
+// SetDetail sets the value of Detail.
+func (s *RuleConflictProblem) SetDetail(val OptString) {
+	s.Detail = val
+}
+
+// SetExpectedCount sets the value of ExpectedCount.
+func (s *RuleConflictProblem) SetExpectedCount(val OptInt32) {
+	s.ExpectedCount = val
+}
+
+// SetCount sets the value of Count.
+func (s *RuleConflictProblem) SetCount(val OptInt32) {
+	s.Count = val
+}
+
+func (*RuleConflictProblem) changeRuleRes() {}
+func (*RuleConflictProblem) createRuleRes() {}
+
 // A Rule to create.
 // Ref: #/components/schemas/RuleCreation
 type RuleCreation struct {
@@ -5190,9 +5572,10 @@ type RuleCreation struct {
 	Conditions RuleConditions `json:"conditions"`
 	// The Income or Expense Category it suggests.
 	CategoryID uuid.UUID `json:"category_id"`
-	// Also recategorise the Accepted Transactions it matches; not supported yet.
+	// Also apply it to the Accepted Transactions it matches.
 	ApplyRetroactively OptBool `json:"apply_retroactively"`
-	// How many Transactions the preview said an apply changes; not supported yet.
+	// How many Transactions the preview said an apply changes; required with `apply_retroactively`, and
+	// only then.
 	ExpectedCount OptInt32 `json:"expected_count"`
 }
 
@@ -5289,6 +5672,224 @@ func (s *RulePage) SetNextCursor(val OptString) {
 
 func (*RulePage) listRulesRes() {}
 
+// The Accepted Transactions applying a Rule would recategorise.
+// Ref: #/components/schemas/RulePreview
+type RulePreview struct {
+	// How many Transactions it would recategorise, on every page; the `expected_count` of the apply.
+	Count int32 `json:"count"`
+	// The Transactions on this page, latest Booking date first, then by ID.
+	Items []RulePreviewItem `json:"items"`
+	// The cursor of the next page; absent on the last page.
+	NextCursor OptString `json:"next_cursor"`
+}
+
+// GetCount returns the value of Count.
+func (s *RulePreview) GetCount() int32 {
+	return s.Count
+}
+
+// GetItems returns the value of Items.
+func (s *RulePreview) GetItems() []RulePreviewItem {
+	return s.Items
+}
+
+// GetNextCursor returns the value of NextCursor.
+func (s *RulePreview) GetNextCursor() OptString {
+	return s.NextCursor
+}
+
+// SetCount sets the value of Count.
+func (s *RulePreview) SetCount(val int32) {
+	s.Count = val
+}
+
+// SetItems sets the value of Items.
+func (s *RulePreview) SetItems(val []RulePreviewItem) {
+	s.Items = val
+}
+
+// SetNextCursor sets the value of NextCursor.
+func (s *RulePreview) SetNextCursor(val OptString) {
+	s.NextCursor = val
+}
+
+func (*RulePreview) previewRuleRes() {}
+
+// An Accepted Transaction applying a Rule would recategorise.
+// Ref: #/components/schemas/RulePreviewItem
+type RulePreviewItem struct {
+	// The Imported transaction.
+	ImportedTransactionID uuid.UUID `json:"imported_transaction_id"`
+	// The Ledger Transaction that booked it.
+	TransactionID uuid.UUID `json:"transaction_id"`
+	// The Account whose statement it is on.
+	AccountID uuid.UUID `json:"account_id"`
+	// The date the bank recorded it on the Account.
+	BookingDate time.Time `json:"booking_date"`
+	Amount      Money     `json:"amount"`
+	// The person or business on the other side, when there is one.
+	Party OptString `json:"party"`
+	// The bank's description.
+	Description string `json:"description"`
+	// Its Category now, Uncategorised included.
+	CurrentCategoryID uuid.UUID         `json:"current_category_id"`
+	CurrentSource     OptCategorySource `json:"current_source"`
+	// The Category it would get.
+	NewCategoryID uuid.UUID `json:"new_category_id"`
+	// Every other enabled Rule that also matches it, and whose Category fits it.
+	OverlappingRuleIds []uuid.UUID `json:"overlapping_rule_ids"`
+}
+
+// GetImportedTransactionID returns the value of ImportedTransactionID.
+func (s *RulePreviewItem) GetImportedTransactionID() uuid.UUID {
+	return s.ImportedTransactionID
+}
+
+// GetTransactionID returns the value of TransactionID.
+func (s *RulePreviewItem) GetTransactionID() uuid.UUID {
+	return s.TransactionID
+}
+
+// GetAccountID returns the value of AccountID.
+func (s *RulePreviewItem) GetAccountID() uuid.UUID {
+	return s.AccountID
+}
+
+// GetBookingDate returns the value of BookingDate.
+func (s *RulePreviewItem) GetBookingDate() time.Time {
+	return s.BookingDate
+}
+
+// GetAmount returns the value of Amount.
+func (s *RulePreviewItem) GetAmount() Money {
+	return s.Amount
+}
+
+// GetParty returns the value of Party.
+func (s *RulePreviewItem) GetParty() OptString {
+	return s.Party
+}
+
+// GetDescription returns the value of Description.
+func (s *RulePreviewItem) GetDescription() string {
+	return s.Description
+}
+
+// GetCurrentCategoryID returns the value of CurrentCategoryID.
+func (s *RulePreviewItem) GetCurrentCategoryID() uuid.UUID {
+	return s.CurrentCategoryID
+}
+
+// GetCurrentSource returns the value of CurrentSource.
+func (s *RulePreviewItem) GetCurrentSource() OptCategorySource {
+	return s.CurrentSource
+}
+
+// GetNewCategoryID returns the value of NewCategoryID.
+func (s *RulePreviewItem) GetNewCategoryID() uuid.UUID {
+	return s.NewCategoryID
+}
+
+// GetOverlappingRuleIds returns the value of OverlappingRuleIds.
+func (s *RulePreviewItem) GetOverlappingRuleIds() []uuid.UUID {
+	return s.OverlappingRuleIds
+}
+
+// SetImportedTransactionID sets the value of ImportedTransactionID.
+func (s *RulePreviewItem) SetImportedTransactionID(val uuid.UUID) {
+	s.ImportedTransactionID = val
+}
+
+// SetTransactionID sets the value of TransactionID.
+func (s *RulePreviewItem) SetTransactionID(val uuid.UUID) {
+	s.TransactionID = val
+}
+
+// SetAccountID sets the value of AccountID.
+func (s *RulePreviewItem) SetAccountID(val uuid.UUID) {
+	s.AccountID = val
+}
+
+// SetBookingDate sets the value of BookingDate.
+func (s *RulePreviewItem) SetBookingDate(val time.Time) {
+	s.BookingDate = val
+}
+
+// SetAmount sets the value of Amount.
+func (s *RulePreviewItem) SetAmount(val Money) {
+	s.Amount = val
+}
+
+// SetParty sets the value of Party.
+func (s *RulePreviewItem) SetParty(val OptString) {
+	s.Party = val
+}
+
+// SetDescription sets the value of Description.
+func (s *RulePreviewItem) SetDescription(val string) {
+	s.Description = val
+}
+
+// SetCurrentCategoryID sets the value of CurrentCategoryID.
+func (s *RulePreviewItem) SetCurrentCategoryID(val uuid.UUID) {
+	s.CurrentCategoryID = val
+}
+
+// SetCurrentSource sets the value of CurrentSource.
+func (s *RulePreviewItem) SetCurrentSource(val OptCategorySource) {
+	s.CurrentSource = val
+}
+
+// SetNewCategoryID sets the value of NewCategoryID.
+func (s *RulePreviewItem) SetNewCategoryID(val uuid.UUID) {
+	s.NewCategoryID = val
+}
+
+// SetOverlappingRuleIds sets the value of OverlappingRuleIds.
+func (s *RulePreviewItem) SetOverlappingRuleIds(val []uuid.UUID) {
+	s.OverlappingRuleIds = val
+}
+
+// A Rule definition to preview.
+// Ref: #/components/schemas/RulePreviewRequest
+type RulePreviewRequest struct {
+	// The Rule being changed or enabled; absent for a new one.
+	RuleID     OptUUID        `json:"rule_id"`
+	Conditions RuleConditions `json:"conditions"`
+	// The Income or Expense Category it would apply.
+	CategoryID uuid.UUID `json:"category_id"`
+}
+
+// GetRuleID returns the value of RuleID.
+func (s *RulePreviewRequest) GetRuleID() OptUUID {
+	return s.RuleID
+}
+
+// GetConditions returns the value of Conditions.
+func (s *RulePreviewRequest) GetConditions() RuleConditions {
+	return s.Conditions
+}
+
+// GetCategoryID returns the value of CategoryID.
+func (s *RulePreviewRequest) GetCategoryID() uuid.UUID {
+	return s.CategoryID
+}
+
+// SetRuleID sets the value of RuleID.
+func (s *RulePreviewRequest) SetRuleID(val OptUUID) {
+	s.RuleID = val
+}
+
+// SetConditions sets the value of Conditions.
+func (s *RulePreviewRequest) SetConditions(val RuleConditions) {
+	s.Conditions = val
+}
+
+// SetCategoryID sets the value of CategoryID.
+func (s *RulePreviewRequest) SetCategoryID(val uuid.UUID) {
+	s.CategoryID = val
+}
+
 // Problem details (RFC 9457) of a Rule that is refused. A refused definition
 // (`/problems/invalid-rule`) says why in `reason`.
 // Ref: #/components/schemas/RuleProblem
@@ -5359,8 +5960,9 @@ func (s *RuleProblem) SetReason(val OptString) {
 	s.Reason = val
 }
 
-func (*RuleProblem) changeRuleRes() {}
-func (*RuleProblem) createRuleRes() {}
+func (*RuleProblem) changeRuleRes()  {}
+func (*RuleProblem) createRuleRes()  {}
+func (*RuleProblem) previewRuleRes() {}
 
 // A Rule as created or changed, and the Rule application that applied it, if one did.
 // Ref: #/components/schemas/RuleWritten
@@ -6451,6 +7053,18 @@ func (s *UncheckedStatementImport) SetStatementImportID(val uuid.UUID) {
 func (s *UncheckedStatementImport) SetBalanceCheck(val string) {
 	s.BalanceCheck = val
 }
+
+type UndoRuleApplicationConflict Problem
+
+func (*UndoRuleApplicationConflict) undoRuleApplicationRes() {}
+
+type UndoRuleApplicationNotFound Problem
+
+func (*UndoRuleApplicationNotFound) undoRuleApplicationRes() {}
+
+type UndoRuleApplicationUnauthorized Problem
+
+func (*UndoRuleApplicationUnauthorized) undoRuleApplicationRes() {}
 
 type UploadStatementImportNotFound Problem
 

@@ -22,9 +22,11 @@ const (
 	InvalidRuleType = "/problems/invalid-rule"
 	// RuleNameTakenType is for a name another of the Household's Rules has.
 	RuleNameTakenType = "/problems/rule-name-taken"
-	// NotYetSupportedType is for a request to apply a Rule to Accepted
-	// Transactions, which rules-and-suggestions ticket 04 builds.
-	NotYetSupportedType = "/problems/not-yet-supported"
+	// RulePreviewStaleType is for an apply whose expected count isn't how
+	// many Transactions it changes now.
+	RulePreviewStaleType = "/problems/rule-preview-stale"
+	// RuleApplicationUndoneType is for undoing a Rule application again.
+	RuleApplicationUndoneType = "/problems/rule-application-undone"
 )
 
 // ruleDetails explains each reason a Rule is refused.
@@ -38,14 +40,17 @@ var ruleDetails = map[domain.RuleRefusal]string{
 	domain.RuleUnknownDirection:      "The direction must be IN or OUT.",
 }
 
-// RuleHandler implements the Rule operations of oas.Handler.
+// RuleHandler implements the Rule and Rule application operations of
+// oas.Handler.
 type RuleHandler struct {
-	rules *app.Rules
+	rules        *app.Rules
+	applications *app.RuleApplications
 }
 
-// NewRuleHandler returns the Rule operations of the Ingestion HTTP adapter.
-func NewRuleHandler(rules *app.Rules) *RuleHandler {
-	return &RuleHandler{rules: rules}
+// NewRuleHandler returns the Rule and Rule application operations of the
+// Ingestion HTTP adapter.
+func NewRuleHandler(rules *app.Rules, applications *app.RuleApplications) *RuleHandler {
+	return &RuleHandler{rules: rules, applications: applications}
 }
 
 // ListRules implements listRules.
@@ -95,21 +100,27 @@ func (h *RuleHandler) CreateRule(ctx context.Context, req *oas.RuleCreation, par
 	switch {
 	case errors.Is(err, app.ErrHouseholdNotFound):
 		return new(oas.CreateRuleNotFound(httpapi.NotFoundProblem())), nil
-	case errors.Is(err, app.ErrApplyNotSupported):
-		return new(oas.CreateRuleBadRequest(notYetSupported())), nil
 	case errors.Is(err, app.ErrRuleNameTaken):
-		return new(oas.CreateRuleConflict(nameTaken(string(req.Name)))), nil
+		return nameTaken(string(req.Name)), nil
+	}
+
+	if bad, ok := applyMisused(err); ok {
+		return new(oas.CreateRuleBadRequest(bad)), nil
 	}
 
 	if refused := ruleRefused(err); refused != nil {
 		return refused, nil
 	}
 
+	if stale := previewStale(err); stale != nil {
+		return stale, nil
+	}
+
 	if err != nil {
 		return nil, fmt.Errorf("create rule: %w", err)
 	}
 
-	return &oas.RuleWritten{Rule: *ruleOut(created)}, nil
+	return writtenOut(created), nil
 }
 
 // GetRule implements getRule.
@@ -154,21 +165,27 @@ func (h *RuleHandler) ChangeRule(ctx context.Context, req *oas.RuleChange, param
 	switch {
 	case errors.Is(err, app.ErrHouseholdNotFound), errors.Is(err, app.ErrRuleNotFound):
 		return new(oas.ChangeRuleNotFound(httpapi.NotFoundProblem())), nil
-	case errors.Is(err, app.ErrApplyNotSupported):
-		return new(oas.ChangeRuleBadRequest(notYetSupported())), nil
 	case errors.Is(err, app.ErrRuleNameTaken):
-		return new(oas.ChangeRuleConflict(nameTaken(string(req.Name.Value)))), nil
+		return nameTaken(string(req.Name.Value)), nil
+	}
+
+	if bad, ok := applyMisused(err); ok {
+		return new(oas.ChangeRuleBadRequest(bad)), nil
 	}
 
 	if refused := ruleRefused(err); refused != nil {
 		return refused, nil
 	}
 
+	if stale := previewStale(err); stale != nil {
+		return stale, nil
+	}
+
 	if err != nil {
 		return nil, fmt.Errorf("change rule: %w", err)
 	}
 
-	return &oas.RuleWritten{Rule: *ruleOut(changed)}, nil
+	return writtenOut(changed), nil
 }
 
 // DeleteRule implements deleteRule.
@@ -213,15 +230,59 @@ func ruleRefused(err error) *oas.RuleProblem {
 	}
 }
 
-func notYetSupported() oas.Problem {
-	return httpapi.Problem(http.StatusBadRequest, NotYetSupportedType, "Not yet supported",
-		"Applying a Rule to Accepted Transactions, and changing its conditions or Category, aren't supported yet.")
+// applyMisused is the 400 for a Rule command whose apply_retroactively or
+// expected_count don't go together, or don't go with what it changes.
+func applyMisused(err error) (oas.Problem, bool) {
+	var detail string
+
+	switch {
+	case errors.Is(err, app.ErrExpectedCountRequired):
+		detail = "Applying the Rule to Accepted Transactions needs the expected_count its preview gave."
+	case errors.Is(err, app.ErrExpectedCountWithoutApply):
+		detail = "expected_count only goes with a request that applies the Rule: apply_retroactively, " +
+			"or a change to its conditions or category_id."
+	case errors.Is(err, app.ErrApplyWithoutEnabling):
+		detail = "apply_retroactively only goes with enabled: true on a disabled Rule."
+	default:
+		return oas.Problem{}, false
+	}
+
+	return httpapi.Problem(http.StatusBadRequest, "", "", detail), true
+}
+
+// previewStale is the 409 for an apply whose preview is out of date, with
+// the counts; nil for any other error.
+func previewStale(err error) *oas.RuleConflictProblem {
+	stale, ok := errors.AsType[*app.RulePreviewStaleError](err)
+	if !ok {
+		return nil
+	}
+
+	p := httpapi.Problem(http.StatusConflict, RulePreviewStaleType, "Rule preview out of date",
+		fmt.Sprintf("Applying the Rule now changes %d Transactions, not %d: preview it again.", stale.Count, stale.Expected))
+
+	return &oas.RuleConflictProblem{
+		Type: p.Type, Title: p.Title, Status: p.Status, Detail: p.Detail,
+		ExpectedCount: oas.NewOptInt32(int32(stale.Expected)), //nolint:gosec // a Household's Transactions
+		Count:         oas.NewOptInt32(int32(stale.Count)),    //nolint:gosec // a Household's Transactions
+	}
 }
 
 // nameTaken names the refused name as the domain keeps it, trimmed.
-func nameTaken(name string) oas.Problem {
-	return httpapi.Problem(http.StatusConflict, RuleNameTakenType, "Rule name taken",
+func nameTaken(name string) *oas.RuleConflictProblem {
+	p := httpapi.Problem(http.StatusConflict, RuleNameTakenType, "Rule name taken",
 		`The Household already has a Rule named "`+strings.TrimSpace(name)+`", ignoring case and accents.`)
+
+	return &oas.RuleConflictProblem{Type: p.Type, Title: p.Title, Status: p.Status, Detail: p.Detail}
+}
+
+func writtenOut(w app.RuleWritten) *oas.RuleWritten {
+	out := &oas.RuleWritten{Rule: *ruleOut(w.Rule)}
+	if w.ApplicationID != nil {
+		out.RuleApplicationID = oas.NewOptUUID(*w.ApplicationID)
+	}
+
+	return out
 }
 
 func countIn(c oas.OptInt32) *int {

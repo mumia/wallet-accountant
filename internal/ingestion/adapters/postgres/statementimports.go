@@ -559,7 +559,7 @@ var _ eventstore.FoldStore[domain.ImportedTransactionState] = ImportedTransactio
 
 const importedColumns = `statement_import_id, account_id, state, line, booking_date, transaction_date, value_date,
 	amount::text, currency, description, bank_payer, bank_payee, bank_merchant, party, bank_transaction_id, transaction_id,
-	resembles_imported_transaction_id, category_id, COALESCE(category_source, ''), category_rule_ids`
+	resembles_imported_transaction_id, category_id, COALESCE(category_source, ''), category_rule_ids, transfer_leg`
 
 func scanImported(row pgx.Row, extra ...any) (domain.ImportedTransactionState, error) {
 	var (
@@ -576,7 +576,7 @@ func scanImported(row pgx.Row, extra ...any) (domain.ImportedTransactionState, e
 	dest := append([]any{
 		&s.StatementImportID, &s.AccountID, &state, &s.Line, &s.BookingDate, &s.TransactionDate, &valueDate,
 		&amount, &s.Currency, &s.Description, &s.Names.Payer, &s.Names.Payee, &s.Names.Merchant, &s.Party,
-		&s.BankTransactionID, &booked, &resembles, &category, &source, &s.Source.RuleIDs,
+		&s.BankTransactionID, &booked, &resembles, &category, &source, &s.Source.RuleIDs, &s.TransferLeg,
 	}, extra...)
 
 	if err := row.Scan(dest...); err != nil {
@@ -669,14 +669,14 @@ func (ImportedTransactionFolds) Save(ctx context.Context, tx *eventstore.Tx, id 
 		tx.HouseholdID(), id, s.StatementImportID, s.AccountID, string(s.State), s.Line, s.BookingDate, s.TransactionDate,
 		valueDate, s.Amount.String(), s.Currency, s.Description, s.Party, s.BankTransactionID, f.Version, f.SchemaVersion,
 		booked, resembles, s.Names.Payer, s.Names.Payee, s.Names.Merchant, category, source, ruleIDs,
-		domain.Normalise(s.Party), domain.DescriptionKey(s.Description),
+		domain.Normalise(s.Party), domain.DescriptionKey(s.Description), s.TransferLeg,
 	}
 	q := `INSERT INTO imported_transactions (household_id, id, statement_import_id, account_id, state, line, booking_date,
 	          transaction_date, value_date, amount, currency, description, party, bank_transaction_id, version,
 	          schema_version, transaction_id, resembles_imported_transaction_id, bank_payer, bank_payee, bank_merchant,
-	          category_id, category_source, category_rule_ids, party_key, description_key)
+	          category_id, category_source, category_rule_ids, party_key, description_key, transfer_leg)
 	      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10::numeric, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21,
-	              $22, $23, $24, $25, $26)
+	              $22, $23, $24, $25, $26, $27)
 	      ON CONFLICT (id) DO NOTHING`
 
 	if expected != 0 {
@@ -686,8 +686,8 @@ func (ImportedTransactionFolds) Save(ctx context.Context, tx *eventstore.Tx, id 
 		         description = $12, party = $13, bank_transaction_id = $14, version = $15, schema_version = $16,
 		         transaction_id = $17, resembles_imported_transaction_id = $18, bank_payer = $19, bank_payee = $20,
 		         bank_merchant = $21, category_id = $22, category_source = $23, category_rule_ids = $24, party_key = $25,
-		         description_key = $26
-		     WHERE household_id = $1 AND id = $2 AND version = $27`
+		         description_key = $26, transfer_leg = $27
+		     WHERE household_id = $1 AND id = $2 AND version = $28`
 	}
 
 	tag, err := tx.Exec(ctx, q, args...)
@@ -752,6 +752,58 @@ func (ImportedTransactionReader) ImportedTransactions(ctx context.Context, tx *e
 	}
 
 	return list, nil
+}
+
+// ApplyCandidates implements app.ImportedTransactionReader.
+func (ImportedTransactionReader) ApplyCandidates(ctx context.Context, tx *eventstore.Tx) ([]app.ApplyCandidate, error) {
+	rows, err := tx.Query(ctx, `SELECT `+importedColumns+`, id, version FROM imported_transactions
+		WHERE household_id = $1 AND state = $2 AND NOT transfer_leg AND category_source IS DISTINCT FROM $3
+		ORDER BY id`,
+		tx.HouseholdID(), string(domain.ImportedAccepted), string(domain.SourceManual))
+	if err != nil {
+		return nil, fmt.Errorf("list apply candidates: %w", err)
+	}
+
+	list, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (app.ApplyCandidate, error) {
+		var c app.ApplyCandidate
+
+		s, err := scanImported(r, &c.ID, &c.Version)
+		c.State = s
+
+		return c, err
+	})
+	if err != nil {
+		return nil, fmt.Errorf("list apply candidates: %w", err)
+	}
+
+	return list, nil
+}
+
+// LockImported implements app.ImportedTransactionReader.
+func (ImportedTransactionReader) LockImported(ctx context.Context, tx *eventstore.Tx, ids []uuid.UUID,
+) (map[uuid.UUID]int64, error) {
+	rows, err := tx.Query(ctx, `SELECT id, version FROM imported_transactions
+		WHERE household_id = $1 AND id = ANY($2::uuid[]) ORDER BY id FOR UPDATE`, tx.HouseholdID(), ids)
+	if err != nil {
+		return nil, fmt.Errorf("lock imported transactions: %w", err)
+	}
+
+	out := make(map[uuid.UUID]int64, len(ids))
+
+	var (
+		id      uuid.UUID
+		version int64
+	)
+
+	if _, err := pgx.ForEachRow(rows, []any{&id, &version}, func() error {
+		out[id] = version
+
+		return nil
+	}); err != nil {
+		return nil, fmt.Errorf("lock imported transactions: %w", err)
+	}
+
+	return out, nil
 }
 
 // PendingTransferRows implements app.ImportedTransactionReader.

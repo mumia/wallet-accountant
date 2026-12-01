@@ -1,6 +1,7 @@
 package domain_test
 
 import (
+	"slices"
 	"testing"
 
 	"github.com/mumia/wallet-accountant/internal/ingestion/domain"
@@ -63,4 +64,25 @@ func TestAcceptingRefusals(t *testing.T) {
 	decidertest.Given(t, domain.ImportedTransaction, imported(t)...).
 		When(domain.AcceptImportedTransaction{}).
 		ThenError(domain.ErrTransactionIDRequired)
+}
+
+// Accepted as a Transfer, the row is a Transfer leg until it returns to
+// pending, so a Rule never applies to it (rules-and-suggestions spec
+// "Retroactive apply").
+func TestAcceptingAsATransferLeg(t *testing.T) {
+	t.Parallel()
+
+	decidertest.Given(t, domain.ImportedTransaction, imported(t)...).
+		When(domain.AcceptImportedTransaction{TransactionID: theTransaction, Transfer: true}).
+		Then(domain.ImportedTransactionAccepted{TransactionID: theTransaction, Transfer: true})
+
+	leg := append(imported(t), domain.ImportedTransactionAccepted{TransactionID: theTransaction, Transfer: true})
+	if s := decidertest.Given(t, domain.ImportedTransaction, leg...).State(); !s.TransferLeg {
+		t.Error("a row Accepted as a Transfer isn't a Transfer leg")
+	}
+
+	back := append(slices.Clone(leg), domain.ImportedTransactionReturnedToPending{TransactionID: theTransaction})
+	if s := decidertest.Given(t, domain.ImportedTransaction, back...).State(); s.TransferLeg {
+		t.Error("a row returned to pending is still a Transfer leg")
+	}
 }

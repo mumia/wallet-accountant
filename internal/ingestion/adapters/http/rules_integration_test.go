@@ -291,35 +291,22 @@ func TestAnotherHouseholdsRuleIsNotFound(t *testing.T) {
 	f.app.Get(t, other.rulesPath(), f.token).AssertProblem(t, http.StatusNotFound, "about:blank")
 }
 
-// Applying a Rule to Accepted Transactions comes in ticket 04: a request
-// that would apply is refused, and nothing is recorded.
-func TestApplyingARuleIsNotSupportedYet(t *testing.T) {
+// The same conditions and Category again change nothing, so apply nothing
+// and need no expected_count.
+func TestAChangeThatChangesNothingAppliesNothing(t *testing.T) {
 	t.Parallel()
 	f := newLearningFixture(t, apitest.Start(t), "alice")
 	groceries := f.createCategory(t, "Groceries", "EXPENSE")
-	household := f.createCategory(t, "Household", "EXPENSE")
-
-	f.postRule(t, "R", groceries, partyContains("x"), map[string]any{"apply_retroactively": true}).
-		AssertProblem(t, http.StatusBadRequest, "/problems/not-yet-supported")
-	f.postRule(t, "R", groceries, partyContains("x"), map[string]any{"expected_count": 0}).
-		AssertProblem(t, http.StatusBadRequest, "/problems/not-yet-supported")
 
 	r := f.createRule(t, "Mercadona", groceries, partyContains("mercadona"))
 
-	for _, body := range []map[string]any{
-		{"conditions": partyContains("lidl")},
-		{"category_id": household},
-		{"name": "Renamed", "expected_count": 0},
-		{"enabled": true, "apply_retroactively": true},
-	} {
-		f.changeRule(t, r.RuleID, body).AssertProblem(t, http.StatusBadRequest, "/problems/not-yet-supported")
-	}
-
-	// The same conditions and Category again change nothing, so apply
-	// nothing.
 	var w ruleWritten
 	f.changeRule(t, r.RuleID, map[string]any{"conditions": partyContains("mercadona"), "category_id": groceries}).
 		AssertJSON(t, http.StatusOK, &w)
+
+	if w.RuleApplicationID != "" {
+		t.Errorf("an unchanged Rule recorded Rule application %s", w.RuleApplicationID)
+	}
 
 	if l := f.listRules(t, ""); len(l.Items) != 1 || !sameJSON(t, l.Items[0], r) {
 		t.Errorf("rules = %+v, want only %+v unchanged", l.Items, r)

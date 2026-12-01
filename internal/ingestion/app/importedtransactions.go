@@ -199,6 +199,21 @@ type ImportedTransactionReader interface {
 	// row is absent.
 	SimilarCategories(ctx context.Context, tx *eventstore.Tx, keys []domain.LearnedKey,
 	) (map[domain.LearnedKey][]uuid.UUID, error)
+	// ApplyCandidates returns every Imported transaction of the Household a
+	// Rule may apply to: Accepted, not a Transfer leg, and with a Category
+	// source other than Manual; by ID, each with its fold's version.
+	ApplyCandidates(ctx context.Context, tx *eventstore.Tx) ([]ApplyCandidate, error)
+	// LockImported locks the folds of the Imported transactions until the
+	// transaction ends, in ID order, and returns their versions.
+	LockImported(ctx context.Context, tx *eventstore.Tx, ids []uuid.UUID) (map[uuid.UUID]int64, error)
+}
+
+// ApplyCandidate is an Imported transaction a Rule may apply to, and the
+// version of its fold when it was read.
+type ApplyCandidate struct {
+	ID      uuid.UUID
+	State   domain.ImportedTransactionState
+	Version int64
 }
 
 // ImportedTransactions lists Accounts' Imported transactions, Accepts them
@@ -333,7 +348,8 @@ func (s *ImportedTransactions) Accept(ctx context.Context, household, id uuid.UU
 			paired = &Booking{Transaction: counterpartLeg, ImportedTransaction: *a.MatchRow, Row: row}
 		}
 
-		state, err := s.acceptInIDOrder(ctx, tx, Booking{Transaction: transaction, ImportedTransaction: id}, paired)
+		state, err := s.acceptInIDOrder(ctx, tx, Booking{Transaction: transaction, ImportedTransaction: id}, paired,
+			a.TransferAccount != nil)
 		if err != nil {
 			return err
 		}
@@ -437,9 +453,11 @@ func (s *ImportedTransactions) pairedRow(ctx context.Context, tx *eventstore.Tx,
 // acceptInIDOrder records Accepted on the row, and on the paired row when
 // there is one, each linked to its own leg, writing the folds in ID order
 // so two crossing pair Accepts can't deadlock. It returns the row's new
-// state. The paired row was checked to be pending, so the Decider refusing
-// it now means another command changed it first: NOT_A_MATCHING_ROW.
+// state. Transfer records that they are booked as Transfer legs. The paired
+// row was checked to be pending, so the Decider refusing it now means
+// another command changed it first: NOT_A_MATCHING_ROW.
 func (s *ImportedTransactions) acceptInIDOrder(ctx context.Context, tx *eventstore.Tx, row Booking, paired *Booking,
+	transfer bool,
 ) (domain.ImportedTransactionState, error) {
 	order := []Booking{row}
 
@@ -455,7 +473,7 @@ func (s *ImportedTransactions) acceptInIDOrder(ctx context.Context, tx *eventsto
 
 	for _, b := range order {
 		res, err := s.rows.Execute(ctx, tx, b.ImportedTransaction, domain.AcceptImportedTransaction{
-			TransactionID: b.Transaction,
+			TransactionID: b.Transaction, Transfer: transfer,
 		})
 
 		switch {
@@ -961,26 +979,7 @@ func (s *ImportedTransactions) suggest(ctx context.Context, tx *eventstore.Tx, i
 // suggestingRules are the Household's enabled Rules with their Categories'
 // kinds and names.
 func (s *ImportedTransactions) suggestingRules(ctx context.Context, tx *eventstore.Tx) ([]domain.SuggestingRule, error) {
-	enabled, err := s.rules.EnabledRules(ctx, tx)
-	if err != nil || len(enabled) == 0 {
-		return nil, err //nolint:wrapcheck // the adapter's error
-	}
-
-	categories, err := s.categories.Categories(ctx, tx)
-	if err != nil {
-		return nil, err //nolint:wrapcheck // the port's error
-	}
-
-	out := make([]domain.SuggestingRule, 0, len(enabled))
-
-	for _, r := range enabled {
-		c := categories[r.CategoryID]
-		out = append(out, domain.SuggestingRule{
-			ID: r.ID, Conditions: r.Conditions, CategoryID: r.CategoryID, CategoryKind: c.Kind, CategoryName: c.Name,
-		})
-	}
-
-	return out, nil
+	return enabledRules(ctx, tx, s.rules, s.categories)
 }
 
 // lookedUp answers domain.Suggest's lookups from what was looked up for a

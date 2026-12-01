@@ -1,0 +1,62 @@
+info:
+  name: Preview applying a Rule
+  type: http
+  seq: 6
+http:
+  method: POST
+  url: '{{baseUrl}}/households/:household_id/rule-previews'
+  params:
+    - name: household_id
+      value: '{{household_id}}'
+      type: path
+      description: The Household's ID
+    - name: cursor
+      value: ""
+      type: query
+      description: Where the page starts, the `next_cursor` of the previous page; absent for the first page
+      disabled: true
+    - name: limit
+      value: "50"
+      type: query
+      description: The most items a page holds
+      disabled: true
+  headers:
+    - name: Idempotency-Key
+      value: '{{$randomUUID}}'
+      description: A key the client chooses for one request, such as a UUID.
+  body:
+    type: json
+    data: |-
+      {
+        "rule_id": "00000000-0000-0000-0000-000000000000",
+        "conditions": {
+          "party": {
+            "operator": "CONTAINS",
+            "value": "MERCADONA"
+          },
+          "description": {
+            "operator": "CONTAINS",
+            "value": "MERCADONA"
+          },
+          "account_id": "00000000-0000-0000-0000-000000000000",
+          "direction": "OUT"
+        },
+        "category_id": "00000000-0000-0000-0000-000000000000"
+      }
+  auth: inherit
+docs: |-
+  Works out every Accepted Transaction a Rule with this definition
+  would recategorise if it were applied now, and records nothing: an
+  Accepted Imported transaction that isn't a Transfer leg, whose
+  Category source isn't `MANUAL`, that the conditions match, that the
+  Category fits (an Expense Category never for money in, an Income one
+  never for money out), and whose Category differs, closed months
+  included. It gives their `count`, which `createRule` and
+  `changeRule` take as `expected_count`, and a page of them, latest
+  Booking date first, then by ID. `rule_id` names the Rule being
+  changed or enabled; every other enabled Rule that matches an item
+  is in its `overlapping_rule_ids`. The definition is refused as
+  `createRule` refuses it (422). `POST`, because the definition is a
+  body.
+
+  Operation `previewRule`.

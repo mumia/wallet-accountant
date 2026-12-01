@@ -161,12 +161,22 @@ func (s *Store) attempt(ctx context.Context, scope Scope, fn func(ctx context.Co
 
 // asConflict maps a unique violation of a stream version to
 // ErrVersionConflict, so it is retried and never leaked: the constraint spans
-// Households that row-level security hides from each other.
+// Households that row-level security hides from each other. A deadlock is
+// one too: commands that each write several streams, such as a Rule applied
+// to many Transactions and a Transaction recategorised meanwhile, both
+// append to an Account's stream in no order they can agree on, and
+// PostgreSQL ends one of them; it is retried like any other conflict.
 func asConflict(err error) error {
 	var pgErr *pgconn.PgError
-	if errors.As(err, &pgErr) && pgErr.Code == "23505" && pgErr.ConstraintName == "event_store_stream_version_key" {
-		return fmt.Errorf("%w: %s", ErrVersionConflict, pgErr.Message)
+	if !errors.As(err, &pgErr) {
+		return err
 	}
 
-	return err
+	switch {
+	case pgErr.Code == "23505" && pgErr.ConstraintName == "event_store_stream_version_key",
+		pgErr.Code == "40P01":
+		return fmt.Errorf("%w: %s", ErrVersionConflict, pgErr.Message)
+	default:
+		return err
+	}
 }

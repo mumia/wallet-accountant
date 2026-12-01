@@ -335,6 +335,13 @@ func ruleName(name string) (string, error) {
 	return name, nil
 }
 
+// ValidRuleDefinition checks a Rule's definition as creating one does, and
+// returns its conditions as a Rule keeps them: a preview is refused as a
+// Rule would be.
+func ValidRuleDefinition(c RuleConditions, category RuleCategory, accountKnown bool) (RuleConditions, error) {
+	return validRule(c, category, accountKnown)
+}
+
 // validRule checks a Rule's definition (rules-and-suggestions spec
 // "Rules"): at least one text condition, each with a known operator and a
 // value left once normalised; a known direction its Category's kind

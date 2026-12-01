@@ -312,3 +312,17 @@ Ticket 05:
   - **`/problems/not-yet-supported`** is the 400's problem type for a request that would apply a Rule. Ticket 04 removes it. In ticket 03 that includes any change to `conditions` or `category_id`, since such a change always applies: only renames, enable and disable go through.
   - **Idempotency-Key on PATCH and DELETE.** The middleware only honoured it on POST, so `changeRule` and `deleteRule` wouldn't have been safe to retry. It now covers POST, PATCH and DELETE for every operation. Fixing it showed a latent bug: an empty 204 body was stored as NULL, so a 204 under a key never completed and its retry got 409 `idempotency-key-in-use`.
   - The 201 and 200 bodies of `createRule` and `changeRule` are the schema `RuleWritten` (`{ rule, rule_application_id? }`), and a page of Rules is `RulePage`.
+- 2026-12-01, ticket 04 (additions, not shape changes; challenge them here):
+  - **"So two applies can't deadlock" doesn't hold on its own.** Every recategorisation also appends to the Transaction's Account stream, so two applies, or an apply and a `changeTransaction` on another row of the same Account, take stream locks in orders no ID ordering fixes. The event store now retries a PostgreSQL deadlock (`40P01`) like a version conflict. Folds are still written in ID order as specified.
+  - **A version check needs a lock here.** The apply reads its set unlocked, so it then locks the set's folds `FOR UPDATE` in ID order and checks they are at the versions read; one that moved on retries the command, which then usually refuses with `rule-preview-stale`. Without this, a `changeTransaction` committing between the read and the write would be overwritten with `RULE`.
+  - **Transfer legs are recorded** on `ImportedTransactionAccepted` (`transfer`) and the read model (`transfer_leg`): `category_id` is NULL for both a Transfer leg and Uncategorised, and the apply must skip only the first.
+  - **400s for `apply_retroactively` and `expected_count`** use the plain `about:blank` problem with a detail, as request validation does: apply without a count, a count without an apply (a rename included), and `apply_retroactively` that doesn't enable a disabled Rule.
+  - **`createRule` and `changeRule` 409** is now the `RuleConflictProblem` schema (`rule-name-taken`, or `rule-preview-stale` with `expected_count` and `count`).
+  - **Uncategorised as an ID.** `current_category_id` and `previous_category_id` give the Household's Uncategorised Category for a row with none.
+  - **Undo of a row whose previous Category no longer exists** skips it as `SKIPPED_CHANGED`.
+  - **`previewRule` declares an Idempotency-Key**, as every POST must here, though it records nothing.
+  - **`apply_retroactively` on create** is allowed whether or not the new Rule is enabled.
+
+- 2026-12-01, ticket 05 (wording differences found while checking the docs; the code is right, challenge them here):
+  - **Learned for a row with no Party** compares the description with its digits removed (`description_key`), as similar does, not the exact description as "Solution" step 2 says.
+  - **The Ingestion port method** `changeTransaction` calls is named `CategorySetByUser`, not `CategoryChangedByUser`.
