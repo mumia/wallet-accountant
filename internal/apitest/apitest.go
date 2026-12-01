@@ -242,6 +242,16 @@ type ProblemBody struct {
 	Detail string `json:"detail"`
 }
 
+// AssertStatus checks that the response has the given status, for a
+// response with no body to decode, such as 204.
+func (r *Response) AssertStatus(t testing.TB, status int) {
+	t.Helper()
+
+	if r.Status != status {
+		t.Fatalf("status = %d, want %d; body: %s", r.Status, status, r.Body)
+	}
+}
+
 // AssertProblem checks that the response is application/problem+json with
 // the given status and problem type, and returns the problem.
 func (r *Response) AssertProblem(t testing.TB, status int, problemType string) ProblemBody {

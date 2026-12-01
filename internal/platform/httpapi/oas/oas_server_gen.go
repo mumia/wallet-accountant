@@ -116,6 +116,22 @@ type Handler interface {
 	//
 	// PATCH /me
 	ChangeMe(ctx context.Context, req *MeChange) (ChangeMeRes, error)
+	// ChangeRule implements changeRule operation.
+	//
+	// Changes what is given and keeps the rest: renames the Rule, enables or disables it, or changes its
+	// `conditions` or `category_id`, which are validated as a whole as on create (422,
+	// `/problems/invalid-rule`, `/problems/internal-category` or `/problems/invalid-category`; 409,
+	// `/problems/rule-name-taken`). `conditions`, when given, replaces every condition. Disabling a Rule
+	// never touches Accepted Transactions.
+	//
+	// A change to `conditions` or `category_id` always applies the Rule to the Accepted Transactions it
+	// matches, and `apply_retroactively` (only with `enabled: true` on a disabled Rule) applies it on
+	// enable, each after a preview gave `expected_count`. Applying is not supported yet: such a change,
+	// `apply_retroactively: true`, or any `expected_count`, gets 400 with the problem type
+	// `/problems/not-yet-supported`.
+	//
+	// PATCH /households/{household_id}/rules/{rule_id}
+	ChangeRule(ctx context.Context, req *RuleChange, params ChangeRuleParams) (ChangeRuleRes, error)
 	// ChangeTransaction implements changeTransaction operation.
 	//
 	// Sets the Category on the non-Account side of the Transaction, for example to categorise one Accepted
@@ -228,6 +244,28 @@ type Handler interface {
 	//
 	// POST /registrations
 	CreateRegistration(ctx context.Context, req *Registration, params CreateRegistrationParams) (CreateRegistrationRes, error)
+	// CreateRule implements createRule operation.
+	//
+	// Creates a Rule: a named instruction that suggests `category_id` for every pending Imported
+	// transaction its `conditions` all hold for, while it is `enabled`. Any member may create one. A
+	// definition the domain refuses gets 422 with the problem type `/problems/invalid-rule` and a
+	// `reason`; an Internal Category `/problems/internal-category`, and a Category that isn't the
+	// Household's `/problems/invalid-category`. A name another of the Household's Rules has, ignoring case
+	// and accents, gets 409 with the problem type `/problems/rule-name-taken`.
+	//
+	// `apply_retroactively` also recategorises the Accepted Transactions the Rule matches, after a preview
+	// gave `expected_count`. Applying is not supported yet: `apply_retroactively: true`, or any
+	// `expected_count`, gets 400 with the problem type `/problems/not-yet-supported`.
+	//
+	// POST /households/{household_id}/rules
+	CreateRule(ctx context.Context, req *RuleCreation, params CreateRuleParams) (CreateRuleRes, error)
+	// DeleteRule implements deleteRule operation.
+	//
+	// Deletes the Rule: it suggests nothing from now on, and its name can be used again. Accepted
+	// Transactions keep their Category, and their `category_source` keeps naming it.
+	//
+	// DELETE /households/{household_id}/rules/{rule_id}
+	DeleteRule(ctx context.Context, params DeleteRuleParams) (DeleteRuleRes, error)
 	// DiscardImportedTransaction implements discardImportedTransaction operation.
 	//
 	// Discards a pending Imported transaction, for example one whose Transaction was reversed, or a
@@ -284,6 +322,13 @@ type Handler interface {
 	//
 	// GET /me
 	GetMe(ctx context.Context) (GetMeRes, error)
+	// GetRule implements getRule operation.
+	//
+	// The Rule. A deleted Rule is 404, even though Accepted rows may still name it in their
+	// `category_source`.
+	//
+	// GET /households/{household_id}/rules/{rule_id}
+	GetRule(ctx context.Context, params GetRuleParams) (GetRuleRes, error)
 	// KeepImportedTransaction implements keepImportedTransaction operation.
 	//
 	// Keeps a Suspected duplicate as a real transaction: it becomes pending, to be Accepted or Discarded
@@ -387,6 +432,13 @@ type Handler interface {
 	//
 	// GET /households/{household_id}/notifications
 	ListNotifications(ctx context.Context, params ListNotificationsParams) (ListNotificationsRes, error)
+	// ListRules implements listRules operation.
+	//
+	// Lists the Household's Rules, enabled and disabled, sorted by name (ignoring case and accents), paged
+	// with a cursor. Deleted Rules aren't listed.
+	//
+	// GET /households/{household_id}/rules
+	ListRules(ctx context.Context, params ListRulesParams) (ListRulesRes, error)
 	// ListStatementImports implements listStatementImports operation.
 	//
 	// Lists every Statement import of the Connection, in the order they were recorded.

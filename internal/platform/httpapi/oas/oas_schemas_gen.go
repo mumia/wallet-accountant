@@ -1134,6 +1134,22 @@ type ChangeMeUnprocessableEntity Problem
 
 func (*ChangeMeUnprocessableEntity) changeMeRes() {}
 
+type ChangeRuleBadRequest Problem
+
+func (*ChangeRuleBadRequest) changeRuleRes() {}
+
+type ChangeRuleConflict Problem
+
+func (*ChangeRuleConflict) changeRuleRes() {}
+
+type ChangeRuleNotFound Problem
+
+func (*ChangeRuleNotFound) changeRuleRes() {}
+
+type ChangeRuleUnauthorized Problem
+
+func (*ChangeRuleUnauthorized) changeRuleRes() {}
+
 type ChangeTransactionConflict Problem
 
 func (*ChangeTransactionConflict) changeTransactionRes() {}
@@ -1389,6 +1405,22 @@ func (*CreateRegistrationUnauthorized) createRegistrationRes() {}
 type CreateRegistrationUnprocessableEntity Problem
 
 func (*CreateRegistrationUnprocessableEntity) createRegistrationRes() {}
+
+type CreateRuleBadRequest Problem
+
+func (*CreateRuleBadRequest) createRuleRes() {}
+
+type CreateRuleConflict Problem
+
+func (*CreateRuleConflict) createRuleRes() {}
+
+type CreateRuleNotFound Problem
+
+func (*CreateRuleNotFound) createRuleRes() {}
+
+type CreateRuleUnauthorized Problem
+
+func (*CreateRuleUnauthorized) createRuleRes() {}
 
 // A column, by its name in the header row or by its position counted from 1; exactly one of the two.
 // Ref: #/components/schemas/CsvColumn
@@ -1871,6 +1903,19 @@ func (*CurrencyList) listCurrenciesRes() {}
 
 type DecimalText string
 
+// DeleteRuleNoContent is response for DeleteRule operation.
+type DeleteRuleNoContent struct{}
+
+func (*DeleteRuleNoContent) deleteRuleRes() {}
+
+type DeleteRuleNotFound Problem
+
+func (*DeleteRuleNotFound) deleteRuleRes() {}
+
+type DeleteRuleUnauthorized Problem
+
+func (*DeleteRuleUnauthorized) deleteRuleRes() {}
+
 type DiscardImportedTransactionNotFound Problem
 
 func (*DiscardImportedTransactionNotFound) discardImportedTransactionRes() {}
@@ -1957,6 +2002,14 @@ func (*GetMeForbidden) getMeRes() {}
 type GetMeUnauthorized Problem
 
 func (*GetMeUnauthorized) getMeRes() {}
+
+type GetRuleNotFound Problem
+
+func (*GetRuleNotFound) getRuleRes() {}
+
+type GetRuleUnauthorized Problem
+
+func (*GetRuleUnauthorized) getRuleRes() {}
 
 // A Household.
 // Ref: #/components/schemas/Household
@@ -2563,6 +2616,18 @@ func (*ListNotificationsNotFound) listNotificationsRes() {}
 type ListNotificationsUnauthorized Problem
 
 func (*ListNotificationsUnauthorized) listNotificationsRes() {}
+
+type ListRulesBadRequest Problem
+
+func (*ListRulesBadRequest) listRulesRes() {}
+
+type ListRulesNotFound Problem
+
+func (*ListRulesNotFound) listRulesRes() {}
+
+type ListRulesUnauthorized Problem
+
+func (*ListRulesUnauthorized) listRulesRes() {}
 
 type ListStatementImportsNotFound Problem
 
@@ -4172,6 +4237,98 @@ func (o OptResembledImportedTransaction) Or(d ResembledImportedTransaction) Rese
 	return d
 }
 
+// NewOptRuleConditions returns new OptRuleConditions with value set to v.
+func NewOptRuleConditions(v RuleConditions) OptRuleConditions {
+	return OptRuleConditions{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptRuleConditions is optional RuleConditions.
+type OptRuleConditions struct {
+	Value RuleConditions
+	Set   bool
+}
+
+// IsSet returns true if OptRuleConditions was set.
+func (o OptRuleConditions) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptRuleConditions) Reset() {
+	var v RuleConditions
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptRuleConditions) SetTo(v RuleConditions) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptRuleConditions) Get() (v RuleConditions, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptRuleConditions) Or(d RuleConditions) RuleConditions {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptRuleName returns new OptRuleName with value set to v.
+func NewOptRuleName(v RuleName) OptRuleName {
+	return OptRuleName{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptRuleName is optional RuleName.
+type OptRuleName struct {
+	Value RuleName
+	Set   bool
+}
+
+// IsSet returns true if OptRuleName was set.
+func (o OptRuleName) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptRuleName) Reset() {
+	var v RuleName
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptRuleName) SetTo(v RuleName) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptRuleName) Get() (v RuleName, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptRuleName) Or(d RuleName) RuleName {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptString returns new OptString with value set to v.
 func NewOptString(v string) OptString {
 	return OptString{
@@ -4212,6 +4369,52 @@ func (o OptString) Get() (v string, ok bool) {
 
 // Or returns value if set, or given parameter if does not.
 func (o OptString) Or(d string) string {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptTextCondition returns new OptTextCondition with value set to v.
+func NewOptTextCondition(v TextCondition) OptTextCondition {
+	return OptTextCondition{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptTextCondition is optional TextCondition.
+type OptTextCondition struct {
+	Value TextCondition
+	Set   bool
+}
+
+// IsSet returns true if OptTextCondition was set.
+func (o OptTextCondition) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptTextCondition) Reset() {
+	var v TextCondition
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptTextCondition) SetTo(v TextCondition) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptTextCondition) Get() (v TextCondition, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptTextCondition) Or(d TextCondition) TextCondition {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -4757,6 +4960,438 @@ func (s *RowError) SetLine(val int32) {
 func (s *RowError) SetReason(val string) {
 	s.Reason = val
 }
+
+// A Household's instruction to suggest a Category for the pending Imported transactions it matches.
+// Rules have no order: several matching with different Categories is a conflict the User resolves, and
+// a Rule whose Category doesn't fit a row's direction is skipped for it.
+// Ref: #/components/schemas/Rule
+type Rule struct {
+	// The Rule's ID (UUIDv7).
+	RuleID uuid.UUID `json:"rule_id"`
+	Name   RuleName  `json:"name"`
+	// Whether it suggests anything; a disabled Rule doesn't.
+	Enabled    bool           `json:"enabled"`
+	Conditions RuleConditions `json:"conditions"`
+	// The Income or Expense Category it suggests.
+	CategoryID uuid.UUID `json:"category_id"`
+	// When it was created.
+	CreatedAt time.Time `json:"created_at"`
+	// When it was last created, changed, enabled or disabled.
+	UpdatedAt time.Time `json:"updated_at"`
+}
+
+// GetRuleID returns the value of RuleID.
+func (s *Rule) GetRuleID() uuid.UUID {
+	return s.RuleID
+}
+
+// GetName returns the value of Name.
+func (s *Rule) GetName() RuleName {
+	return s.Name
+}
+
+// GetEnabled returns the value of Enabled.
+func (s *Rule) GetEnabled() bool {
+	return s.Enabled
+}
+
+// GetConditions returns the value of Conditions.
+func (s *Rule) GetConditions() RuleConditions {
+	return s.Conditions
+}
+
+// GetCategoryID returns the value of CategoryID.
+func (s *Rule) GetCategoryID() uuid.UUID {
+	return s.CategoryID
+}
+
+// GetCreatedAt returns the value of CreatedAt.
+func (s *Rule) GetCreatedAt() time.Time {
+	return s.CreatedAt
+}
+
+// GetUpdatedAt returns the value of UpdatedAt.
+func (s *Rule) GetUpdatedAt() time.Time {
+	return s.UpdatedAt
+}
+
+// SetRuleID sets the value of RuleID.
+func (s *Rule) SetRuleID(val uuid.UUID) {
+	s.RuleID = val
+}
+
+// SetName sets the value of Name.
+func (s *Rule) SetName(val RuleName) {
+	s.Name = val
+}
+
+// SetEnabled sets the value of Enabled.
+func (s *Rule) SetEnabled(val bool) {
+	s.Enabled = val
+}
+
+// SetConditions sets the value of Conditions.
+func (s *Rule) SetConditions(val RuleConditions) {
+	s.Conditions = val
+}
+
+// SetCategoryID sets the value of CategoryID.
+func (s *Rule) SetCategoryID(val uuid.UUID) {
+	s.CategoryID = val
+}
+
+// SetCreatedAt sets the value of CreatedAt.
+func (s *Rule) SetCreatedAt(val time.Time) {
+	s.CreatedAt = val
+}
+
+// SetUpdatedAt sets the value of UpdatedAt.
+func (s *Rule) SetUpdatedAt(val time.Time) {
+	s.UpdatedAt = val
+}
+
+func (*Rule) getRuleRes() {}
+
+// What to change on a Rule; what is left out is kept.
+// Ref: #/components/schemas/RuleChange
+type RuleChange struct {
+	Name OptRuleName `json:"name"`
+	// Enable or disable it.
+	Enabled    OptBool           `json:"enabled"`
+	Conditions OptRuleConditions `json:"conditions"`
+	// The Income or Expense Category it suggests.
+	CategoryID OptUUID `json:"category_id"`
+	// With `enabled` on a disabled Rule, also recategorise the Accepted Transactions it matches; not
+	// supported yet.
+	ApplyRetroactively OptBool `json:"apply_retroactively"`
+	// How many Transactions the preview said an apply changes; not supported yet.
+	ExpectedCount OptInt32 `json:"expected_count"`
+}
+
+// GetName returns the value of Name.
+func (s *RuleChange) GetName() OptRuleName {
+	return s.Name
+}
+
+// GetEnabled returns the value of Enabled.
+func (s *RuleChange) GetEnabled() OptBool {
+	return s.Enabled
+}
+
+// GetConditions returns the value of Conditions.
+func (s *RuleChange) GetConditions() OptRuleConditions {
+	return s.Conditions
+}
+
+// GetCategoryID returns the value of CategoryID.
+func (s *RuleChange) GetCategoryID() OptUUID {
+	return s.CategoryID
+}
+
+// GetApplyRetroactively returns the value of ApplyRetroactively.
+func (s *RuleChange) GetApplyRetroactively() OptBool {
+	return s.ApplyRetroactively
+}
+
+// GetExpectedCount returns the value of ExpectedCount.
+func (s *RuleChange) GetExpectedCount() OptInt32 {
+	return s.ExpectedCount
+}
+
+// SetName sets the value of Name.
+func (s *RuleChange) SetName(val OptRuleName) {
+	s.Name = val
+}
+
+// SetEnabled sets the value of Enabled.
+func (s *RuleChange) SetEnabled(val OptBool) {
+	s.Enabled = val
+}
+
+// SetConditions sets the value of Conditions.
+func (s *RuleChange) SetConditions(val OptRuleConditions) {
+	s.Conditions = val
+}
+
+// SetCategoryID sets the value of CategoryID.
+func (s *RuleChange) SetCategoryID(val OptUUID) {
+	s.CategoryID = val
+}
+
+// SetApplyRetroactively sets the value of ApplyRetroactively.
+func (s *RuleChange) SetApplyRetroactively(val OptBool) {
+	s.ApplyRetroactively = val
+}
+
+// SetExpectedCount sets the value of ExpectedCount.
+func (s *RuleChange) SetExpectedCount(val OptInt32) {
+	s.ExpectedCount = val
+}
+
+// What a row must be for the Rule to match it: every condition given holds. At least one of `party`
+// and `description` is required. A row with no Party never meets a `party` condition.
+// Ref: #/components/schemas/RuleConditions
+type RuleConditions struct {
+	Party       OptTextCondition `json:"party"`
+	Description OptTextCondition `json:"description"`
+	// Only rows on this Account.
+	AccountID OptUUID `json:"account_id"`
+	// Only money in (`IN`, a positive amount) or money out (`OUT`, a negative or zero amount). `IN` with
+	// an Expense Category, or `OUT` with an Income one, is refused.
+	Direction OptString `json:"direction"`
+}
+
+// GetParty returns the value of Party.
+func (s *RuleConditions) GetParty() OptTextCondition {
+	return s.Party
+}
+
+// GetDescription returns the value of Description.
+func (s *RuleConditions) GetDescription() OptTextCondition {
+	return s.Description
+}
+
+// GetAccountID returns the value of AccountID.
+func (s *RuleConditions) GetAccountID() OptUUID {
+	return s.AccountID
+}
+
+// GetDirection returns the value of Direction.
+func (s *RuleConditions) GetDirection() OptString {
+	return s.Direction
+}
+
+// SetParty sets the value of Party.
+func (s *RuleConditions) SetParty(val OptTextCondition) {
+	s.Party = val
+}
+
+// SetDescription sets the value of Description.
+func (s *RuleConditions) SetDescription(val OptTextCondition) {
+	s.Description = val
+}
+
+// SetAccountID sets the value of AccountID.
+func (s *RuleConditions) SetAccountID(val OptUUID) {
+	s.AccountID = val
+}
+
+// SetDirection sets the value of Direction.
+func (s *RuleConditions) SetDirection(val OptString) {
+	s.Direction = val
+}
+
+// A Rule to create.
+// Ref: #/components/schemas/RuleCreation
+type RuleCreation struct {
+	Name RuleName `json:"name"`
+	// Whether it suggests anything from the start.
+	Enabled    bool           `json:"enabled"`
+	Conditions RuleConditions `json:"conditions"`
+	// The Income or Expense Category it suggests.
+	CategoryID uuid.UUID `json:"category_id"`
+	// Also recategorise the Accepted Transactions it matches; not supported yet.
+	ApplyRetroactively OptBool `json:"apply_retroactively"`
+	// How many Transactions the preview said an apply changes; not supported yet.
+	ExpectedCount OptInt32 `json:"expected_count"`
+}
+
+// GetName returns the value of Name.
+func (s *RuleCreation) GetName() RuleName {
+	return s.Name
+}
+
+// GetEnabled returns the value of Enabled.
+func (s *RuleCreation) GetEnabled() bool {
+	return s.Enabled
+}
+
+// GetConditions returns the value of Conditions.
+func (s *RuleCreation) GetConditions() RuleConditions {
+	return s.Conditions
+}
+
+// GetCategoryID returns the value of CategoryID.
+func (s *RuleCreation) GetCategoryID() uuid.UUID {
+	return s.CategoryID
+}
+
+// GetApplyRetroactively returns the value of ApplyRetroactively.
+func (s *RuleCreation) GetApplyRetroactively() OptBool {
+	return s.ApplyRetroactively
+}
+
+// GetExpectedCount returns the value of ExpectedCount.
+func (s *RuleCreation) GetExpectedCount() OptInt32 {
+	return s.ExpectedCount
+}
+
+// SetName sets the value of Name.
+func (s *RuleCreation) SetName(val RuleName) {
+	s.Name = val
+}
+
+// SetEnabled sets the value of Enabled.
+func (s *RuleCreation) SetEnabled(val bool) {
+	s.Enabled = val
+}
+
+// SetConditions sets the value of Conditions.
+func (s *RuleCreation) SetConditions(val RuleConditions) {
+	s.Conditions = val
+}
+
+// SetCategoryID sets the value of CategoryID.
+func (s *RuleCreation) SetCategoryID(val uuid.UUID) {
+	s.CategoryID = val
+}
+
+// SetApplyRetroactively sets the value of ApplyRetroactively.
+func (s *RuleCreation) SetApplyRetroactively(val OptBool) {
+	s.ApplyRetroactively = val
+}
+
+// SetExpectedCount sets the value of ExpectedCount.
+func (s *RuleCreation) SetExpectedCount(val OptInt32) {
+	s.ExpectedCount = val
+}
+
+type RuleName string
+
+// A page of a Household's Rules.
+// Ref: #/components/schemas/RulePage
+type RulePage struct {
+	// The Rules on this page.
+	Items []Rule `json:"items"`
+	// The cursor of the next page; absent on the last page.
+	NextCursor OptString `json:"next_cursor"`
+}
+
+// GetItems returns the value of Items.
+func (s *RulePage) GetItems() []Rule {
+	return s.Items
+}
+
+// GetNextCursor returns the value of NextCursor.
+func (s *RulePage) GetNextCursor() OptString {
+	return s.NextCursor
+}
+
+// SetItems sets the value of Items.
+func (s *RulePage) SetItems(val []Rule) {
+	s.Items = val
+}
+
+// SetNextCursor sets the value of NextCursor.
+func (s *RulePage) SetNextCursor(val OptString) {
+	s.NextCursor = val
+}
+
+func (*RulePage) listRulesRes() {}
+
+// Problem details (RFC 9457) of a Rule that is refused. A refused definition
+// (`/problems/invalid-rule`) says why in `reason`.
+// Ref: #/components/schemas/RuleProblem
+type RuleProblem struct {
+	// Identifies the problem type.
+	Type string `json:"type"`
+	// A short, human-readable summary of the problem type.
+	Title string `json:"title"`
+	// The HTTP status code.
+	Status int32 `json:"status"`
+	// A human-readable explanation of this occurrence.
+	Detail OptString `json:"detail"`
+	// Why the Rule is refused. `NO_TEXT_CONDITION`: neither `party` nor `description`. `EMPTY_VALUE`: a
+	// text value is blank. `DIRECTION_CATEGORY_KIND`: `IN` with an Expense Category, or `OUT` with an
+	// Income one. `UNKNOWN_ACCOUNT`: `account_id` isn't one of the Household's Accounts. `INVALID_NAME`:
+	// the name is blank once trimmed. `UNKNOWN_OPERATOR` and `UNKNOWN_DIRECTION`: a value the API doesn't
+	// know.
+	Reason OptString `json:"reason"`
+}
+
+// GetType returns the value of Type.
+func (s *RuleProblem) GetType() string {
+	return s.Type
+}
+
+// GetTitle returns the value of Title.
+func (s *RuleProblem) GetTitle() string {
+	return s.Title
+}
+
+// GetStatus returns the value of Status.
+func (s *RuleProblem) GetStatus() int32 {
+	return s.Status
+}
+
+// GetDetail returns the value of Detail.
+func (s *RuleProblem) GetDetail() OptString {
+	return s.Detail
+}
+
+// GetReason returns the value of Reason.
+func (s *RuleProblem) GetReason() OptString {
+	return s.Reason
+}
+
+// SetType sets the value of Type.
+func (s *RuleProblem) SetType(val string) {
+	s.Type = val
+}
+
+// SetTitle sets the value of Title.
+func (s *RuleProblem) SetTitle(val string) {
+	s.Title = val
+}
+
+// SetStatus sets the value of Status.
+func (s *RuleProblem) SetStatus(val int32) {
+	s.Status = val
+}
+
+// SetDetail sets the value of Detail.
+func (s *RuleProblem) SetDetail(val OptString) {
+	s.Detail = val
+}
+
+// SetReason sets the value of Reason.
+func (s *RuleProblem) SetReason(val OptString) {
+	s.Reason = val
+}
+
+func (*RuleProblem) changeRuleRes() {}
+func (*RuleProblem) createRuleRes() {}
+
+// A Rule as created or changed, and the Rule application that applied it, if one did.
+// Ref: #/components/schemas/RuleWritten
+type RuleWritten struct {
+	Rule Rule `json:"rule"`
+	// The Rule application recorded, when the Rule was applied to Accepted Transactions.
+	RuleApplicationID OptUUID `json:"rule_application_id"`
+}
+
+// GetRule returns the value of Rule.
+func (s *RuleWritten) GetRule() Rule {
+	return s.Rule
+}
+
+// GetRuleApplicationID returns the value of RuleApplicationID.
+func (s *RuleWritten) GetRuleApplicationID() OptUUID {
+	return s.RuleApplicationID
+}
+
+// SetRule sets the value of Rule.
+func (s *RuleWritten) SetRule(val Rule) {
+	s.Rule = val
+}
+
+// SetRuleApplicationID sets the value of RuleApplicationID.
+func (s *RuleWritten) SetRuleApplicationID(val OptUUID) {
+	s.RuleApplicationID = val
+}
+
+func (*RuleWritten) changeRuleRes() {}
+func (*RuleWritten) createRuleRes() {}
 
 type SaveCsvMappingNotFound Problem
 
@@ -5385,6 +6020,35 @@ func (*TestCsvMappingUnauthorized) testCsvMappingRes() {}
 type TestCsvMappingUnprocessableEntity Problem
 
 func (*TestCsvMappingUnprocessableEntity) testCsvMappingRes() {}
+
+// A condition on a row's text, compared ignoring case, accents and repeated spaces.
+// Ref: #/components/schemas/TextCondition
+type TextCondition struct {
+	// How the row's text is compared with `value`.
+	Operator string `json:"operator"`
+	// The text to compare with; not blank, kept trimmed.
+	Value string `json:"value"`
+}
+
+// GetOperator returns the value of Operator.
+func (s *TextCondition) GetOperator() string {
+	return s.Operator
+}
+
+// GetValue returns the value of Value.
+func (s *TextCondition) GetValue() string {
+	return s.Value
+}
+
+// SetOperator sets the value of Operator.
+func (s *TextCondition) SetOperator(val string) {
+	s.Operator = val
+}
+
+// SetValue sets the value of Value.
+func (s *TextCondition) SetValue(val string) {
+	s.Value = val
+}
 
 // A Transaction as seen from its Account: its signed amount there (positive is money in) and the
 // Category on the other side.

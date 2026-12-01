@@ -1,0 +1,61 @@
+info:
+  name: Change, enable or disable a Rule
+  type: http
+  seq: 4
+http:
+  method: PATCH
+  url: '{{baseUrl}}/households/:household_id/rules/:rule_id'
+  params:
+    - name: household_id
+      value: '{{household_id}}'
+      type: path
+      description: The Household's ID
+    - name: rule_id
+      value: '{{rule_id}}'
+      type: path
+      description: The Rule's ID
+  headers:
+    - name: Idempotency-Key
+      value: '{{$randomUUID}}'
+      description: A key the client chooses for one request, such as a UUID.
+  body:
+    type: json
+    data: |-
+      {
+        "name": "Supermarket",
+        "enabled": false,
+        "conditions": {
+          "party": {
+            "operator": "CONTAINS",
+            "value": "MERCADONA"
+          },
+          "description": {
+            "operator": "CONTAINS",
+            "value": "MERCADONA"
+          },
+          "account_id": "00000000-0000-0000-0000-000000000000",
+          "direction": "OUT"
+        },
+        "category_id": "00000000-0000-0000-0000-000000000000",
+        "apply_retroactively": false,
+        "expected_count": 0
+      }
+  auth: inherit
+docs: |-
+  Changes what is given and keeps the rest: renames the Rule, enables
+  or disables it, or changes its `conditions` or `category_id`, which
+  are validated as a whole as on create (422, `/problems/invalid-rule`,
+  `/problems/internal-category` or `/problems/invalid-category`; 409,
+  `/problems/rule-name-taken`). `conditions`, when given, replaces
+  every condition. Disabling a Rule never touches Accepted
+  Transactions.
+
+  A change to `conditions` or `category_id` always applies the Rule
+  to the Accepted Transactions it matches, and `apply_retroactively`
+  (only with `enabled: true` on a disabled Rule) applies it on
+  enable, each after a preview gave `expected_count`. Applying is not
+  supported yet: such a change, `apply_retroactively: true`, or any
+  `expected_count`, gets 400 with the problem type
+  `/problems/not-yet-supported`.
+
+  Operation `changeRule`.

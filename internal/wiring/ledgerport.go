@@ -24,9 +24,35 @@ type ingestionLedger struct {
 	accounts     *ledgerapp.Accounts
 	transactions *ledgerapp.Transactions
 	months       *ledgerapp.Months
+	categories   *ledgerapp.Categories
 }
 
-var _ ingestionapp.Ledger = ingestionLedger{}
+var (
+	_ ingestionapp.Ledger           = ingestionLedger{}
+	_ ingestionapp.LedgerCategories = ingestionLedger{}
+)
+
+// categoryKinds are the Ledger's Category kinds in Ingestion's terms.
+var categoryKinds = map[ledgerdomain.Kind]ingestiondomain.CategoryKind{
+	ledgerdomain.KindIncome:   ingestiondomain.CategoryIncome,
+	ledgerdomain.KindExpense:  ingestiondomain.CategoryExpense,
+	ledgerdomain.KindInternal: ingestiondomain.CategoryInternal,
+}
+
+// Categories implements ingestionapp.LedgerCategories.
+func (l ingestionLedger) Categories(ctx context.Context, tx *eventstore.Tx) (map[uuid.UUID]ingestionapp.CategoryInfo, error) {
+	list, err := l.categories.ListIn(ctx, tx)
+	if err != nil {
+		return nil, err //nolint:wrapcheck // already wrapped by the Ledger
+	}
+
+	out := make(map[uuid.UUID]ingestionapp.CategoryInfo, len(list))
+	for _, c := range list {
+		out[c.ID] = ingestionapp.CategoryInfo{Name: c.Name, Kind: categoryKinds[c.Kind]}
+	}
+
+	return out, nil
+}
 
 // ImportAccount implements ingestionapp.Ledger.
 func (l ingestionLedger) ImportAccount(ctx context.Context, tx *eventstore.Tx, account uuid.UUID) (ingestionapp.ImportAccount, error) {

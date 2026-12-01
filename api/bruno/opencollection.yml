@@ -47,6 +47,9 @@ request:
     - name: category_id
       value: ""
       description: The Category's ID
+    - name: rule_id
+      value: ""
+      description: The Rule's ID
     - name: account_id
       value: ""
       description: The Account's ID

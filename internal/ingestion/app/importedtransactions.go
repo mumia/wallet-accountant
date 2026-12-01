@@ -5,6 +5,7 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -204,21 +205,26 @@ type ImportedTransactionReader interface {
 // into the Ledger, and keeps or Discards them, running a Statement import's
 // waiting Balance check once its last Suspected duplicate is decided.
 type ImportedTransactions struct {
-	scope    HouseholdScope
-	accounts Accounts
-	ledger   Ledger
-	rows     ImportedTransactionAggregate
-	reader   ImportedTransactionReader
-	imports  StatementImportAggregate
-	checks   StatementImportReader
+	scope      HouseholdScope
+	accounts   Accounts
+	ledger     Ledger
+	categories LedgerCategories
+	rows       ImportedTransactionAggregate
+	reader     ImportedTransactionReader
+	rules      RuleReader
+	imports    StatementImportAggregate
+	checks     StatementImportReader
 }
 
-// NewImportedTransactions returns the ImportedTransactions service.
-func NewImportedTransactions(scope HouseholdScope, accounts Accounts, ledger Ledger, rows ImportedTransactionAggregate,
-	reader ImportedTransactionReader, imports StatementImportAggregate, checks StatementImportReader,
+// NewImportedTransactions returns the ImportedTransactions service. Rules
+// and the Categories they name are read for Category suggestions.
+func NewImportedTransactions(scope HouseholdScope, accounts Accounts, ledger Ledger, categories LedgerCategories,
+	rows ImportedTransactionAggregate, reader ImportedTransactionReader, rules RuleReader,
+	imports StatementImportAggregate, checks StatementImportReader,
 ) *ImportedTransactions {
 	return &ImportedTransactions{
-		scope: scope, accounts: accounts, ledger: ledger, rows: rows, reader: reader, imports: imports, checks: checks,
+		scope: scope, accounts: accounts, ledger: ledger, categories: categories, rows: rows, reader: reader,
+		rules: rules, imports: imports, checks: checks,
 	}
 }
 
@@ -898,63 +904,96 @@ func (s *ImportedTransactions) TransferSuggestions(ctx context.Context, househol
 	return out, nil
 }
 
-// suggest fills in the Category suggestions of every pending row, in one
-// lookup per step for them all (rules-and-suggestions spec "Solution"):
-//  2. learned: the Category of the Household's latest Accepted row with
-//     the same normalised Party, or description for a row with no Party,
-//     and direction;
-//  3. similar, only for a row step 2 found nothing for: the Categories of
-//     the rows whose Party, or description, is most similar.
-//
-// Other rows keep none.
+// suggest fills in the Category suggestions of every pending row with
+// domain.Suggest, in one lookup per step for them all
+// (rules-and-suggestions spec "Solution"): the Household's enabled Rules,
+// then the learned Categories of the rows no Rule suggests for, then the
+// similar Categories of the rows nothing was learned for. Other rows keep
+// none.
 func (s *ImportedTransactions) suggest(ctx context.Context, tx *eventstore.Tx, items []ImportedTransaction,
 ) ([]ImportedTransaction, error) {
-	keyOf := make(map[int]domain.LearnedKey, len(items))
+	if !slices.ContainsFunc(items, func(i ImportedTransaction) bool { return i.State.State == domain.ImportedPending }) {
+		return items, nil
+	}
+
+	rules, err := s.suggestingRules(ctx, tx)
+	if err != nil {
+		return nil, err
+	}
+
 	keys := make([]domain.LearnedKey, 0, len(items))
 
-	for n, i := range items {
-		if i.State.State != domain.ImportedPending {
+	for _, i := range items {
+		if i.State.State != domain.ImportedPending || len(domain.RuleSuggestions(i.State, rules)) > 0 {
 			continue
 		}
 
-		items[n].Suggestions = []domain.CategorySuggestion{}
-
 		if k, ok := domain.LearnedKeyOf(i.State); ok {
-			keyOf[n] = k
 			keys = append(keys, k)
 		}
 	}
 
-	learned, err := s.reader.LearnedCategories(ctx, tx, keys)
-	if err != nil {
+	lookups := lookedUp{}
+
+	if lookups.learned, err = s.reader.LearnedCategories(ctx, tx, keys); err != nil {
 		return nil, err //nolint:wrapcheck // the adapter's error
 	}
 
-	unlearned := keys[:0]
+	unlearned := slices.DeleteFunc(keys, func(k domain.LearnedKey) bool {
+		_, found := lookups.learned[k]
 
-	for _, k := range keys {
-		if _, found := learned[k]; !found {
-			unlearned = append(unlearned, k)
-		}
-	}
+		return found
+	})
 
-	similar, err := s.reader.SimilarCategories(ctx, tx, unlearned)
-	if err != nil {
+	if lookups.similar, err = s.reader.SimilarCategories(ctx, tx, unlearned); err != nil {
 		return nil, err //nolint:wrapcheck // the adapter's error
 	}
 
-	for n, k := range keyOf {
-		if category, found := learned[k]; found {
-			items[n].Suggestions = []domain.CategorySuggestion{{CategoryID: category, Source: domain.SuggestedLearned}}
-
-			continue
-		}
-
-		for _, category := range similar[k] {
-			items[n].Suggestions = append(items[n].Suggestions,
-				domain.CategorySuggestion{CategoryID: category, Source: domain.SuggestedAsSimilar})
+	for n, i := range items {
+		if i.State.State == domain.ImportedPending {
+			items[n].Suggestions = domain.Suggest(i.State, rules, lookups)
 		}
 	}
 
 	return items, nil
 }
+
+// suggestingRules are the Household's enabled Rules with their Categories'
+// kinds and names.
+func (s *ImportedTransactions) suggestingRules(ctx context.Context, tx *eventstore.Tx) ([]domain.SuggestingRule, error) {
+	enabled, err := s.rules.EnabledRules(ctx, tx)
+	if err != nil || len(enabled) == 0 {
+		return nil, err //nolint:wrapcheck // the adapter's error
+	}
+
+	categories, err := s.categories.Categories(ctx, tx)
+	if err != nil {
+		return nil, err //nolint:wrapcheck // the port's error
+	}
+
+	out := make([]domain.SuggestingRule, 0, len(enabled))
+
+	for _, r := range enabled {
+		c := categories[r.CategoryID]
+		out = append(out, domain.SuggestingRule{
+			ID: r.ID, Conditions: r.Conditions, CategoryID: r.CategoryID, CategoryKind: c.Kind, CategoryName: c.Name,
+		})
+	}
+
+	return out, nil
+}
+
+// lookedUp answers domain.Suggest's lookups from what was looked up for a
+// page at once.
+type lookedUp struct {
+	learned map[domain.LearnedKey]uuid.UUID
+	similar map[domain.LearnedKey][]uuid.UUID
+}
+
+func (l lookedUp) Learned(k domain.LearnedKey) (sharedkernel.ID, bool) {
+	c, found := l.learned[k]
+
+	return c, found
+}
+
+func (l lookedUp) Similar(k domain.LearnedKey) []sharedkernel.ID { return l.similar[k] }

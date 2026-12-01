@@ -304,3 +304,11 @@ Ticket 05:
   - `SKIPPED_CLOSED_MONTH` exists because an undo to Uncategorised in a closed month is impossible;
   - the problem type names;
   - the URL shapes.
+
+## Comments
+
+- 2026-11-30, ticket 03 (additions, not shape changes; challenge them here):
+  - **More `invalid-rule` reasons.** `INVALID_NAME` for a name that is blank once trimmed (the contract's `minLength` can't see spaces), and `UNKNOWN_OPERATOR` and `UNKNOWN_DIRECTION` for values the API doesn't know (both fields are `x-extensible-enum`, so ogen passes them through). The spec's four reasons are unchanged.
+  - **`/problems/not-yet-supported`** is the 400's problem type for a request that would apply a Rule. Ticket 04 removes it. In ticket 03 that includes any change to `conditions` or `category_id`, since such a change always applies: only renames, enable and disable go through.
+  - **Idempotency-Key on PATCH and DELETE.** The middleware only honoured it on POST, so `changeRule` and `deleteRule` wouldn't have been safe to retry. It now covers POST, PATCH and DELETE for every operation. Fixing it showed a latent bug: an empty 204 body was stored as NULL, so a 204 under a key never completed and its retry got 409 `idempotency-key-in-use`.
+  - The 201 and 200 bodies of `createRule` and `changeRule` are the schema `RuleWritten` (`{ rule, rule_application_id? }`), and a page of Rules is `RulePage`.
