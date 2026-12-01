@@ -1,0 +1,33 @@
+info:
+  name: Undo a Rule application
+  type: http
+  seq: 9
+http:
+  method: POST
+  url: '{{baseUrl}}/households/:household_id/rule-applications/:rule_application_id/undo'
+  params:
+    - name: household_id
+      value: '{{household_id}}'
+      type: path
+      description: The Household's ID
+    - name: rule_application_id
+      value: '{{rule_application_id}}'
+      type: path
+      description: The Rule application's ID
+  headers:
+    - name: Idempotency-Key
+      value: '{{$randomUUID}}'
+      description: A key the client chooses for one request, such as a UUID.
+  auth: inherit
+docs: |-
+  Undoes the Rule application, once (a second undo gets 409 with the
+  problem type `/problems/rule-application-undone`), at any time, even
+  after its Rule was changed or deleted. Each Transaction still
+  Accepted with the Category applied and a `RULE` source naming the
+  Rule gets its previous Category and source back (`RESTORED`). The
+  rest keep what they have: `SKIPPED_CHANGED` when its Category or
+  source changed since, `SKIPPED_REVERSED` when it is no longer
+  Accepted, and `SKIPPED_CLOSED_MONTH` when its previous Category is
+  Uncategorised and its month is closed. The Rule isn't changed.
+
+  Operation `undoRuleApplication`.

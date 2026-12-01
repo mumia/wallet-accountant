@@ -135,7 +135,7 @@ func runAPI(ctx context.Context, cfg config.Config, tel *telemetry.Telemetry, op
 		ledgerHandler:       ledgerhttp.NewHandler(contexts.Categories),
 		AccountHandler:      ledgerhttp.NewAccountHandler(contexts.Accounts),
 		ConnectionHandler:   ingestionhttp.NewConnectionHandler(contexts.Connections),
-		RuleHandler:         ingestionhttp.NewRuleHandler(contexts.Rules),
+		RuleHandler:         ingestionhttp.NewRuleHandler(contexts.Rules, contexts.RuleApplications),
 		TransactionHandler:  ledgerhttp.NewTransactionHandler(contexts.Transactions),
 		MonthHandler:        ledgerhttp.NewMonthHandler(contexts.Months),
 		StatementImportHandler: ingestionhttp.NewStatementImportHandler(contexts.StatementImports,

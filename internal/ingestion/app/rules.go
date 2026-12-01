@@ -30,10 +30,6 @@ var (
 	// Household's Rules has, ignoring case and accents. The fold store's
 	// unique index decides it.
 	ErrRuleNameTaken = errors.New("rule name taken")
-	// ErrApplyNotSupported is returned for a Rule command that would apply
-	// the Rule to Accepted Transactions: rules-and-suggestions ticket 04
-	// builds it.
-	ErrApplyNotSupported = errors.New("applying a rule to accepted transactions is not supported yet")
 )
 
 // CategoryInfo is what Ingestion knows of a Category: its name and kind.
@@ -47,6 +43,8 @@ type LedgerCategories interface {
 	// Categories returns every Category of the Household the transaction
 	// is set to, Internal Categories included, by ID.
 	Categories(ctx context.Context, tx *eventstore.Tx) (map[uuid.UUID]CategoryInfo, error)
+	// Uncategorised returns the Household's Uncategorised Category.
+	Uncategorised(ctx context.Context, tx *eventstore.Tx) (uuid.UUID, error)
 }
 
 // RuleAggregate is the Rule Decider wired to the runtime.
@@ -98,8 +96,9 @@ type RuleReader interface {
 	EnabledRules(ctx context.Context, tx *eventstore.Tx) ([]Rule, error)
 }
 
-// NewRule is the request to create a Rule. ApplyRetroactively and
-// ExpectedCount ask for an apply, which isn't supported yet.
+// NewRule is the request to create a Rule. ApplyRetroactively also applies
+// it to the Accepted Transactions it matches, which ExpectedCount, the
+// count its preview gave, is then required for.
 type NewRule struct {
 	Name               string
 	Enabled            bool
@@ -110,8 +109,10 @@ type NewRule struct {
 }
 
 // RuleChange is the request to change a Rule: a nil field keeps its
-// value. ApplyRetroactively and ExpectedCount ask for an apply, which isn't
-// supported yet.
+// value. ApplyRetroactively, only with Enabled on a disabled Rule, also
+// applies it to the Accepted Transactions it matches; a change to its
+// conditions or Category always does. ExpectedCount, the count the preview
+// gave, is required when it is applied, and only then.
 type RuleChange struct {
 	Name               *string
 	Enabled            *bool
@@ -121,36 +122,62 @@ type RuleChange struct {
 	ExpectedCount      *int
 }
 
-// Rules manages a Household's Rules (rules-and-suggestions spec "Rules").
+// RuleWritten is a Rule as a command left it, and the Rule application it
+// recorded, if it applied the Rule to any Accepted Transaction.
+type RuleWritten struct {
+	Rule
+	ApplicationID *uuid.UUID
+}
+
+// Rules manages a Household's Rules (rules-and-suggestions spec "Rules"),
+// and applies them to Accepted Transactions ("Retroactive apply").
 type Rules struct {
 	scope      HouseholdScope
 	accounts   Accounts
 	categories LedgerCategories
 	rules      RuleAggregate
 	reader     RuleReader
+	applier    applier
 }
 
-// NewRules returns the Rules service.
-func NewRules(scope HouseholdScope, accounts Accounts, categories LedgerCategories, rules RuleAggregate,
-	reader RuleReader,
+// NewRules returns the Rules service. Applying a Rule recategorises
+// Imported transactions' Ledger Transactions and records a Rule
+// application.
+func NewRules(scope HouseholdScope, accounts Accounts, ledger Ledger, categories LedgerCategories, rules RuleAggregate,
+	reader RuleReader, rows ImportedTransactionAggregate, imported ImportedTransactionReader,
+	applications RuleApplicationAggregate,
 ) *Rules {
-	return &Rules{scope: scope, accounts: accounts, categories: categories, rules: rules, reader: reader}
+	return &Rules{
+		scope: scope, accounts: accounts, categories: categories, rules: rules, reader: reader,
+		applier: applier{
+			ledger: ledger, categories: categories, rows: rows, reader: imported, rules: reader,
+			applications: applications,
+		},
+	}
 }
 
 // Create creates a Rule (consistency map: Create Rule). Its Category must
 // be one of the Household's Income or Expense Categories, and its Account
-// condition, if any, one of its Accounts.
-func (r *Rules) Create(ctx context.Context, household uuid.UUID, req NewRule) (Rule, error) {
-	if req.ApplyRetroactively || req.ExpectedCount != nil {
-		return Rule{}, fmt.Errorf("create rule: %w", ErrApplyNotSupported)
+// condition, if any, one of its Accounts. With ApplyRetroactively, it is
+// then applied to the Accepted Transactions it matches in the same
+// transaction, if they are ExpectedCount; otherwise it is refused with a
+// *RulePreviewStaleError and nothing is recorded.
+func (r *Rules) Create(ctx context.Context, household uuid.UUID, req NewRule) (RuleWritten, error) {
+	if err := expectedCount(req.ApplyRetroactively, req.ExpectedCount); err != nil {
+		return RuleWritten{}, fmt.Errorf("create rule: %w", err)
 	}
 
 	id, err := sharedkernel.NewID()
 	if err != nil {
-		return Rule{}, err //nolint:wrapcheck // already wrapped by the shared kernel
+		return RuleWritten{}, err //nolint:wrapcheck // already wrapped by the shared kernel
 	}
 
-	var created Rule
+	application, err := sharedkernel.NewID()
+	if err != nil {
+		return RuleWritten{}, err //nolint:wrapcheck // already wrapped by the shared kernel
+	}
+
+	var created RuleWritten
 
 	err = r.scope.InHousehold(ctx, household, func(ctx context.Context, tx *eventstore.Tx, _ uuid.UUID) error {
 		category, known, err := r.facts(ctx, tx, req.CategoryID, req.Conditions)
@@ -165,15 +192,34 @@ func (r *Rules) Create(ctx context.Context, household uuid.UUID, req NewRule) (R
 			return err //nolint:wrapcheck // the Decider's refusal or the runtime's error
 		}
 
-		created = Rule{ID: id, RuleState: res.State}
+		created = RuleWritten{Rule: Rule{ID: id, RuleState: res.State}}
 
-		return nil
+		if req.ApplyRetroactively {
+			created.ApplicationID, err = r.applier.apply(ctx, tx, application, id, domain.RuleDefinition{
+				Conditions: res.State.Conditions, CategoryID: category.ID, CategoryKind: category.Kind,
+			}, *req.ExpectedCount)
+		}
+
+		return err
 	})
 	if err != nil {
-		return Rule{}, fmt.Errorf("create rule: %w", err)
+		return RuleWritten{}, fmt.Errorf("create rule: %w", err)
 	}
 
 	return created, nil
+}
+
+// expectedCount checks the expected count goes with an apply, and only
+// with one.
+func expectedCount(apply bool, expected *int) error {
+	switch {
+	case apply && expected == nil:
+		return ErrExpectedCountRequired
+	case !apply && expected != nil:
+		return ErrExpectedCountWithoutApply
+	default:
+		return nil
+	}
 }
 
 // Get returns the Rule; a deleted one is ErrRuleNotFound.
@@ -223,20 +269,26 @@ func (r *Rules) List(ctx context.Context, household uuid.UUID, after *RuleCursor
 // Change renames, enables or disables the Rule, or changes its conditions
 // or Category, validated as a whole as Create validates them (consistency
 // map: Change Rule). A change to its conditions or Category always applies
-// the Rule to Accepted Transactions, which isn't supported yet: once
-// validated, it is refused with ErrApplyNotSupported and nothing is
-// recorded.
-func (r *Rules) Change(ctx context.Context, household, id uuid.UUID, req RuleChange) (Rule, error) {
-	if req.ApplyRetroactively || req.ExpectedCount != nil {
-		return Rule{}, fmt.Errorf("change rule %s: %w", id, ErrApplyNotSupported)
+// the Rule to Accepted Transactions, and enabling a disabled Rule does with
+// ApplyRetroactively, in the same transaction, as Create does. A rename,
+// enable or disable alone applies nothing.
+func (r *Rules) Change(ctx context.Context, household, id uuid.UUID, req RuleChange) (RuleWritten, error) {
+	application, err := sharedkernel.NewID()
+	if err != nil {
+		return RuleWritten{}, err //nolint:wrapcheck // already wrapped by the shared kernel
 	}
 
-	var changed Rule
+	var changed RuleWritten
 
-	err := r.scope.InHousehold(ctx, household, func(ctx context.Context, tx *eventstore.Tx, _ uuid.UUID) error {
+	err = r.scope.InHousehold(ctx, household, func(ctx context.Context, tx *eventstore.Tx, _ uuid.UUID) error {
 		before, err := r.live(ctx, tx, id)
 		if err != nil {
 			return err
+		}
+
+		enabling := req.Enabled != nil && *req.Enabled && !before.Enabled
+		if req.ApplyRetroactively && !enabling {
+			return ErrApplyWithoutEnabling
 		}
 
 		conditions, category := before.Conditions, before.CategoryID
@@ -260,21 +312,125 @@ func (r *Rules) Change(ctx context.Context, household, id uuid.UUID, req RuleCha
 			return err //nolint:wrapcheck // the Decider's refusal or the runtime's error
 		}
 
-		// Refused once validated, so a refused definition says why first;
-		// the transaction is rolled back.
-		if res.State.CategoryID != before.CategoryID || !res.State.Conditions.Equal(before.Conditions) {
-			return ErrApplyNotSupported
+		// Checked once validated, so a refused definition says why first.
+		apply := req.ApplyRetroactively || res.State.CategoryID != before.CategoryID ||
+			!res.State.Conditions.Equal(before.Conditions)
+		if err := expectedCount(apply, req.ExpectedCount); err != nil {
+			return err
 		}
 
-		changed = Rule{ID: id, RuleState: res.State}
+		changed = RuleWritten{Rule: Rule{ID: id, RuleState: res.State}}
+
+		if apply {
+			changed.ApplicationID, err = r.applier.apply(ctx, tx, application, id, domain.RuleDefinition{
+				Conditions: res.State.Conditions, CategoryID: facts.ID, CategoryKind: facts.Kind,
+			}, *req.ExpectedCount)
+		}
+
+		return err
+	})
+	if err != nil {
+		return RuleWritten{}, fmt.Errorf("change rule %s: %w", id, err)
+	}
+
+	return changed, nil
+}
+
+// Preview works out every Accepted Transaction a Rule with the definition
+// would recategorise, without recording anything (consistency map: Preview
+// Rule): how many, and a page of them, latest Booking date first. The
+// definition is validated as Create validates it. RuleID names the Rule
+// being changed or enabled, which isn't listed among the overlapping Rules;
+// it must be one of the Household's live Rules.
+func (r *Rules) Preview(ctx context.Context, household uuid.UUID, req RulePreviewRequest, after *ImportedCursor,
+	limit int,
+) (RulePreview, error) {
+	var out RulePreview
+
+	err := r.scope.InHousehold(ctx, household, func(ctx context.Context, tx *eventstore.Tx, _ uuid.UUID) error {
+		self := uuid.Nil
+
+		if req.RuleID != nil {
+			if _, err := r.live(ctx, tx, *req.RuleID); err != nil {
+				return err
+			}
+
+			self = *req.RuleID
+		}
+
+		category, known, err := r.facts(ctx, tx, req.CategoryID, req.Conditions)
+		if err != nil {
+			return err
+		}
+
+		conditions, err := domain.ValidRuleDefinition(req.Conditions, category, known)
+		if err != nil {
+			return err //nolint:wrapcheck // the domain's refusal
+		}
+
+		set, _, err := r.applier.recategorisations(ctx, tx, domain.RuleDefinition{
+			Conditions: conditions, CategoryID: category.ID, CategoryKind: category.Kind,
+		}, self)
+		if err != nil {
+			return err
+		}
+
+		uncategorised, err := r.categories.Uncategorised(ctx, tx)
+		if err != nil {
+			return err //nolint:wrapcheck // the port's error
+		}
+
+		out = previewPage(set, after, limit, category.ID, uncategorised)
 
 		return nil
 	})
 	if err != nil {
-		return Rule{}, fmt.Errorf("change rule %s: %w", id, err)
+		return RulePreview{}, fmt.Errorf("preview rule: %w", err)
 	}
 
-	return changed, nil
+	return out, nil
+}
+
+// previewPage is the page of the set, latest first, just after the cursor.
+func previewPage(set []domain.Recategorisation, after *ImportedCursor, limit int, category, uncategorised uuid.UUID,
+) RulePreview {
+	out := RulePreview{Count: len(set), Items: []PreviewItem{}}
+
+	start := 0
+
+	if after != nil {
+		start = len(set)
+
+		for n, r := range set {
+			d := r.Row.State.BookingDate
+			if d.Before(after.BookingDate) || (d.Equal(after.BookingDate) && compareIDs(r.Row.ID, after.ID) < 0) {
+				start = n
+
+				break
+			}
+		}
+	}
+
+	end := min(start+limit, len(set))
+
+	for _, r := range set[start:end] {
+		current := r.Row.State.CategoryID
+		if current == uuid.Nil {
+			current = uncategorised
+		}
+
+		out.Items = append(out.Items, PreviewItem{
+			ImportedTransactionID: r.Row.ID, Row: r.Row.State, CurrentCategoryID: current, NewCategoryID: category,
+			OverlappingRuleIDs: r.OverlappingRuleIDs,
+		})
+	}
+
+	if end < len(set) {
+		last := set[end-1].Row
+		out.Next = &ImportedCursor{BookingDate: last.State.BookingDate, ID: last.ID}
+	}
+
+	return out
 }
 
 // Delete deletes the Rule. Accepted Transactions keep their Category and

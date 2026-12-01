@@ -51,11 +51,12 @@ docs: |-
   Transactions.
 
   A change to `conditions` or `category_id` always applies the Rule
-  to the Accepted Transactions it matches, and `apply_retroactively`
-  (only with `enabled: true` on a disabled Rule) applies it on
-  enable, each after a preview gave `expected_count`. Applying is not
-  supported yet: such a change, `apply_retroactively: true`, or any
-  `expected_count`, gets 400 with the problem type
-  `/problems/not-yet-supported`.
+  to the Accepted Transactions it matches, and `apply_retroactively:
+  true` (only with `enabled: true` on a disabled Rule; otherwise 400)
+  applies it on enable, as on create: `expected_count` is required
+  then (`previewRule` with the Rule's `rule_id` and its definition as
+  changed), and 409 `/problems/rule-preview-stale` refuses a stale
+  one. A rename, enable or disable alone applies nothing, and
+  `expected_count` with it is refused (400).
 
   Operation `changeRule`.

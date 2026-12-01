@@ -48,10 +48,15 @@ docs: |-
   Household's Rules has, ignoring case and accents, gets 409 with the
   problem type `/problems/rule-name-taken`.
 
-  `apply_retroactively` also recategorises the Accepted Transactions
-  the Rule matches, after a preview gave `expected_count`. Applying is
-  not supported yet: `apply_retroactively: true`, or any
-  `expected_count`, gets 400 with the problem type
-  `/problems/not-yet-supported`.
+  `apply_retroactively: true` also applies the Rule to the Accepted
+  Transactions it matches, as `previewRule` lists them, in the same
+  transaction: each gets the Rule's Category and a `RULE` source, and
+  a Rule application is recorded, unless there are none
+  (`rule_application_id` names it). `expected_count`, the `count` the
+  preview gave, is then required, and is refused (400) without
+  `apply_retroactively`. When the Rule now changes a different number
+  of Transactions, the request gets 409 with the problem type
+  `/problems/rule-preview-stale`, `expected_count` and `count`, and
+  nothing is recorded: preview again.
 
   Operation `createRule`.

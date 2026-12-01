@@ -1,0 +1,34 @@
+info:
+  name: The Transactions a Rule application recategorised
+  type: http
+  seq: 8
+http:
+  method: GET
+  url: '{{baseUrl}}/households/:household_id/rule-applications/:rule_application_id/items'
+  params:
+    - name: household_id
+      value: '{{household_id}}'
+      type: path
+      description: The Household's ID
+    - name: rule_application_id
+      value: '{{rule_application_id}}'
+      type: path
+      description: The Rule application's ID
+    - name: cursor
+      value: ""
+      type: query
+      description: Where the page starts, the `next_cursor` of the previous page; absent for the first page
+      disabled: true
+    - name: limit
+      value: "50"
+      type: query
+      description: The most items a page holds
+      disabled: true
+  auth: inherit
+docs: |-
+  Every Transaction the Rule application recategorised, in the order
+  it recorded them, with its Category and source before, the Category
+  applied, and what its undo did with it (`outcome`), paged with a
+  cursor.
+
+  Operation `listRuleApplicationItems`.

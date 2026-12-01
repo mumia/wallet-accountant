@@ -138,6 +138,12 @@ type Ledger interface {
 	// first Statement import again (consistency map: Void Statement
 	// import).
 	ReverseOpeningBalance(ctx context.Context, tx *eventstore.Tx, account, reversal uuid.UUID) error
+	// Recategorise sets the Category of the Ledger Transaction that booked
+	// an Accepted Imported transaction, without marking its source Manual:
+	// category, or uuid.Nil for Uncategorised. It refuses what
+	// changeTransaction refuses, such as Uncategorised in a closed month
+	// (rules-and-suggestions spec "Ledger").
+	Recategorise(ctx context.Context, tx *eventstore.Tx, transaction, category uuid.UUID) error
 }
 
 // Booking is an Accepted Imported transaction as the Ledger books it:
