@@ -323,3 +323,6 @@ Ticket 05:
   - **`previewRule` declares an Idempotency-Key**, as every POST must here, though it records nothing.
   - **`apply_retroactively` on create** is allowed whether or not the new Rule is enabled.
 
+- 2026-12-01, ticket 05 (wording differences found while checking the docs; the code is right, challenge them here):
+  - **Learned for a row with no Party** compares the description with its digits removed (`description_key`), as similar does, not the exact description as "Solution" step 2 says.
+  - **The Ingestion port method** `changeTransaction` calls is named `CategorySetByUser`, not `CategoryChangedByUser`.
