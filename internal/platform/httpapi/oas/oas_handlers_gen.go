@@ -88,6 +88,9 @@ func (c *codeRecorder) Unwrap() http.ResponseWriter {
 //
 // POST /households/{household_id}/imported-transactions/{imported_transaction_id}/accept
 func (s *Server) handleAcceptImportedTransactionRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/households/{household_id}/imported-transactions/{imported_transaction_id}/accept"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -255,7 +258,8 @@ func (s *Server) handleAcceptImportedTransactionRequest(args [2]string, argsEsca
 					In:   "header",
 				}: params.IdempotencyKey,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -320,6 +324,9 @@ func (s *Server) handleAcceptImportedTransactionRequest(args [2]string, argsEsca
 //
 // POST /households/{household_id}/accounts
 func (s *Server) handleAddAccountRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/households/{household_id}/accounts"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -483,7 +490,8 @@ func (s *Server) handleAddAccountRequest(args [1]string, argsEscaped bool, w htt
 					In:   "header",
 				}: params.IdempotencyKey,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -541,6 +549,9 @@ func (s *Server) handleAddAccountRequest(args [1]string, argsEscaped bool, w htt
 //
 // PATCH /households/{household_id}/accounts/{account_id}
 func (s *Server) handleChangeAccountRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/households/{household_id}/accounts/{account_id}"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -704,7 +715,8 @@ func (s *Server) handleChangeAccountRequest(args [2]string, argsEscaped bool, w 
 					In:   "path",
 				}: params.AccountID,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -765,6 +777,9 @@ func (s *Server) handleChangeAccountRequest(args [2]string, argsEscaped bool, w 
 //
 // PATCH /households/{household_id}/categories/{category_id}
 func (s *Server) handleChangeCategoryRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/households/{household_id}/categories/{category_id}"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -928,7 +943,8 @@ func (s *Server) handleChangeCategoryRequest(args [2]string, argsEscaped bool, w
 					In:   "path",
 				}: params.CategoryID,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -988,6 +1004,9 @@ func (s *Server) handleChangeCategoryRequest(args [2]string, argsEscaped bool, w
 //
 // PATCH /households/{household_id}/accounts/{account_id}/connections/{connection_id}
 func (s *Server) handleChangeConnectionRequest(args [3]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/households/{household_id}/accounts/{account_id}/connections/{connection_id}"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -1155,7 +1174,8 @@ func (s *Server) handleChangeConnectionRequest(args [3]string, argsEscaped bool,
 					In:   "path",
 				}: params.ConnectionID,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -1214,6 +1234,9 @@ func (s *Server) handleChangeConnectionRequest(args [3]string, argsEscaped bool,
 //
 // PATCH /me
 func (s *Server) handleChangeMeRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/me"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -1358,6 +1381,7 @@ func (s *Server) handleChangeMeRequest(args [0]string, argsEscaped bool, w http.
 			Body:             request,
 			RawBody:          rawBody,
 			Params:           middleware.Parameters{},
+			ParamsStruct:     nil,
 			Raw:              r,
 		}
 
@@ -1425,6 +1449,9 @@ func (s *Server) handleChangeMeRequest(args [0]string, argsEscaped bool, w http.
 //
 // PATCH /households/{household_id}/rules/{rule_id}
 func (s *Server) handleChangeRuleRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/households/{household_id}/rules/{rule_id}"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -1592,7 +1619,8 @@ func (s *Server) handleChangeRuleRequest(args [2]string, argsEscaped bool, w htt
 					In:   "header",
 				}: params.IdempotencyKey,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -1660,6 +1688,9 @@ func (s *Server) handleChangeRuleRequest(args [2]string, argsEscaped bool, w htt
 //
 // PATCH /households/{household_id}/transactions/{transaction_id}
 func (s *Server) handleChangeTransactionRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/households/{household_id}/transactions/{transaction_id}"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -1823,7 +1854,8 @@ func (s *Server) handleChangeTransactionRequest(args [2]string, argsEscaped bool
 					In:   "path",
 				}: params.TransactionID,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -1901,6 +1933,9 @@ func (s *Server) handleChangeTransactionRequest(args [2]string, argsEscaped bool
 //
 // POST /households/{household_id}/accounts/{account_id}/months/{booking_month}/close
 func (s *Server) handleCloseAccountMonthRequest(args [3]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/households/{household_id}/accounts/{account_id}/months/{booking_month}/close"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -2072,7 +2107,8 @@ func (s *Server) handleCloseAccountMonthRequest(args [3]string, argsEscaped bool
 					In:   "header",
 				}: params.IdempotencyKey,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -2133,6 +2169,9 @@ func (s *Server) handleCloseAccountMonthRequest(args [3]string, argsEscaped bool
 //
 // POST /households/{household_id}/categories
 func (s *Server) handleCreateCategoryRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/households/{household_id}/categories"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -2296,7 +2335,8 @@ func (s *Server) handleCreateCategoryRequest(args [1]string, argsEscaped bool, w
 					In:   "header",
 				}: params.IdempotencyKey,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -2358,6 +2398,9 @@ func (s *Server) handleCreateCategoryRequest(args [1]string, argsEscaped bool, w
 //
 // POST /households/{household_id}/accounts/{account_id}/connections
 func (s *Server) handleCreateConnectionRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/households/{household_id}/accounts/{account_id}/connections"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -2525,7 +2568,8 @@ func (s *Server) handleCreateConnectionRequest(args [2]string, argsEscaped bool,
 					In:   "header",
 				}: params.IdempotencyKey,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -2583,6 +2627,9 @@ func (s *Server) handleCreateConnectionRequest(args [2]string, argsEscaped bool,
 //
 // POST /households
 func (s *Server) handleCreateHouseholdRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/households"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -2742,7 +2789,8 @@ func (s *Server) handleCreateHouseholdRequest(args [0]string, argsEscaped bool, 
 					In:   "header",
 				}: params.IdempotencyKey,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -2802,6 +2850,9 @@ func (s *Server) handleCreateHouseholdRequest(args [0]string, argsEscaped bool, 
 //
 // POST /households/{household_id}/invitations
 func (s *Server) handleCreateInvitationRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/households/{household_id}/invitations"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -2950,7 +3001,8 @@ func (s *Server) handleCreateInvitationRequest(args [1]string, argsEscaped bool,
 					In:   "header",
 				}: params.IdempotencyKey,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -3011,6 +3063,9 @@ func (s *Server) handleCreateInvitationRequest(args [1]string, argsEscaped bool,
 //
 // POST /memberships
 func (s *Server) handleCreateMembershipRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/memberships"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -3170,7 +3225,8 @@ func (s *Server) handleCreateMembershipRequest(args [0]string, argsEscaped bool,
 					In:   "header",
 				}: params.IdempotencyKey,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -3234,6 +3290,9 @@ func (s *Server) handleCreateMembershipRequest(args [0]string, argsEscaped bool,
 //
 // POST /registrations
 func (s *Server) handleCreateRegistrationRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/registrations"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -3393,7 +3452,8 @@ func (s *Server) handleCreateRegistrationRequest(args [0]string, argsEscaped boo
 					In:   "header",
 				}: params.IdempotencyKey,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -3462,6 +3522,9 @@ func (s *Server) handleCreateRegistrationRequest(args [0]string, argsEscaped boo
 //
 // POST /households/{household_id}/rules
 func (s *Server) handleCreateRuleRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/households/{household_id}/rules"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -3625,7 +3688,8 @@ func (s *Server) handleCreateRuleRequest(args [1]string, argsEscaped bool, w htt
 					In:   "header",
 				}: params.IdempotencyKey,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -3682,6 +3746,9 @@ func (s *Server) handleCreateRuleRequest(args [1]string, argsEscaped bool, w htt
 //
 // DELETE /households/{household_id}/rules/{rule_id}
 func (s *Server) handleDeleteRuleRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/households/{household_id}/rules/{rule_id}"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -3834,7 +3901,8 @@ func (s *Server) handleDeleteRuleRequest(args [2]string, argsEscaped bool, w htt
 					In:   "header",
 				}: params.IdempotencyKey,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -3898,6 +3966,9 @@ func (s *Server) handleDeleteRuleRequest(args [2]string, argsEscaped bool, w htt
 //
 // POST /households/{household_id}/imported-transactions/{imported_transaction_id}/discard
 func (s *Server) handleDiscardImportedTransactionRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/households/{household_id}/imported-transactions/{imported_transaction_id}/discard"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -4050,7 +4121,8 @@ func (s *Server) handleDiscardImportedTransactionRequest(args [2]string, argsEsc
 					In:   "header",
 				}: params.IdempotencyKey,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -4107,6 +4179,9 @@ func (s *Server) handleDiscardImportedTransactionRequest(args [2]string, argsEsc
 //
 // GET /households/{household_id}/accounts/{account_id}
 func (s *Server) handleGetAccountRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/households/{household_id}/accounts/{account_id}"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -4255,7 +4330,8 @@ func (s *Server) handleGetAccountRequest(args [2]string, argsEscaped bool, w htt
 					In:   "path",
 				}: params.AccountID,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -4318,6 +4394,9 @@ func (s *Server) handleGetAccountRequest(args [2]string, argsEscaped bool, w htt
 //
 // GET /households/{household_id}/accounts/{account_id}/months/{booking_month}
 func (s *Server) handleGetAccountMonthRequest(args [3]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/households/{household_id}/accounts/{account_id}/months/{booking_month}"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -4470,7 +4549,8 @@ func (s *Server) handleGetAccountMonthRequest(args [3]string, argsEscaped bool, 
 					In:   "path",
 				}: params.BookingMonth,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -4527,6 +4607,9 @@ func (s *Server) handleGetAccountMonthRequest(args [3]string, argsEscaped bool, 
 //
 // GET /households/{household_id}
 func (s *Server) handleGetHouseholdRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/households/{household_id}"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -4671,7 +4754,8 @@ func (s *Server) handleGetHouseholdRequest(args [1]string, argsEscaped bool, w h
 					In:   "path",
 				}: params.HouseholdID,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -4728,6 +4812,9 @@ func (s *Server) handleGetHouseholdRequest(args [1]string, argsEscaped bool, w h
 //
 // GET /households/{household_id}/matches/{match_id}
 func (s *Server) handleGetMatchRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/households/{household_id}/matches/{match_id}"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -4876,7 +4963,8 @@ func (s *Server) handleGetMatchRequest(args [2]string, argsEscaped bool, w http.
 					In:   "path",
 				}: params.MatchID,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -4934,6 +5022,9 @@ func (s *Server) handleGetMatchRequest(args [2]string, argsEscaped bool, w http.
 //
 // GET /me
 func (s *Server) handleGetMeRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/me"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -5063,6 +5154,7 @@ func (s *Server) handleGetMeRequest(args [0]string, argsEscaped bool, w http.Res
 			Body:             nil,
 			RawBody:          rawBody,
 			Params:           middleware.Parameters{},
+			ParamsStruct:     nil,
 			Raw:              r,
 		}
 
@@ -5120,6 +5212,9 @@ func (s *Server) handleGetMeRequest(args [0]string, argsEscaped bool, w http.Res
 //
 // GET /households/{household_id}/rules/{rule_id}
 func (s *Server) handleGetRuleRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/households/{household_id}/rules/{rule_id}"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -5268,7 +5363,8 @@ func (s *Server) handleGetRuleRequest(args [2]string, argsEscaped bool, w http.R
 					In:   "path",
 				}: params.RuleID,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -5330,6 +5426,9 @@ func (s *Server) handleGetRuleRequest(args [2]string, argsEscaped bool, w http.R
 //
 // POST /households/{household_id}/imported-transactions/{imported_transaction_id}/keep
 func (s *Server) handleKeepImportedTransactionRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/households/{household_id}/imported-transactions/{imported_transaction_id}/keep"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -5482,7 +5581,8 @@ func (s *Server) handleKeepImportedTransactionRequest(args [2]string, argsEscape
 					In:   "header",
 				}: params.IdempotencyKey,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -5544,6 +5644,9 @@ func (s *Server) handleKeepImportedTransactionRequest(args [2]string, argsEscape
 //
 // GET /households/{household_id}/accounts/{account_id}/months
 func (s *Server) handleListAccountMonthsRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/households/{household_id}/accounts/{account_id}/months"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -5692,7 +5795,8 @@ func (s *Server) handleListAccountMonthsRequest(args [2]string, argsEscaped bool
 					In:   "path",
 				}: params.AccountID,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -5753,6 +5857,9 @@ func (s *Server) handleListAccountMonthsRequest(args [2]string, argsEscaped bool
 //
 // GET /households/{household_id}/accounts/{account_id}/transactions
 func (s *Server) handleListAccountTransactionsRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/households/{household_id}/accounts/{account_id}/transactions"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -5917,7 +6024,8 @@ func (s *Server) handleListAccountTransactionsRequest(args [2]string, argsEscape
 					In:   "query",
 				}: params.Limit,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -5973,6 +6081,9 @@ func (s *Server) handleListAccountTransactionsRequest(args [2]string, argsEscape
 //
 // GET /households/{household_id}/accounts
 func (s *Server) handleListAccountsRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/households/{household_id}/accounts"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -6117,7 +6228,8 @@ func (s *Server) handleListAccountsRequest(args [1]string, argsEscaped bool, w h
 					In:   "path",
 				}: params.HouseholdID,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -6174,6 +6286,9 @@ func (s *Server) handleListAccountsRequest(args [1]string, argsEscaped bool, w h
 //
 // GET /households/{household_id}/categories
 func (s *Server) handleListCategoriesRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/households/{household_id}/categories"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -6318,7 +6433,8 @@ func (s *Server) handleListCategoriesRequest(args [1]string, argsEscaped bool, w
 					In:   "path",
 				}: params.HouseholdID,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -6374,6 +6490,9 @@ func (s *Server) handleListCategoriesRequest(args [1]string, argsEscaped bool, w
 //
 // GET /households/{household_id}/accounts/{account_id}/connections
 func (s *Server) handleListConnectionsRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/households/{household_id}/accounts/{account_id}/connections"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -6522,7 +6641,8 @@ func (s *Server) handleListConnectionsRequest(args [2]string, argsEscaped bool, 
 					In:   "path",
 				}: params.AccountID,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -6580,6 +6700,9 @@ func (s *Server) handleListConnectionsRequest(args [2]string, argsEscaped bool, 
 //
 // GET /currencies
 func (s *Server) handleListCurrenciesRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/currencies"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -6709,6 +6832,7 @@ func (s *Server) handleListCurrenciesRequest(args [0]string, argsEscaped bool, w
 			Body:             nil,
 			RawBody:          rawBody,
 			Params:           middleware.Parameters{},
+			ParamsStruct:     nil,
 			Raw:              r,
 		}
 
@@ -6766,6 +6890,9 @@ func (s *Server) handleListCurrenciesRequest(args [0]string, argsEscaped bool, w
 //
 // GET /households
 func (s *Server) handleListHouseholdsRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/households"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -6895,6 +7022,7 @@ func (s *Server) handleListHouseholdsRequest(args [0]string, argsEscaped bool, w
 			Body:             nil,
 			RawBody:          rawBody,
 			Params:           middleware.Parameters{},
+			ParamsStruct:     nil,
 			Raw:              r,
 		}
 
@@ -6955,6 +7083,9 @@ func (s *Server) handleListHouseholdsRequest(args [0]string, argsEscaped bool, w
 //
 // GET /households/{household_id}/accounts/{account_id}/imported-transactions
 func (s *Server) handleListImportedTransactionsRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/households/{household_id}/accounts/{account_id}/imported-transactions"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -7119,7 +7250,8 @@ func (s *Server) handleListImportedTransactionsRequest(args [2]string, argsEscap
 					In:   "query",
 				}: params.Limit,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -7176,6 +7308,9 @@ func (s *Server) handleListImportedTransactionsRequest(args [2]string, argsEscap
 //
 // GET /households/{household_id}/invitations
 func (s *Server) handleListInvitationsRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/households/{household_id}/invitations"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -7320,7 +7455,8 @@ func (s *Server) handleListInvitationsRequest(args [1]string, argsEscaped bool, 
 					In:   "path",
 				}: params.HouseholdID,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -7377,6 +7513,9 @@ func (s *Server) handleListInvitationsRequest(args [1]string, argsEscaped bool, 
 //
 // GET /households/{household_id}/members
 func (s *Server) handleListMembersRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/households/{household_id}/members"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -7521,7 +7660,8 @@ func (s *Server) handleListMembersRequest(args [1]string, argsEscaped bool, w ht
 					In:   "path",
 				}: params.HouseholdID,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -7581,6 +7721,9 @@ func (s *Server) handleListMembersRequest(args [1]string, argsEscaped bool, w ht
 //
 // GET /households/{household_id}/notifications
 func (s *Server) handleListNotificationsRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/households/{household_id}/notifications"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -7725,7 +7868,8 @@ func (s *Server) handleListNotificationsRequest(args [1]string, argsEscaped bool
 					In:   "path",
 				}: params.HouseholdID,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -7783,6 +7927,9 @@ func (s *Server) handleListNotificationsRequest(args [1]string, argsEscaped bool
 //
 // GET /households/{household_id}/rule-applications/{rule_application_id}/items
 func (s *Server) handleListRuleApplicationItemsRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/households/{household_id}/rule-applications/{rule_application_id}/items"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -7939,7 +8086,8 @@ func (s *Server) handleListRuleApplicationItemsRequest(args [2]string, argsEscap
 					In:   "query",
 				}: params.Limit,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -7996,6 +8144,9 @@ func (s *Server) handleListRuleApplicationItemsRequest(args [2]string, argsEscap
 //
 // GET /households/{household_id}/rule-applications
 func (s *Server) handleListRuleApplicationsRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/households/{household_id}/rule-applications"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -8152,7 +8303,8 @@ func (s *Server) handleListRuleApplicationsRequest(args [1]string, argsEscaped b
 					In:   "query",
 				}: params.Limit,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -8209,6 +8361,9 @@ func (s *Server) handleListRuleApplicationsRequest(args [1]string, argsEscaped b
 //
 // GET /households/{household_id}/rules
 func (s *Server) handleListRulesRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/households/{household_id}/rules"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -8361,7 +8516,8 @@ func (s *Server) handleListRulesRequest(args [1]string, argsEscaped bool, w http
 					In:   "query",
 				}: params.Limit,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -8417,6 +8573,9 @@ func (s *Server) handleListRulesRequest(args [1]string, argsEscaped bool, w http
 //
 // GET /households/{household_id}/connections/{connection_id}/statement-imports
 func (s *Server) handleListStatementImportsRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/households/{household_id}/connections/{connection_id}/statement-imports"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -8565,7 +8724,8 @@ func (s *Server) handleListStatementImportsRequest(args [2]string, argsEscaped b
 					In:   "path",
 				}: params.ConnectionID,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -8637,6 +8797,9 @@ func (s *Server) handleListStatementImportsRequest(args [2]string, argsEscaped b
 //
 // GET /households/{household_id}/imported-transactions/{imported_transaction_id}/transfer-suggestions
 func (s *Server) handleListTransferSuggestionsRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/households/{household_id}/imported-transactions/{imported_transaction_id}/transfer-suggestions"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -8789,7 +8952,8 @@ func (s *Server) handleListTransferSuggestionsRequest(args [2]string, argsEscape
 					In:   "query",
 				}: params.AccountID,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -8846,6 +9010,9 @@ func (s *Server) handleListTransferSuggestionsRequest(args [2]string, argsEscape
 //
 // POST /households/{household_id}/notifications/{notification_id}/read
 func (s *Server) handleMarkNotificationReadRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/households/{household_id}/notifications/{notification_id}/read"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -8998,7 +9165,8 @@ func (s *Server) handleMarkNotificationReadRequest(args [2]string, argsEscaped b
 					In:   "header",
 				}: params.IdempotencyKey,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -9062,6 +9230,9 @@ func (s *Server) handleMarkNotificationReadRequest(args [2]string, argsEscaped b
 //
 // POST /households/{household_id}/rule-previews
 func (s *Server) handlePreviewRuleRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/households/{household_id}/rule-previews"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -9233,7 +9404,8 @@ func (s *Server) handlePreviewRuleRequest(args [1]string, argsEscaped bool, w ht
 					In:   "header",
 				}: params.IdempotencyKey,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -9312,6 +9484,9 @@ func (s *Server) handlePreviewRuleRequest(args [1]string, argsEscaped bool, w ht
 //
 // POST /households/{household_id}/connections/{connection_id}/statement-imports/previews
 func (s *Server) handlePreviewStatementImportRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/households/{household_id}/connections/{connection_id}/statement-imports/previews"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -9479,7 +9654,8 @@ func (s *Server) handlePreviewStatementImportRequest(args [2]string, argsEscaped
 					In:   "header",
 				}: params.IdempotencyKey,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -9556,6 +9732,9 @@ func (s *Server) handlePreviewStatementImportRequest(args [2]string, argsEscaped
 //
 // POST /households/{household_id}/accounts/{account_id}/transactions
 func (s *Server) handleRecordCashTransactionRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/households/{household_id}/accounts/{account_id}/transactions"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -9723,7 +9902,8 @@ func (s *Server) handleRecordCashTransactionRequest(args [2]string, argsEscaped 
 					In:   "header",
 				}: params.IdempotencyKey,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -9785,6 +9965,9 @@ func (s *Server) handleRecordCashTransactionRequest(args [2]string, argsEscaped 
 //
 // POST /households/{household_id}/accounts/{account_id}/opening-count
 func (s *Server) handleRecountOpeningRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/households/{household_id}/accounts/{account_id}/opening-count"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -9952,7 +10135,8 @@ func (s *Server) handleRecountOpeningRequest(args [2]string, argsEscaped bool, w
 					In:   "header",
 				}: params.IdempotencyKey,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -10011,6 +10195,9 @@ func (s *Server) handleRecountOpeningRequest(args [2]string, argsEscaped bool, w
 //
 // DELETE /households/{household_id}/members/{user_id}
 func (s *Server) handleRemoveMemberRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/households/{household_id}/members/{user_id}"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -10159,7 +10346,8 @@ func (s *Server) handleRemoveMemberRequest(args [2]string, argsEscaped bool, w h
 					In:   "path",
 				}: params.UserID,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -10224,6 +10412,9 @@ func (s *Server) handleRemoveMemberRequest(args [2]string, argsEscaped bool, w h
 //
 // POST /households/{household_id}/accounts/{account_id}/months/{booking_month}/reopen
 func (s *Server) handleReopenAccountMonthRequest(args [3]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/households/{household_id}/accounts/{account_id}/months/{booking_month}/reopen"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -10380,7 +10571,8 @@ func (s *Server) handleReopenAccountMonthRequest(args [3]string, argsEscaped boo
 					In:   "header",
 				}: params.IdempotencyKey,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -10451,6 +10643,9 @@ func (s *Server) handleReopenAccountMonthRequest(args [3]string, argsEscaped boo
 //
 // POST /households/{household_id}/transactions/{transaction_id}/reverse
 func (s *Server) handleReverseTransactionRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/households/{household_id}/transactions/{transaction_id}/reverse"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -10603,7 +10798,8 @@ func (s *Server) handleReverseTransactionRequest(args [2]string, argsEscaped boo
 					In:   "header",
 				}: params.IdempotencyKey,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -10660,6 +10856,9 @@ func (s *Server) handleReverseTransactionRequest(args [2]string, argsEscaped boo
 //
 // DELETE /households/{household_id}/invitations/{invitation_id}
 func (s *Server) handleRevokeInvitationRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/households/{household_id}/invitations/{invitation_id}"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -10808,7 +11007,8 @@ func (s *Server) handleRevokeInvitationRequest(args [2]string, argsEscaped bool,
 					In:   "path",
 				}: params.InvitationID,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -10867,6 +11067,9 @@ func (s *Server) handleRevokeInvitationRequest(args [2]string, argsEscaped bool,
 //
 // PUT /households/{household_id}/accounts/{account_id}/connections/{connection_id}/csv-mapping
 func (s *Server) handleSaveCsvMappingRequest(args [3]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/households/{household_id}/accounts/{account_id}/connections/{connection_id}/csv-mapping"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -11034,7 +11237,8 @@ func (s *Server) handleSaveCsvMappingRequest(args [3]string, argsEscaped bool, w
 					In:   "path",
 				}: params.ConnectionID,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -11095,6 +11299,9 @@ func (s *Server) handleSaveCsvMappingRequest(args [3]string, argsEscaped bool, w
 //
 // POST /households/{household_id}/accounts/{account_id}/csv-mapping-tests
 func (s *Server) handleTestCsvMappingRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/households/{household_id}/accounts/{account_id}/csv-mapping-tests"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -11262,7 +11469,8 @@ func (s *Server) handleTestCsvMappingRequest(args [2]string, argsEscaped bool, w
 					In:   "header",
 				}: params.IdempotencyKey,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -11324,6 +11532,9 @@ func (s *Server) handleTestCsvMappingRequest(args [2]string, argsEscaped bool, w
 //
 // POST /households/{household_id}/rule-applications/{rule_application_id}/undo
 func (s *Server) handleUndoRuleApplicationRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/households/{household_id}/rule-applications/{rule_application_id}/undo"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -11476,7 +11687,8 @@ func (s *Server) handleUndoRuleApplicationRequest(args [2]string, argsEscaped bo
 					In:   "header",
 				}: params.IdempotencyKey,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -11563,6 +11775,9 @@ func (s *Server) handleUndoRuleApplicationRequest(args [2]string, argsEscaped bo
 //
 // POST /households/{household_id}/connections/{connection_id}/statement-imports
 func (s *Server) handleUploadStatementImportRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/households/{household_id}/connections/{connection_id}/statement-imports"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -11730,7 +11945,8 @@ func (s *Server) handleUploadStatementImportRequest(args [2]string, argsEscaped 
 					In:   "header",
 				}: params.IdempotencyKey,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -11799,6 +12015,9 @@ func (s *Server) handleUploadStatementImportRequest(args [2]string, argsEscaped 
 //
 // POST /households/{household_id}/connections/{connection_id}/statement-imports/{statement_import_id}/void
 func (s *Server) handleVoidStatementImportRequest(args [3]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/households/{household_id}/connections/{connection_id}/statement-imports/{statement_import_id}/void"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -11955,7 +12174,8 @@ func (s *Server) handleVoidStatementImportRequest(args [3]string, argsEscaped bo
 					In:   "header",
 				}: params.IdempotencyKey,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
