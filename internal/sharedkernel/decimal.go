@@ -20,3 +20,6 @@ func ParseDecimal(s string) (Decimal, error) {
 
 	return d, nil
 }
+
+// DecimalFromInt returns n as a Decimal.
+func DecimalFromInt(n int64) Decimal { return decimal.NewFromInt(n) }

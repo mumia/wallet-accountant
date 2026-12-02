@@ -5063,6 +5063,8 @@ func (s *Server) handleGetAccountMonthRequest(args [3]string, argsEscaped bool, 
 //
 // The Category's plan: its changes, sorted by month, and its month overrides. A Category with no
 // Budget, a sub-Category among them, has an empty plan. A Category that isn't the Household's is 404.
+// When a root with a Budget is moved under another Category, its Budget merges into its new root's
+// across its whole history, shortly after the move, and it is left with an empty plan (ADR-0028).
 //
 // GET /households/{household_id}/budgets/{category_id}
 func (s *Server) handleGetBudgetRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {

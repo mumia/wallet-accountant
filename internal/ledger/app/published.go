@@ -90,3 +90,27 @@ func TransactionRecategorisedIn(ev eventstore.CloudEvent) (TransactionRecategori
 		TransactionID: ev.Subject, CategoryID: set.CategoryID, PreviousCategoryID: set.PreviousCategoryID,
 	}, true, nil
 }
+
+// CategoryMoved is what the Ledger tells other contexts when a Category is
+// placed under another parent: ParentID is uuid.Nil for the root level. At
+// is when it moved.
+type CategoryMoved struct {
+	CategoryID uuid.UUID
+	ParentID   uuid.UUID
+	At         time.Time
+}
+
+// CategoryMovedIn reads ev. It reports false for any event other than a
+// moved Category.
+func CategoryMovedIn(ev eventstore.CloudEvent) (CategoryMoved, bool, error) {
+	if ev.Type != CategoryMovedType {
+		return CategoryMoved{}, false, nil
+	}
+
+	var moved domain.CategoryMoved
+	if err := json.Unmarshal(ev.Data, &moved); err != nil {
+		return CategoryMoved{}, false, fmt.Errorf("read %s %s: %w", ev.Type, ev.ID, err)
+	}
+
+	return CategoryMoved{CategoryID: ev.Subject, ParentID: moved.ParentID, At: ev.Time}, true, nil
+}

@@ -25,6 +25,8 @@ const (
 	BudgetChangedType         = "io.walletaccountant.planning.budget.changed.v1"
 	BudgetOverrideSetType     = "io.walletaccountant.planning.budget.overrideset.v1"
 	BudgetOverrideClearedType = "io.walletaccountant.planning.budget.overridecleared.v1"
+	BudgetMergedType          = "io.walletaccountant.planning.budget.merged.v1"
+	BudgetMergedAwayType      = "io.walletaccountant.planning.budget.mergedaway.v1"
 )
 
 var (
@@ -107,6 +109,8 @@ func NewBudgetAggregate(folds eventstore.FoldStore[domain.BudgetState]) BudgetAg
 	eventstore.Register[domain.BudgetEvent, domain.BudgetChanged](codec, BudgetChangedType)
 	eventstore.Register[domain.BudgetEvent, domain.BudgetOverrideSet](codec, BudgetOverrideSetType)
 	eventstore.Register[domain.BudgetEvent, domain.BudgetOverrideCleared](codec, BudgetOverrideClearedType)
+	eventstore.Register[domain.BudgetEvent, domain.BudgetMerged](codec, BudgetMergedType)
+	eventstore.Register[domain.BudgetEvent, domain.BudgetMergedAway](codec, BudgetMergedAwayType)
 
 	return BudgetAggregate{
 		StreamType:        BudgetStreamType,

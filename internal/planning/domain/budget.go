@@ -114,6 +114,29 @@ func (SetBudgetOverride) isBudgetCommand()   {}
 func (ClearBudgetOverride) isBudgetCommand() {}
 
 type (
+	// MergeBudget merges the plan of a Category moved under the root,
+	// Moved, into the root's Budget (ADR-0028). Decimals are the Base
+	// currency's decimal places and Through the year of the move, as Merge
+	// takes them.
+	MergeBudget struct {
+		CategoryID      sharedkernel.ID
+		MovedCategoryID sharedkernel.ID
+		Moved           Plan
+		Decimals        int
+		Through         Year
+	}
+
+	// MergeBudgetAway empties the Budget of a Category merged into its new
+	// root's.
+	MergeBudgetAway struct {
+		CategoryID sharedkernel.ID
+	}
+)
+
+func (MergeBudget) isBudgetCommand()     {}
+func (MergeBudgetAway) isBudgetCommand() {}
+
+type (
 	// BudgetEvent is a Budget's event.
 	BudgetEvent interface{ isBudgetEvent() }
 
@@ -143,11 +166,28 @@ type (
 		CategoryID sharedkernel.ID `json:"categoryid"`
 		Month      Month           `json:"month"`
 	}
+
+	// BudgetMerged is recorded on a root's Budget when the Budget of a
+	// Category moved under it merges into it: Plan is the root's plan
+	// afterwards.
+	BudgetMerged struct {
+		CategoryID      sharedkernel.ID `json:"categoryid"`
+		MovedCategoryID sharedkernel.ID `json:"movedcategoryid"`
+		Plan            Plan            `json:"plan"`
+	}
+
+	// BudgetMergedAway is recorded on a moved Category's Budget when it
+	// merges into its new root's, leaving it with an empty plan.
+	BudgetMergedAway struct {
+		CategoryID sharedkernel.ID `json:"categoryid"`
+	}
 )
 
 func (BudgetChanged) isBudgetEvent()         {}
 func (BudgetOverrideSet) isBudgetEvent()     {}
 func (BudgetOverrideCleared) isBudgetEvent() {}
+func (BudgetMerged) isBudgetEvent()          {}
+func (BudgetMergedAway) isBudgetEvent()      {}
 
 // Budget is the Budget Decider: one per root Category, its stream's ID
 // derived from the Category's (the application's BudgetStreamID).
@@ -164,6 +204,10 @@ func decideBudget(s BudgetState, c BudgetCommand) ([]BudgetEvent, error) {
 		return setOverride(s, c)
 	case ClearBudgetOverride:
 		return clearOverride(s, c)
+	case MergeBudget:
+		return mergeBudget(s, c)
+	case MergeBudgetAway:
+		return mergeAway(s, c)
 	default:
 		return nil, nil
 	}
@@ -215,13 +259,24 @@ func changeBudget(s BudgetState, c ChangeBudget) ([]BudgetEvent, error) {
 
 // checkTarget checks a command names the Budget's Category and a month.
 func checkTarget(s BudgetState, category sharedkernel.ID, m Month) error {
+	if err := checkCategory(s, category); err != nil {
+		return err
+	}
+
+	if m.IsZero() {
+		return ErrMonthRequired
+	}
+
+	return nil
+}
+
+// checkCategory checks a command names the Budget's Category.
+func checkCategory(s BudgetState, category sharedkernel.ID) error {
 	switch {
 	case category == sharedkernel.NilID:
 		return ErrCategoryRequired
 	case s.CategoryID != sharedkernel.NilID && s.CategoryID != category:
 		return ErrOtherCategory
-	case m.IsZero():
-		return ErrMonthRequired
 	default:
 		return nil
 	}
@@ -269,6 +324,37 @@ func clearOverride(s BudgetState, c ClearBudgetOverride) ([]BudgetEvent, error) 
 	return []BudgetEvent{BudgetOverrideCleared(c)}, nil
 }
 
+// mergeBudget records the moved plan merged into the root's; nothing when
+// it is empty.
+func mergeBudget(s BudgetState, c MergeBudget) ([]BudgetEvent, error) {
+	if err := checkCategory(s, c.CategoryID); err != nil {
+		return nil, err
+	}
+
+	if c.Moved.Empty() {
+		return nil, nil
+	}
+
+	return []BudgetEvent{BudgetMerged{
+		CategoryID: c.CategoryID, MovedCategoryID: c.MovedCategoryID,
+		Plan: Merge(s.Plan, c.Moved, c.Decimals, c.Through),
+	}}, nil
+}
+
+// mergeAway records the Budget merged away; nothing when its plan is
+// already empty.
+func mergeAway(s BudgetState, c MergeBudgetAway) ([]BudgetEvent, error) {
+	if err := checkCategory(s, c.CategoryID); err != nil {
+		return nil, err
+	}
+
+	if s.Plan.Empty() {
+		return nil, nil
+	}
+
+	return []BudgetEvent{BudgetMergedAway(c)}, nil
+}
+
 // budgetAmount checks an amount is at least zero, in the Base currency and
 // within its decimal places.
 func budgetAmount(m Money, base sharedkernel.Currency) (sharedkernel.Decimal, error) {
@@ -294,6 +380,13 @@ func evolveBudget(s BudgetState, e decider.Envelope[BudgetEvent]) BudgetState {
 		s.Plan, _ = s.Plan.WithOverride(Override{Month: ev.Month, Amount: ev.Amount})
 	case BudgetOverrideCleared:
 		s.Plan, _ = s.Plan.WithoutOverride(ev.Month)
+	case BudgetMerged:
+		s.CategoryID = ev.CategoryID
+		s.Plan = ev.Plan
+	case BudgetMergedAway:
+		s.CategoryID = ev.CategoryID
+		// An empty list, not none: the read model counts its changes.
+		s.Plan = Plan{Changes: []Change{}}
 	}
 
 	return s
