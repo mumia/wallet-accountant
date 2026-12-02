@@ -11,6 +11,8 @@ import (
 	ingestionapp "github.com/mumia/wallet-accountant/internal/ingestion/app"
 	ledgerpg "github.com/mumia/wallet-accountant/internal/ledger/adapters/postgres"
 	ledgerapp "github.com/mumia/wallet-accountant/internal/ledger/app"
+	planningpg "github.com/mumia/wallet-accountant/internal/planning/adapters/postgres"
+	planningapp "github.com/mumia/wallet-accountant/internal/planning/app"
 	"github.com/mumia/wallet-accountant/internal/platform/eventstore"
 	"github.com/mumia/wallet-accountant/internal/platform/forwarding"
 )
@@ -56,6 +58,9 @@ type Contexts struct {
 	Notifications *householdsapp.Notifications
 	// Invitations issues and lists Invitations to a Household.
 	Invitations *householdsapp.Invitations
+	// Budgets reads the Category tree through the Ledger and the Base
+	// currency through Households.
+	Budgets *planningapp.Budgets
 }
 
 // NewContexts builds every bounded context's application services on pool,
@@ -121,6 +126,8 @@ func NewContexts(pool *pgxpool.Pool, now func() time.Time) Contexts {
 			householdsapp.NewNotificationAggregate(householdspg.NotificationFolds{}), householdspg.NotificationReader{}),
 		Invitations: householdsapp.NewInvitations(households,
 			householdsapp.NewInvitationAggregate(householdspg.InvitationFolds{}), householdspg.InvitationReader{}),
+		Budgets: planningapp.NewBudgets(households, planningLedger{categories: categories}, households,
+			planningapp.NewBudgetAggregate(planningpg.BudgetFolds{}), planningpg.BudgetReader{}, planningpg.Actuals{}),
 	}
 }
 
@@ -130,6 +137,7 @@ func handlers() []forwarding.Handler {
 	return []forwarding.Handler{
 		suspectedDuplicatesNotifier(),
 		membershipNotifier(),
+		budgetActuals(),
 	}
 }
 
@@ -150,6 +158,7 @@ func rebuildTargets() []eventstore.RebuildTarget {
 		ingestionapp.NewRuleAggregate(ingestionpg.RuleFolds{}).RebuildTarget(),
 		ingestionapp.NewRuleApplicationAggregate(ingestionpg.RuleApplicationFolds{}).RebuildTarget(),
 		householdsapp.NewNotificationAggregate(householdspg.NotificationFolds{}).RebuildTarget(),
+		planningapp.NewBudgetAggregate(planningpg.BudgetFolds{}).RebuildTarget(),
 	}
 }
 

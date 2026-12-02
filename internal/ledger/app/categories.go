@@ -63,12 +63,13 @@ type HouseholdScope interface {
 }
 
 // Category is a Category as the API sees it. ParentID is uuid.Nil for a
-// root Category.
+// root Category; InternalRole is set only for an Internal Category.
 type Category struct {
-	ID       uuid.UUID
-	Name     string
-	Kind     domain.Kind
-	ParentID uuid.UUID
+	ID           uuid.UUID
+	Name         string
+	Kind         domain.Kind
+	ParentID     uuid.UUID
+	InternalRole domain.InternalRole
 }
 
 // CategoryReader reads the Household's Category folds.
@@ -224,7 +225,7 @@ func (c *Categories) List(ctx context.Context, household uuid.UUID) ([]Category,
 
 // ListIn returns every Category of the Household the caller's transaction
 // is set to, as List does. Ingestion reads the Categories of its Rules
-// through it.
+// through it, and Planning the tree its Budgets and actuals roll up under.
 func (c *Categories) ListIn(ctx context.Context, tx *eventstore.Tx) ([]Category, error) {
 	list, err := c.reader.Categories(ctx, tx)
 	if err != nil {
@@ -298,5 +299,5 @@ func (t tree) siblingNames(parent, except uuid.UUID) []string {
 }
 
 func categoryOf(s domain.CategoryState) Category {
-	return Category{ID: s.ID, Name: s.Name, Kind: s.Kind, ParentID: s.ParentID}
+	return Category{ID: s.ID, Name: s.Name, Kind: s.Kind, ParentID: s.ParentID, InternalRole: s.InternalRole}
 }

@@ -19,6 +19,7 @@ import (
 	householdshttp "github.com/mumia/wallet-accountant/internal/households/adapters/http"
 	ingestionhttp "github.com/mumia/wallet-accountant/internal/ingestion/adapters/http"
 	ledgerhttp "github.com/mumia/wallet-accountant/internal/ledger/adapters/http"
+	planninghttp "github.com/mumia/wallet-accountant/internal/planning/adapters/http"
 	"github.com/mumia/wallet-accountant/internal/platform/authn"
 	"github.com/mumia/wallet-accountant/internal/platform/authn/oidc"
 	"github.com/mumia/wallet-accountant/internal/platform/config"
@@ -140,7 +141,8 @@ func runAPI(ctx context.Context, cfg config.Config, tel *telemetry.Telemetry, op
 		MonthHandler:        ledgerhttp.NewMonthHandler(contexts.Months),
 		StatementImportHandler: ingestionhttp.NewStatementImportHandler(contexts.StatementImports,
 			contexts.ImportedTransactions),
-		Errors: httpapi.Errors{Logger: tel.Logger},
+		BudgetHandler: planninghttp.NewBudgetHandler(contexts.Budgets),
+		Errors:        httpapi.Errors{Logger: tel.Logger},
 	}, auth, pool, tel)
 	if err != nil {
 		return err //nolint:wrapcheck // already wrapped by httpapi
@@ -314,6 +316,7 @@ type apiHandler struct {
 	*ledgerhttp.TransactionHandler
 	*ledgerhttp.MonthHandler
 	*ingestionhttp.StatementImportHandler
+	*planninghttp.BudgetHandler
 	httpapi.CurrencyHandler
 	httpapi.Errors
 }

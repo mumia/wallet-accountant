@@ -1,0 +1,9 @@
+info:
+  name: Budgets
+  type: folder
+  seq: 15
+request:
+  auth: inherit
+docs:
+  content: Planned amounts per root Income or Expense Category, against the actuals booked (ADR-0028)
+  type: text/markdown

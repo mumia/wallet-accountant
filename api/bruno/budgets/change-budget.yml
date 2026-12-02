@@ -1,0 +1,50 @@
+info:
+  name: Set, change or end a Budget from a month on
+  type: http
+  seq: 3
+http:
+  method: POST
+  url: '{{baseUrl}}/households/:household_id/budgets/:category_id/changes'
+  params:
+    - name: household_id
+      value: '{{household_id}}'
+      type: path
+      description: The Household's ID
+    - name: category_id
+      value: '{{category_id}}'
+      type: path
+      description: The Category's ID
+  headers:
+    - name: Idempotency-Key
+      value: '{{$randomUUID}}'
+      description: A key the client chooses for one request, such as a UUID.
+  body:
+    type: json
+    data: |-
+      {
+        "from_month": "2027-01",
+        "period": "MONTHLY",
+        "amount": {
+          "amount": 1234.56,
+          "currency": "EUR"
+        }
+      }
+  auth: inherit
+docs: |-
+  Sets the Category's recurring amount from `from_month` on, until
+  the next later change, which stays; leaving out `amount` ends the
+  Budget from that month. Any month is fine, past ones included:
+  Budgets are plans, and Month close doesn't lock them. The same
+  change again records nothing. Any member may change a Budget.
+
+  Only a root Income or Expense Category of the Household has a
+  Budget, in the Household's Base currency. A refused change gets 422:
+  `/problems/invalid-budget` with a `reason`, an Internal Category
+  `/problems/internal-category`, and a Category that isn't the
+  Household's `/problems/invalid-category`. A year is either monthly
+  or yearly: a `YEARLY` change, ending a yearly Budget, or switching
+  period must start in a January, and a change can't leave a later
+  one switching period outside a January (`NOT_FROM_JANUARY`). An
+  unknown `period` gets 400.
+
+  Operation `changeBudget`.

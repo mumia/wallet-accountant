@@ -1,0 +1,30 @@
+info:
+  name: The Household's Budgets
+  type: http
+  seq: 1
+http:
+  method: GET
+  url: '{{baseUrl}}/households/:household_id/budgets'
+  params:
+    - name: household_id
+      value: '{{household_id}}'
+      type: path
+      description: The Household's ID
+    - name: cursor
+      value: ""
+      type: query
+      description: Where the page starts, the `next_cursor` of the previous page; absent for the first page
+      disabled: true
+    - name: limit
+      value: "50"
+      type: query
+      description: The most items a page holds
+      disabled: true
+  auth: inherit
+docs: |-
+  Lists every root Category that has a Budget in some month, past or
+  future, with its plan, sorted by the Category's name, paged with a
+  cursor. A Category that never had a Budget isn't listed; one whose
+  Budget was ended still is, since its plan keeps every change.
+
+  Operation `listBudgets`.

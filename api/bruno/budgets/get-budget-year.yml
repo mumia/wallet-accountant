@@ -1,0 +1,30 @@
+info:
+  name: A year's Budgets against its actuals
+  type: http
+  seq: 5
+http:
+  method: GET
+  url: '{{baseUrl}}/households/:household_id/budget-years/:year'
+  params:
+    - name: household_id
+      value: '{{household_id}}'
+      type: path
+      description: The Household's ID
+    - name: year
+      value: '{{year}}'
+      type: path
+      description: The year, written YYYY
+  auth: inherit
+docs: |-
+  The year's Income and Expense roots, in the month view's shape:
+  every root Category with a Budget in force in some month of the
+  year or with activity in it, by name. `planned` is the yearly
+  amount for a yearly root and the sum of its twelve months for a
+  monthly one, so monthly and yearly roots add up alike, in the
+  totals and the nets too. `actual` covers the year so far. Actuals
+  count as in the month view.
+
+  `uncategorised` and `not_converted` are the year's, as in the month
+  view.
+
+  Operation `getBudgetYear`.

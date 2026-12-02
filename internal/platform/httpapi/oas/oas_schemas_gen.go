@@ -719,6 +719,634 @@ func (s *BearerAuth) SetRoles(val []string) {
 	s.Roles = val
 }
 
+// A root Category's plan: its changes, sorted by month, and its month overrides. An empty plan is no
+// Budget.
+// Ref: #/components/schemas/Budget
+type Budget struct {
+	// The root Category the Budget belongs to.
+	CategoryID uuid.UUID `json:"category_id"`
+	// Every change, by month; each applies until the next.
+	Changes []BudgetChange `json:"changes"`
+	// The month overrides, by month.
+	Overrides []BudgetOverride `json:"overrides"`
+}
+
+// GetCategoryID returns the value of CategoryID.
+func (s *Budget) GetCategoryID() uuid.UUID {
+	return s.CategoryID
+}
+
+// GetChanges returns the value of Changes.
+func (s *Budget) GetChanges() []BudgetChange {
+	return s.Changes
+}
+
+// GetOverrides returns the value of Overrides.
+func (s *Budget) GetOverrides() []BudgetOverride {
+	return s.Overrides
+}
+
+// SetCategoryID sets the value of CategoryID.
+func (s *Budget) SetCategoryID(val uuid.UUID) {
+	s.CategoryID = val
+}
+
+// SetChanges sets the value of Changes.
+func (s *Budget) SetChanges(val []BudgetChange) {
+	s.Changes = val
+}
+
+// SetOverrides sets the value of Overrides.
+func (s *Budget) SetOverrides(val []BudgetOverride) {
+	s.Overrides = val
+}
+
+func (*Budget) getBudgetRes() {}
+
+// A recurring amount from a month on, until the next later change; a change without `amount` ends the
+// Budget from that month.
+// Ref: #/components/schemas/BudgetChange
+type BudgetChange struct {
+	FromMonth MonthText    `json:"from_month"`
+	Period    BudgetPeriod `json:"period"`
+	Amount    OptMoney     `json:"amount"`
+}
+
+// GetFromMonth returns the value of FromMonth.
+func (s *BudgetChange) GetFromMonth() MonthText {
+	return s.FromMonth
+}
+
+// GetPeriod returns the value of Period.
+func (s *BudgetChange) GetPeriod() BudgetPeriod {
+	return s.Period
+}
+
+// GetAmount returns the value of Amount.
+func (s *BudgetChange) GetAmount() OptMoney {
+	return s.Amount
+}
+
+// SetFromMonth sets the value of FromMonth.
+func (s *BudgetChange) SetFromMonth(val MonthText) {
+	s.FromMonth = val
+}
+
+// SetPeriod sets the value of Period.
+func (s *BudgetChange) SetPeriod(val BudgetPeriod) {
+	s.Period = val
+}
+
+// SetAmount sets the value of Amount.
+func (s *BudgetChange) SetAmount(val OptMoney) {
+	s.Amount = val
+}
+
+// A Budget as a change left it.
+// Ref: #/components/schemas/BudgetChanged
+type BudgetChanged struct {
+	Budget Budget `json:"budget"`
+	// The month overrides the change dropped, by month.
+	DroppedOverrides []BudgetOverride `json:"dropped_overrides"`
+}
+
+// GetBudget returns the value of Budget.
+func (s *BudgetChanged) GetBudget() Budget {
+	return s.Budget
+}
+
+// GetDroppedOverrides returns the value of DroppedOverrides.
+func (s *BudgetChanged) GetDroppedOverrides() []BudgetOverride {
+	return s.DroppedOverrides
+}
+
+// SetBudget sets the value of Budget.
+func (s *BudgetChanged) SetBudget(val Budget) {
+	s.Budget = val
+}
+
+// SetDroppedOverrides sets the value of DroppedOverrides.
+func (s *BudgetChanged) SetDroppedOverrides(val []BudgetOverride) {
+	s.DroppedOverrides = val
+}
+
+func (*BudgetChanged) changeBudgetRes() {}
+
+// A month's Budgets against its actuals, in the Base currency. `planned_net` and `actual_net` are
+// money in less money out, counting monthly plans only: yearly roots are left out of both.
+// Ref: #/components/schemas/BudgetMonth
+type BudgetMonth struct {
+	Month         MonthText    `json:"month"`
+	Currency      CurrencyCode `json:"currency"`
+	Income        BudgetSide   `json:"income"`
+	Expense       BudgetSide   `json:"expense"`
+	PlannedNet    Money        `json:"planned_net"`
+	ActualNet     Money        `json:"actual_net"`
+	Uncategorised MoneyFlow    `json:"uncategorised"`
+	// Per currency, by code; only currencies with money in or out.
+	NotConverted []NotConverted `json:"not_converted"`
+}
+
+// GetMonth returns the value of Month.
+func (s *BudgetMonth) GetMonth() MonthText {
+	return s.Month
+}
+
+// GetCurrency returns the value of Currency.
+func (s *BudgetMonth) GetCurrency() CurrencyCode {
+	return s.Currency
+}
+
+// GetIncome returns the value of Income.
+func (s *BudgetMonth) GetIncome() BudgetSide {
+	return s.Income
+}
+
+// GetExpense returns the value of Expense.
+func (s *BudgetMonth) GetExpense() BudgetSide {
+	return s.Expense
+}
+
+// GetPlannedNet returns the value of PlannedNet.
+func (s *BudgetMonth) GetPlannedNet() Money {
+	return s.PlannedNet
+}
+
+// GetActualNet returns the value of ActualNet.
+func (s *BudgetMonth) GetActualNet() Money {
+	return s.ActualNet
+}
+
+// GetUncategorised returns the value of Uncategorised.
+func (s *BudgetMonth) GetUncategorised() MoneyFlow {
+	return s.Uncategorised
+}
+
+// GetNotConverted returns the value of NotConverted.
+func (s *BudgetMonth) GetNotConverted() []NotConverted {
+	return s.NotConverted
+}
+
+// SetMonth sets the value of Month.
+func (s *BudgetMonth) SetMonth(val MonthText) {
+	s.Month = val
+}
+
+// SetCurrency sets the value of Currency.
+func (s *BudgetMonth) SetCurrency(val CurrencyCode) {
+	s.Currency = val
+}
+
+// SetIncome sets the value of Income.
+func (s *BudgetMonth) SetIncome(val BudgetSide) {
+	s.Income = val
+}
+
+// SetExpense sets the value of Expense.
+func (s *BudgetMonth) SetExpense(val BudgetSide) {
+	s.Expense = val
+}
+
+// SetPlannedNet sets the value of PlannedNet.
+func (s *BudgetMonth) SetPlannedNet(val Money) {
+	s.PlannedNet = val
+}
+
+// SetActualNet sets the value of ActualNet.
+func (s *BudgetMonth) SetActualNet(val Money) {
+	s.ActualNet = val
+}
+
+// SetUncategorised sets the value of Uncategorised.
+func (s *BudgetMonth) SetUncategorised(val MoneyFlow) {
+	s.Uncategorised = val
+}
+
+// SetNotConverted sets the value of NotConverted.
+func (s *BudgetMonth) SetNotConverted(val []NotConverted) {
+	s.NotConverted = val
+}
+
+func (*BudgetMonth) getBudgetMonthRes() {}
+
+// A sub-Category in a view, with the actual of its whole sub-tree.
+// Ref: #/components/schemas/BudgetNode
+type BudgetNode struct {
+	// The sub-Category.
+	CategoryID uuid.UUID `json:"category_id"`
+	// Its name.
+	Name   string `json:"name"`
+	Actual Money  `json:"actual"`
+	// Its sub-Categories that had activity, by name.
+	Children []BudgetNode `json:"children"`
+}
+
+// GetCategoryID returns the value of CategoryID.
+func (s *BudgetNode) GetCategoryID() uuid.UUID {
+	return s.CategoryID
+}
+
+// GetName returns the value of Name.
+func (s *BudgetNode) GetName() string {
+	return s.Name
+}
+
+// GetActual returns the value of Actual.
+func (s *BudgetNode) GetActual() Money {
+	return s.Actual
+}
+
+// GetChildren returns the value of Children.
+func (s *BudgetNode) GetChildren() []BudgetNode {
+	return s.Children
+}
+
+// SetCategoryID sets the value of CategoryID.
+func (s *BudgetNode) SetCategoryID(val uuid.UUID) {
+	s.CategoryID = val
+}
+
+// SetName sets the value of Name.
+func (s *BudgetNode) SetName(val string) {
+	s.Name = val
+}
+
+// SetActual sets the value of Actual.
+func (s *BudgetNode) SetActual(val Money) {
+	s.Actual = val
+}
+
+// SetChildren sets the value of Children.
+func (s *BudgetNode) SetChildren(val []BudgetNode) {
+	s.Children = val
+}
+
+// A monthly Budget's amount for one month, which wins over its recurring amount.
+// Ref: #/components/schemas/BudgetOverride
+type BudgetOverride struct {
+	Month  MonthText `json:"month"`
+	Amount Money     `json:"amount"`
+}
+
+// GetMonth returns the value of Month.
+func (s *BudgetOverride) GetMonth() MonthText {
+	return s.Month
+}
+
+// GetAmount returns the value of Amount.
+func (s *BudgetOverride) GetAmount() Money {
+	return s.Amount
+}
+
+// SetMonth sets the value of Month.
+func (s *BudgetOverride) SetMonth(val MonthText) {
+	s.Month = val
+}
+
+// SetAmount sets the value of Amount.
+func (s *BudgetOverride) SetAmount(val Money) {
+	s.Amount = val
+}
+
+// A page of a Household's Budgets.
+// Ref: #/components/schemas/BudgetPage
+type BudgetPage struct {
+	// The Budgets on this page.
+	Items []Budget `json:"items"`
+	// The cursor of the next page; absent on the last page.
+	NextCursor OptString `json:"next_cursor"`
+}
+
+// GetItems returns the value of Items.
+func (s *BudgetPage) GetItems() []Budget {
+	return s.Items
+}
+
+// GetNextCursor returns the value of NextCursor.
+func (s *BudgetPage) GetNextCursor() OptString {
+	return s.NextCursor
+}
+
+// SetItems sets the value of Items.
+func (s *BudgetPage) SetItems(val []Budget) {
+	s.Items = val
+}
+
+// SetNextCursor sets the value of NextCursor.
+func (s *BudgetPage) SetNextCursor(val OptString) {
+	s.NextCursor = val
+}
+
+func (*BudgetPage) listBudgetsRes() {}
+
+type BudgetPeriod string
+
+// Problem details (RFC 9457) of a Budget command that is refused. A refused Budget
+// (`/problems/invalid-budget`) says why in `reason`.
+// Ref: #/components/schemas/BudgetProblem
+type BudgetProblem struct {
+	// Identifies the problem type.
+	Type string `json:"type"`
+	// A short, human-readable summary of the problem type.
+	Title string `json:"title"`
+	// The HTTP status code.
+	Status int32 `json:"status"`
+	// A human-readable explanation of this occurrence.
+	Detail OptString `json:"detail"`
+	// Why the Budget is refused. `NOT_A_ROOT_CATEGORY`: the Category is a sub-Category. `NEGATIVE_AMOUNT`:
+	// an amount below zero. `INVALID_AMOUNT`: an amount in another currency than the Base currency, or
+	// with more than its decimal places. `NOT_FROM_JANUARY`: a `YEARLY` change, or one switching period,
+	// that doesn't start in a January. `NOT_MONTHLY`: an override for a month whose Budget isn't monthly.
+	Reason OptString `json:"reason"`
+}
+
+// GetType returns the value of Type.
+func (s *BudgetProblem) GetType() string {
+	return s.Type
+}
+
+// GetTitle returns the value of Title.
+func (s *BudgetProblem) GetTitle() string {
+	return s.Title
+}
+
+// GetStatus returns the value of Status.
+func (s *BudgetProblem) GetStatus() int32 {
+	return s.Status
+}
+
+// GetDetail returns the value of Detail.
+func (s *BudgetProblem) GetDetail() OptString {
+	return s.Detail
+}
+
+// GetReason returns the value of Reason.
+func (s *BudgetProblem) GetReason() OptString {
+	return s.Reason
+}
+
+// SetType sets the value of Type.
+func (s *BudgetProblem) SetType(val string) {
+	s.Type = val
+}
+
+// SetTitle sets the value of Title.
+func (s *BudgetProblem) SetTitle(val string) {
+	s.Title = val
+}
+
+// SetStatus sets the value of Status.
+func (s *BudgetProblem) SetStatus(val int32) {
+	s.Status = val
+}
+
+// SetDetail sets the value of Detail.
+func (s *BudgetProblem) SetDetail(val OptString) {
+	s.Detail = val
+}
+
+// SetReason sets the value of Reason.
+func (s *BudgetProblem) SetReason(val OptString) {
+	s.Reason = val
+}
+
+func (*BudgetProblem) changeBudgetRes() {}
+
+// A root Category in a view: its Budget for the period, if any, and the actual of its whole sub-tree.
+// Ref: #/components/schemas/BudgetRoot
+type BudgetRoot struct {
+	// The root Category.
+	CategoryID uuid.UUID `json:"category_id"`
+	// Its name.
+	Name string `json:"name"`
+	// The period of its Budget in force, `MONTHLY` or `YEARLY`; null without one.
+	Period  NilString `json:"period"`
+	Planned OptMoney  `json:"planned"`
+	// Whether `planned` is a month override.
+	Overridden bool     `json:"overridden"`
+	Actual     Money    `json:"actual"`
+	Remaining  OptMoney `json:"remaining"`
+	// Its sub-Categories that had activity, by name.
+	Children []BudgetNode `json:"children"`
+}
+
+// GetCategoryID returns the value of CategoryID.
+func (s *BudgetRoot) GetCategoryID() uuid.UUID {
+	return s.CategoryID
+}
+
+// GetName returns the value of Name.
+func (s *BudgetRoot) GetName() string {
+	return s.Name
+}
+
+// GetPeriod returns the value of Period.
+func (s *BudgetRoot) GetPeriod() NilString {
+	return s.Period
+}
+
+// GetPlanned returns the value of Planned.
+func (s *BudgetRoot) GetPlanned() OptMoney {
+	return s.Planned
+}
+
+// GetOverridden returns the value of Overridden.
+func (s *BudgetRoot) GetOverridden() bool {
+	return s.Overridden
+}
+
+// GetActual returns the value of Actual.
+func (s *BudgetRoot) GetActual() Money {
+	return s.Actual
+}
+
+// GetRemaining returns the value of Remaining.
+func (s *BudgetRoot) GetRemaining() OptMoney {
+	return s.Remaining
+}
+
+// GetChildren returns the value of Children.
+func (s *BudgetRoot) GetChildren() []BudgetNode {
+	return s.Children
+}
+
+// SetCategoryID sets the value of CategoryID.
+func (s *BudgetRoot) SetCategoryID(val uuid.UUID) {
+	s.CategoryID = val
+}
+
+// SetName sets the value of Name.
+func (s *BudgetRoot) SetName(val string) {
+	s.Name = val
+}
+
+// SetPeriod sets the value of Period.
+func (s *BudgetRoot) SetPeriod(val NilString) {
+	s.Period = val
+}
+
+// SetPlanned sets the value of Planned.
+func (s *BudgetRoot) SetPlanned(val OptMoney) {
+	s.Planned = val
+}
+
+// SetOverridden sets the value of Overridden.
+func (s *BudgetRoot) SetOverridden(val bool) {
+	s.Overridden = val
+}
+
+// SetActual sets the value of Actual.
+func (s *BudgetRoot) SetActual(val Money) {
+	s.Actual = val
+}
+
+// SetRemaining sets the value of Remaining.
+func (s *BudgetRoot) SetRemaining(val OptMoney) {
+	s.Remaining = val
+}
+
+// SetChildren sets the value of Children.
+func (s *BudgetRoot) SetChildren(val []BudgetNode) {
+	s.Children = val
+}
+
+// The Income or the Expense half of a view.
+// Ref: #/components/schemas/BudgetSide
+type BudgetSide struct {
+	PlannedTotal Money `json:"planned_total"`
+	ActualTotal  Money `json:"actual_total"`
+	// The roots with a Budget or activity in the period, by name.
+	Categories []BudgetRoot `json:"categories"`
+}
+
+// GetPlannedTotal returns the value of PlannedTotal.
+func (s *BudgetSide) GetPlannedTotal() Money {
+	return s.PlannedTotal
+}
+
+// GetActualTotal returns the value of ActualTotal.
+func (s *BudgetSide) GetActualTotal() Money {
+	return s.ActualTotal
+}
+
+// GetCategories returns the value of Categories.
+func (s *BudgetSide) GetCategories() []BudgetRoot {
+	return s.Categories
+}
+
+// SetPlannedTotal sets the value of PlannedTotal.
+func (s *BudgetSide) SetPlannedTotal(val Money) {
+	s.PlannedTotal = val
+}
+
+// SetActualTotal sets the value of ActualTotal.
+func (s *BudgetSide) SetActualTotal(val Money) {
+	s.ActualTotal = val
+}
+
+// SetCategories sets the value of Categories.
+func (s *BudgetSide) SetCategories(val []BudgetRoot) {
+	s.Categories = val
+}
+
+// A year's Budgets against its actuals, in the Base currency. `planned_net` and `actual_net` are money
+// in less money out, monthly and yearly roots alike.
+// Ref: #/components/schemas/BudgetYear
+type BudgetYear struct {
+	// The year.
+	Year          int32        `json:"year"`
+	Currency      CurrencyCode `json:"currency"`
+	Income        BudgetSide   `json:"income"`
+	Expense       BudgetSide   `json:"expense"`
+	PlannedNet    Money        `json:"planned_net"`
+	ActualNet     Money        `json:"actual_net"`
+	Uncategorised MoneyFlow    `json:"uncategorised"`
+	// Per currency, by code; only currencies with money in or out.
+	NotConverted []NotConverted `json:"not_converted"`
+}
+
+// GetYear returns the value of Year.
+func (s *BudgetYear) GetYear() int32 {
+	return s.Year
+}
+
+// GetCurrency returns the value of Currency.
+func (s *BudgetYear) GetCurrency() CurrencyCode {
+	return s.Currency
+}
+
+// GetIncome returns the value of Income.
+func (s *BudgetYear) GetIncome() BudgetSide {
+	return s.Income
+}
+
+// GetExpense returns the value of Expense.
+func (s *BudgetYear) GetExpense() BudgetSide {
+	return s.Expense
+}
+
+// GetPlannedNet returns the value of PlannedNet.
+func (s *BudgetYear) GetPlannedNet() Money {
+	return s.PlannedNet
+}
+
+// GetActualNet returns the value of ActualNet.
+func (s *BudgetYear) GetActualNet() Money {
+	return s.ActualNet
+}
+
+// GetUncategorised returns the value of Uncategorised.
+func (s *BudgetYear) GetUncategorised() MoneyFlow {
+	return s.Uncategorised
+}
+
+// GetNotConverted returns the value of NotConverted.
+func (s *BudgetYear) GetNotConverted() []NotConverted {
+	return s.NotConverted
+}
+
+// SetYear sets the value of Year.
+func (s *BudgetYear) SetYear(val int32) {
+	s.Year = val
+}
+
+// SetCurrency sets the value of Currency.
+func (s *BudgetYear) SetCurrency(val CurrencyCode) {
+	s.Currency = val
+}
+
+// SetIncome sets the value of Income.
+func (s *BudgetYear) SetIncome(val BudgetSide) {
+	s.Income = val
+}
+
+// SetExpense sets the value of Expense.
+func (s *BudgetYear) SetExpense(val BudgetSide) {
+	s.Expense = val
+}
+
+// SetPlannedNet sets the value of PlannedNet.
+func (s *BudgetYear) SetPlannedNet(val Money) {
+	s.PlannedNet = val
+}
+
+// SetActualNet sets the value of ActualNet.
+func (s *BudgetYear) SetActualNet(val Money) {
+	s.ActualNet = val
+}
+
+// SetUncategorised sets the value of Uncategorised.
+func (s *BudgetYear) SetUncategorised(val MoneyFlow) {
+	s.Uncategorised = val
+}
+
+// SetNotConverted sets the value of NotConverted.
+func (s *BudgetYear) SetNotConverted(val []NotConverted) {
+	s.NotConverted = val
+}
+
+func (*BudgetYear) getBudgetYearRes() {}
+
 // A Transaction on a cash Account. Its other side is `category_id`, or `counterpart_account_id` for a
 // Transfer leg, never both; neither leaves it in Uncategorised.
 // Ref: #/components/schemas/CashTransactionCreation
@@ -1093,6 +1721,18 @@ func (*ChangeAccountUnauthorized) changeAccountRes() {}
 type ChangeAccountUnprocessableEntity Problem
 
 func (*ChangeAccountUnprocessableEntity) changeAccountRes() {}
+
+type ChangeBudgetBadRequest Problem
+
+func (*ChangeBudgetBadRequest) changeBudgetRes() {}
+
+type ChangeBudgetNotFound Problem
+
+func (*ChangeBudgetNotFound) changeBudgetRes() {}
+
+type ChangeBudgetUnauthorized Problem
+
+func (*ChangeBudgetUnauthorized) changeBudgetRes() {}
 
 type ChangeCategoryConflict Problem
 
@@ -1971,6 +2611,38 @@ type GetAccountUnauthorized Problem
 
 func (*GetAccountUnauthorized) getAccountRes() {}
 
+type GetBudgetMonthBadRequest Problem
+
+func (*GetBudgetMonthBadRequest) getBudgetMonthRes() {}
+
+type GetBudgetMonthNotFound Problem
+
+func (*GetBudgetMonthNotFound) getBudgetMonthRes() {}
+
+type GetBudgetMonthUnauthorized Problem
+
+func (*GetBudgetMonthUnauthorized) getBudgetMonthRes() {}
+
+type GetBudgetNotFound Problem
+
+func (*GetBudgetNotFound) getBudgetRes() {}
+
+type GetBudgetUnauthorized Problem
+
+func (*GetBudgetUnauthorized) getBudgetRes() {}
+
+type GetBudgetYearBadRequest Problem
+
+func (*GetBudgetYearBadRequest) getBudgetYearRes() {}
+
+type GetBudgetYearNotFound Problem
+
+func (*GetBudgetYearNotFound) getBudgetYearRes() {}
+
+type GetBudgetYearUnauthorized Problem
+
+func (*GetBudgetYearUnauthorized) getBudgetYearRes() {}
+
 type GetHouseholdNotFound Problem
 
 func (*GetHouseholdNotFound) getHouseholdRes() {}
@@ -2549,6 +3221,18 @@ type ListAccountsUnauthorized Problem
 
 func (*ListAccountsUnauthorized) listAccountsRes() {}
 
+type ListBudgetsBadRequest Problem
+
+func (*ListBudgetsBadRequest) listBudgetsRes() {}
+
+type ListBudgetsNotFound Problem
+
+func (*ListBudgetsNotFound) listBudgetsRes() {}
+
+type ListBudgetsUnauthorized Problem
+
+func (*ListBudgetsUnauthorized) listBudgetsRes() {}
+
 type ListCategoriesNotFound Problem
 
 func (*ListCategoriesNotFound) listCategoriesRes() {}
@@ -2932,6 +3616,33 @@ func (s *Money) SetAmount(val amount.Amount) {
 // SetCurrency sets the value of Currency.
 func (s *Money) SetCurrency(val CurrencyCode) {
 	s.Currency = val
+}
+
+// Money in and money out, both as positive amounts.
+// Ref: #/components/schemas/MoneyFlow
+type MoneyFlow struct {
+	MoneyIn  Money `json:"money_in"`
+	MoneyOut Money `json:"money_out"`
+}
+
+// GetMoneyIn returns the value of MoneyIn.
+func (s *MoneyFlow) GetMoneyIn() Money {
+	return s.MoneyIn
+}
+
+// GetMoneyOut returns the value of MoneyOut.
+func (s *MoneyFlow) GetMoneyOut() Money {
+	return s.MoneyOut
+}
+
+// SetMoneyIn sets the value of MoneyIn.
+func (s *MoneyFlow) SetMoneyIn(val Money) {
+	s.MoneyIn = val
+}
+
+// SetMoneyOut sets the value of MoneyOut.
+func (s *MoneyFlow) SetMoneyOut(val Money) {
+	s.MoneyOut = val
 }
 
 // Problem details (RFC 9457) of a refused Month close. `reasons` lists every failed condition, each
@@ -3319,6 +4030,91 @@ func (s *MonthReopenProblem) SetAccepted(val OptInt32) {
 }
 
 func (*MonthReopenProblem) reopenAccountMonthRes() {}
+
+type MonthText string
+
+// NewNilString returns new NilString with value set to v.
+func NewNilString(v string) NilString {
+	return NilString{
+		Value: v,
+	}
+}
+
+// NilString is nullable string.
+type NilString struct {
+	Value string
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilString) SetTo(v string) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilString) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilString) SetToNull() {
+	o.Null = true
+	var v string
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilString) Get() (v string, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilString) Or(d string) string {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// Money in and out left out of a view because it was in this currency.
+// Ref: #/components/schemas/NotConverted
+type NotConverted struct {
+	Currency CurrencyCode `json:"currency"`
+	MoneyIn  Money        `json:"money_in"`
+	MoneyOut Money        `json:"money_out"`
+}
+
+// GetCurrency returns the value of Currency.
+func (s *NotConverted) GetCurrency() CurrencyCode {
+	return s.Currency
+}
+
+// GetMoneyIn returns the value of MoneyIn.
+func (s *NotConverted) GetMoneyIn() Money {
+	return s.MoneyIn
+}
+
+// GetMoneyOut returns the value of MoneyOut.
+func (s *NotConverted) GetMoneyOut() Money {
+	return s.MoneyOut
+}
+
+// SetCurrency sets the value of Currency.
+func (s *NotConverted) SetCurrency(val CurrencyCode) {
+	s.Currency = val
+}
+
+// SetMoneyIn sets the value of MoneyIn.
+func (s *NotConverted) SetMoneyIn(val Money) {
+	s.MoneyIn = val
+}
+
+// SetMoneyOut sets the value of MoneyOut.
+func (s *NotConverted) SetMoneyOut(val Money) {
+	s.MoneyOut = val
+}
 
 // A Household-level message every member sees, with read state per User. A
 // `SUSPECTED_DUPLICATES_FOUND` one links to the Statement import whose Suspected duplicates wait to be

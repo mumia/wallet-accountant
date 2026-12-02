@@ -112,7 +112,8 @@ func (CategoryReader) LockTree(ctx context.Context, tx *eventstore.Tx) error {
 // Categories implements app.CategoryReader. Siblings are sorted by name,
 // ignoring case, then by ID (UUIDv7: the order they were created).
 func (CategoryReader) Categories(ctx context.Context, tx *eventstore.Tx) ([]app.Category, error) {
-	rows, err := tx.Query(ctx, `SELECT id, name, kind, COALESCE(parent_id, '00000000-0000-0000-0000-000000000000')
+	rows, err := tx.Query(ctx, `SELECT id, name, kind, COALESCE(parent_id, '00000000-0000-0000-0000-000000000000'),
+			COALESCE(internal_role, '')
 		FROM categories WHERE household_id = $1 ORDER BY lower(name), id`, tx.HouseholdID())
 	if err != nil {
 		return nil, fmt.Errorf("list categories: %w", err)
@@ -120,7 +121,7 @@ func (CategoryReader) Categories(ctx context.Context, tx *eventstore.Tx) ([]app.
 
 	list, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (app.Category, error) {
 		var c app.Category
-		err := r.Scan(&c.ID, &c.Name, &c.Kind, &c.ParentID)
+		err := r.Scan(&c.ID, &c.Name, &c.Kind, &c.ParentID, &c.InternalRole)
 
 		return c, err //nolint:wrapcheck // wrapped below
 	})

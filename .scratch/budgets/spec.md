@@ -229,3 +229,25 @@ Ticket 05:
   - **One spec** (Q29).
   - **New glossary terms:** Occurrence, Skipped, Scheduled Transfer.
   - **Later candidates:** the Budget remainder in the Household Forecast (Q9), changing a single occurrence, and partial payments.
+
+## Comments
+
+### 2026-12-02, ticket 01
+
+- **The Budget stream can't be keyed by the Category's raw ID.** The event store's `UNIQUE (subject, streamversion)` spans every stream type, and the Category's own `ledger.category` stream already has that ID, so the first `budget.changed` collided with it. The Budget stream's ID is now a name-based UUID (v5) of the Category's ID (`app.BudgetStreamID`): still one stream per root Category, found from its ID, never colliding. `budget.changed` carries `categoryid`, so the fold (and a rebuild) knows its Category, and the `budgets` table is keyed by `stream_id` with a unique `category_id`. Ticket 04's `budget.merged` and `budget.mergedaway` go to the streams derived from the root's and the moved Category's IDs.
+- **Read this way while building it**; challenge any of them here:
+  - **`actual_net`** leaves yearly roots out, as `planned_net` does, and counts unbudgeted roots (their money is real). In ticket 01 it is simply income actuals less expense actuals.
+  - **`not_converted`** adds up Income, Expense and Uncategorised rows in other currencies. Transfer legs and Opening balances are left out there too.
+  - **Money in and out** (`uncategorised`, `not_converted`) net each Transaction with its reversal first, so a reversed row is neither money in nor out. Each `budget_actual_postings` row keeps `original_transaction_id` for that. A Category's actual is the plain sum, which comes to the same.
+  - **"Activity"**, which puts an unbudgeted root or a sub-Category in a view, means some Transaction in its sub-tree didn't net to zero with its reversal.
+  - **A `YEARLY` change, and an unknown `period`, are 400** until ticket 02. The contract already lists `YEARLY` and every `invalid-budget` reason, so ticket 02 changes no shape.
+
+### 2026-12-02, ticket 02
+
+- **Read this way while building it**; challenge any of them here:
+  - **`NOT_FROM_JANUARY`** is checked on the plan the change leaves, not just the change itself. So ending a yearly Budget (with either period) must also be from a January, and a change from a January is refused when it would leave a later change switching period mid-year (e.g. `YEARLY` from 2027-01 over a plan that has a `MONTHLY` change from 2027-07). That's what keeps a year from mixing the two kinds.
+  - **The year view's nets** (`planned_net`, `actual_net`) count monthly and yearly roots alike: the month view leaves yearly roots out only because a month never plans them.
+  - **The year view's `period`** is the period of the Budget in force in any month of the year (a year never has both). A monthly Budget that starts or ends mid-year is `MONTHLY`, and its `planned` adds up only the months it covers.
+  - **"`actual` covers the year so far"** is every booked row dated in the year, with no cut-off at today. A cash Transaction can't be dated after today and statements report the past, so in practice that is the year so far.
+  - **`BudgetYear.year`** is an integer (`2027`), and the path parameter is written YYYY.
+  - **`overridden` in the year view** is always false for now. Ticket 03 should decide whether it means "some month of the year has an override".

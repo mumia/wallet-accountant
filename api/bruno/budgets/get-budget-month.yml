@@ -1,0 +1,36 @@
+info:
+  name: A month's Budgets against its actuals
+  type: http
+  seq: 4
+http:
+  method: GET
+  url: '{{baseUrl}}/households/:household_id/budget-months/:month'
+  params:
+    - name: household_id
+      value: '{{household_id}}'
+      type: path
+      description: The Household's ID
+    - name: month
+      value: '{{month}}'
+      type: path
+      description: The month, written YYYY-MM
+  auth: inherit
+docs: |-
+  The month's Income and Expense roots: every root Category with a
+  Budget in force in the month or with activity in it, by name. Each
+  shows what was planned (monthly Budgets only; a yearly root shows
+  its actual alone), the actual and what remains, with the actuals of
+  its sub-Categories that had activity. Actuals count booked
+  Transactions by Transaction date, rolled up under the Category tree
+  as it stands now, so a moved Category's past actuals count under its
+  new root. Transfer legs and Opening balances never count, and a
+  reversal cancels its original. An Expense actual is money out, shown
+  as a positive amount; an Income actual is money in.
+
+  `uncategorised` is the month's money in and out still in
+  Uncategorised, in the Base currency: the actuals aren't final until
+  it is zero. `not_converted` is the money in and out, per currency,
+  left out because it was in another currency than the Base currency
+  (Income, Expense and Uncategorised rows).
+
+  Operation `getBudgetMonth`.
