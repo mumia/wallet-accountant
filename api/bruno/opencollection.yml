@@ -56,6 +56,9 @@ request:
     - name: month
       value: 2027-01
       description: The month, written YYYY-MM
+    - name: year
+      value: "2027"
+      description: The year, written YYYY
     - name: account_id
       value: ""
       description: The Account's ID

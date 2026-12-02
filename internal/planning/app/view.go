@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/google/uuid"
 
@@ -57,10 +58,9 @@ type Side struct {
 	Categories   []Root
 }
 
-// MonthView is a month's Budgets against its actuals (budgets spec
-// "Views"). Expense actuals are money out, shown as positive amounts.
-type MonthView struct {
-	Month         domain.Month
+// View is a period's Budgets against its actuals (budgets spec "Views").
+// Expense actuals are money out, shown as positive amounts.
+type View struct {
 	Currency      sharedkernel.Currency
 	Income        Side
 	Expense       Side
@@ -70,10 +70,45 @@ type MonthView struct {
 	NotConverted  []CurrencyFlow
 }
 
+// MonthView is a month's view. Its nets count monthly plans only.
+type MonthView struct {
+	Month domain.Month
+	View
+}
+
+// YearView is a year's view: monthly and yearly plans alike, against the
+// year's actuals.
+type YearView struct {
+	Year domain.Year
+	View
+}
+
 // Month returns the month view, rolled up under the Category tree as it
 // stands now.
 func (b *Budgets) Month(ctx context.Context, household uuid.UUID, m domain.Month) (MonthView, error) {
-	var out MonthView
+	view, err := b.view(ctx, household, m, m, monthSpan(m))
+	if err != nil {
+		return MonthView{}, fmt.Errorf("budget month %s: %w", m, err)
+	}
+
+	return MonthView{Month: m, View: view}, nil
+}
+
+// Year returns the year view, rolled up under the Category tree as it
+// stands now.
+func (b *Budgets) Year(ctx context.Context, household uuid.UUID, y domain.Year) (YearView, error) {
+	view, err := b.view(ctx, household, y.January(), domain.NewMonth(int(y), time.December), yearSpan(y))
+	if err != nil {
+		return YearView{}, fmt.Errorf("budget year %s: %w", y, err)
+	}
+
+	return YearView{Year: y, View: view}, nil
+}
+
+// view reads the tree, the plans and the actuals of the months from from to
+// to, and works out their view.
+func (b *Budgets) view(ctx context.Context, household uuid.UUID, from, to domain.Month, s span) (View, error) {
+	var out View
 
 	err := b.scope.InHousehold(ctx, household, func(ctx context.Context, tx *eventstore.Tx, _ uuid.UUID) error {
 		categories, err := b.ledger.Categories(ctx, tx)
@@ -91,26 +126,65 @@ func (b *Budgets) Month(ctx context.Context, household uuid.UUID, m domain.Month
 			return err //nolint:wrapcheck // the adapter's error
 		}
 
-		sums, err := b.actuals.Sums(ctx, tx, m, m)
+		sums, err := b.actuals.Sums(ctx, tx, from, to)
 		if err != nil {
 			return err //nolint:wrapcheck // the adapter's error
 		}
 
-		out = monthView(m, base, categories, budgets, sums)
+		out = s.view(base, categories, budgets, sums)
 
 		return nil
 	})
 	if err != nil {
-		return MonthView{}, fmt.Errorf("budget month %s: %w", m, err)
+		return View{}, err //nolint:wrapcheck // wrapped by the caller
 	}
 
 	return out, nil
+}
+
+// span is what a view needs to know of its period: a plan's period and
+// amount for it, and whether its nets leave yearly roots out.
+type span struct {
+	period          func(domain.Plan) (domain.Period, bool)
+	planned         func(domain.Plan) (sharedkernel.Decimal, bool)
+	netsMonthlyOnly bool
+}
+
+// monthSpan plans monthly Budgets only: a month never plans a yearly one,
+// so the nets leave yearly roots out.
+func monthSpan(m domain.Month) span {
+	return span{
+		period:          func(p domain.Plan) (domain.Period, bool) { return p.PeriodIn(m) },
+		planned:         func(p domain.Plan) (sharedkernel.Decimal, bool) { return p.PlannedFor(m) },
+		netsMonthlyOnly: true,
+	}
+}
+
+// yearSpan plans monthly and yearly Budgets alike.
+func yearSpan(y domain.Year) span {
+	return span{
+		period:  func(p domain.Plan) (domain.Period, bool) { return p.PeriodInYear(y) },
+		planned: func(p domain.Plan) (sharedkernel.Decimal, bool) { return p.PlannedForYear(y) },
+	}
 }
 
 // monthView works out the month view from the tree, the plans and the
 // month's actuals.
 func monthView(m domain.Month, base sharedkernel.Currency, categories []Category, budgets []Budget, sums []ActualSum,
 ) MonthView {
+	return MonthView{Month: m, View: monthSpan(m).view(base, categories, budgets, sums)}
+}
+
+// yearView works out the year view from the tree, the plans and the year's
+// actuals.
+func yearView(y domain.Year, base sharedkernel.Currency, categories []Category, budgets []Budget, sums []ActualSum,
+) YearView {
+	return YearView{Year: y, View: yearSpan(y).view(base, categories, budgets, sums)}
+}
+
+// view works out the view from the tree, the plans and the period's
+// actuals.
+func (s span) view(base sharedkernel.Currency, categories []Category, budgets []Budget, sums []ActualSum) View {
 	t := newTree(categories, base, sums)
 
 	plans := make(map[uuid.UUID]domain.Plan, len(budgets))
@@ -118,7 +192,7 @@ func monthView(m domain.Month, base sharedkernel.Currency, categories []Category
 		plans[b.CategoryID] = b.Plan
 	}
 
-	view := MonthView{Month: m, Currency: base, Uncategorised: t.uncategorised, NotConverted: t.notConverted}
+	view := View{Currency: base, Uncategorised: t.uncategorised, NotConverted: t.notConverted}
 
 	for _, root := range t.children[uuid.Nil] {
 		var side *Side
@@ -133,7 +207,7 @@ func monthView(m domain.Month, base sharedkernel.Currency, categories []Category
 		}
 
 		plan := plans[root.ID]
-		period, budgeted := plan.PeriodIn(m)
+		period, budgeted := s.period(plan)
 
 		if !budgeted && !t.active(root.ID) {
 			continue
@@ -141,7 +215,7 @@ func monthView(m domain.Month, base sharedkernel.Currency, categories []Category
 
 		r := Root{Node: t.node(root, root.Kind), Period: period}
 
-		if planned, ok := plan.PlannedFor(m); ok {
+		if planned, ok := s.planned(plan); ok {
 			r.Planned, r.Remaining = &planned, new(planned.Sub(r.Actual))
 			side.PlannedTotal = side.PlannedTotal.Add(planned)
 		}
@@ -149,8 +223,7 @@ func monthView(m domain.Month, base sharedkernel.Currency, categories []Category
 		side.ActualTotal = side.ActualTotal.Add(r.Actual)
 		side.Categories = append(side.Categories, r)
 
-		// The nets leave yearly roots out: a month never plans them.
-		if period != domain.Yearly {
+		if !s.netsMonthlyOnly || period != domain.Yearly {
 			view.ActualNet = view.ActualNet.Add(signed(root.Kind, r.Actual))
 		}
 	}

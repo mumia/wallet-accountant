@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"errors"
 	"fmt"
+	"iter"
 	"time"
 )
 
@@ -80,3 +81,17 @@ type Year int
 
 // January returns the year's first month.
 func (y Year) January() Month { return NewMonth(int(y), time.January) }
+
+// Months yields the year's months, January first.
+func (y Year) Months() iter.Seq[Month] {
+	return func(yield func(Month) bool) {
+		for m := time.January; m <= time.December; m++ {
+			if !yield(NewMonth(int(y), m)) {
+				return
+			}
+		}
+	}
+}
+
+// String writes the year YYYY.
+func (y Year) String() string { return fmt.Sprintf("%04d", int(y)) }

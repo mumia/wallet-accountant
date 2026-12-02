@@ -58,6 +58,7 @@ var operationRolesBearerAuth = map[string][]string{
 	GetAccountMonthOperation:            []string{},
 	GetBudgetOperation:                  []string{},
 	GetBudgetMonthOperation:             []string{},
+	GetBudgetYearOperation:              []string{},
 	GetHouseholdOperation:               []string{},
 	GetMatchOperation:                   []string{},
 	GetMeOperation:                      []string{},

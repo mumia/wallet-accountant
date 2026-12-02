@@ -134,8 +134,8 @@ func TestChangingABudgetWithItsIdempotencyKeyChangesItOnce(t *testing.T) {
 	}
 }
 
-// Every invalid-budget reason, the Internal and foreign Categories, and the
-// period ticket 02 brings (budgets spec "Validation").
+// Every invalid-budget reason, the Internal and foreign Categories, and an
+// unknown period (budgets spec "Validation").
 func TestABudgetChangeIsRefused(t *testing.T) {
 	t.Parallel()
 	app := apitest.Start(t)
@@ -156,6 +156,7 @@ func TestABudgetChangeIsRefused(t *testing.T) {
 		"another currency":      {food, map[string]any{"from_month": "2026-01", "period": "MONTHLY", "amount": map[string]any{"amount": 10, "currency": "USD"}}, "INVALID_AMOUNT"},
 		"too many decimals":     {food, monthly("2026-01", "10.001"), "INVALID_AMOUNT"},
 		"ending a sub-Category": {groceries, ending("2026-01"), "NOT_A_ROOT_CATEGORY"},
+		"yearly from a March":   {food, yearly("2026-03", "1200"), "NOT_FROM_JANUARY"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			r := f.changeBudget(t, tc.category, tc.body)
@@ -175,8 +176,6 @@ func TestABudgetChangeIsRefused(t *testing.T) {
 		AssertProblem(t, http.StatusUnprocessableEntity, "/problems/internal-category")
 	f.changeBudget(t, bobs, monthly("2026-01", "1")).
 		AssertProblem(t, http.StatusUnprocessableEntity, "/problems/invalid-category")
-	f.changeBudget(t, food, map[string]any{"from_month": "2026-01", "period": "YEARLY", "amount": eur("1200")}).
-		AssertProblem(t, http.StatusBadRequest, "about:blank")
 	f.changeBudget(t, food, map[string]any{"from_month": "2026-01", "period": "WEEKLY", "amount": eur("1")}).
 		AssertProblem(t, http.StatusBadRequest, "about:blank")
 	f.changeBudget(t, food, map[string]any{"from_month": "2026-13", "period": "MONTHLY"}).
@@ -195,7 +194,7 @@ func TestAnotherHouseholdsBudgetsAreNotFound(t *testing.T) {
 	food := alice.category(t, "Food", "EXPENSE", "")
 	alice.changed(t, food, monthly("2026-01", "1000"))
 
-	for _, path := range []string{"/budgets", "/budgets/" + food, "/budget-months/2026-01"} {
+	for _, path := range []string{"/budgets", "/budgets/" + food, "/budget-months/2026-01", "/budget-years/2026"} {
 		app.Get(t, alice.path(path), bob.token).AssertProblem(t, http.StatusNotFound, "about:blank")
 	}
 
@@ -215,5 +214,9 @@ func TestAnotherHouseholdsBudgetsAreNotFound(t *testing.T) {
 
 	if v := bob.month(t, "2026-01"); len(v.Expense.Categories) != 0 {
 		t.Errorf("bob's month = %+v, want nothing of alice's", v)
+	}
+
+	if v := bob.year(t, "2026"); len(v.Expense.Categories) != 0 {
+		t.Errorf("bob's year = %+v, want nothing of alice's", v)
 	}
 }

@@ -41,7 +41,10 @@ docs: |-
   Budget, in the Household's Base currency. A refused change gets 422:
   `/problems/invalid-budget` with a `reason`, an Internal Category
   `/problems/internal-category`, and a Category that isn't the
-  Household's `/problems/invalid-category`. A `YEARLY` change isn't
-  supported yet and gets 400, as does an unknown `period`.
+  Household's `/problems/invalid-category`. A year is either monthly
+  or yearly: a `YEARLY` change, ending a yearly Budget, or switching
+  period must start in a January, and a change can't leave a later
+  one switching period outside a January (`NOT_FROM_JANUARY`). An
+  unknown `period` gets 400.
 
   Operation `changeBudget`.

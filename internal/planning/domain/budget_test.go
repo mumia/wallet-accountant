@@ -31,6 +31,17 @@ func endFrom(from string) domain.ChangeBudget {
 	return domain.ChangeBudget{CategoryID: food, From: month(from), Period: domain.Monthly, Root: true, BaseCurrency: eur()}
 }
 
+func yearlyFrom(from, value string) domain.ChangeBudget {
+	c := changeTo(from, value)
+	c.Period = domain.Yearly
+
+	return c
+}
+
+func changedYearly(from, value string) domain.BudgetEvent {
+	return domain.BudgetChanged{CategoryID: food, From: month(from), Period: domain.Yearly, Amount: amount(value)}
+}
+
 func changed(from, value string) domain.BudgetEvent {
 	return domain.BudgetChanged{CategoryID: food, From: month(from), Period: domain.Monthly, Amount: amount(value)}
 }
@@ -112,9 +123,6 @@ func TestABudgetChangeIsRefused(t *testing.T) {
 
 	tooPrecise := changeTo("2027-01", "10.001")
 
-	yearly := changeTo("2027-01", "1200")
-	yearly.Period = domain.Yearly
-
 	unknown := changeTo("2027-01", "10")
 	unknown.Period = "WEEKLY"
 
@@ -136,7 +144,6 @@ func TestABudgetChangeIsRefused(t *testing.T) {
 		"a negative amount":            {negative, refused(domain.BudgetNegativeAmount)},
 		"another currency":             {otherCurrency, refused(domain.BudgetInvalidAmount)},
 		"more than the decimal places": {tooPrecise, refused(domain.BudgetInvalidAmount)},
-		"yearly, not yet":              {yearly, domain.ErrYearlyNotSupported},
 		"an unknown period":            {unknown, domain.ErrUnknownPeriod},
 		"no month":                     {noMonth, domain.ErrMonthRequired},
 		"no Category":                  {noCategory, domain.ErrCategoryRequired},
@@ -154,6 +161,77 @@ func TestABudgetChangeIsRefused(t *testing.T) {
 			_, err := domain.Budget.Decide(domain.Budget.Initial, tc.cmd)
 			if got, ok := errors.AsType[*domain.InvalidBudgetError](err); !ok || got.Reason != want.Reason {
 				t.Errorf("error = %v, want reason %s", err, want.Reason)
+			}
+		})
+	}
+}
+
+func TestSettingAYearlyBudget(t *testing.T) {
+	t.Parallel()
+
+	decidertest.Given(t, domain.Budget).When(yearlyFrom("2027-01", "1200")).Then(changedYearly("2027-01", "1200"))
+}
+
+// A Category switches period only from a January, and both ways
+// (budgets spec "Periods and plans").
+func TestSwitchingPeriodFromAJanuary(t *testing.T) {
+	t.Parallel()
+
+	decidertest.Given(t, domain.Budget, changed("2026-03", "100")).
+		When(yearlyFrom("2027-01", "1500")).
+		Then(changedYearly("2027-01", "1500"))
+
+	decidertest.Given(t, domain.Budget, changed("2026-03", "100"), changedYearly("2027-01", "1500")).
+		When(changeTo("2028-01", "90")).
+		Then(changed("2028-01", "90"))
+
+	// A yearly amount changes from a January too.
+	decidertest.Given(t, domain.Budget, changedYearly("2027-01", "1500")).
+		When(yearlyFrom("2029-01", "1600")).
+		Then(changedYearly("2029-01", "1600"))
+
+	// A monthly Budget starts in any month after a yearly one was ended.
+	endYearly := endFrom("2028-01")
+	endYearly.Period = domain.Yearly
+
+	decidertest.Given(t, domain.Budget, changedYearly("2027-01", "1500")).
+		When(endYearly).
+		Then(domain.BudgetChanged{CategoryID: food, From: month("2028-01"), Period: domain.Yearly})
+
+	decidertest.Given(t, domain.Budget, changedYearly("2027-01", "1500"),
+		domain.BudgetEvent(domain.BudgetChanged{CategoryID: food, From: month("2028-01"), Period: domain.Yearly})).
+		When(changeTo("2028-05", "90")).
+		Then(changed("2028-05", "90"))
+}
+
+func TestAChangeOutsideAJanuaryIsRefused(t *testing.T) {
+	t.Parallel()
+
+	endYearly := endFrom("2027-06")
+	endYearly.Period = domain.Yearly
+
+	for name, tc := range map[string]struct {
+		given []domain.BudgetEvent
+		cmd   domain.ChangeBudget
+	}{
+		"yearly from a March":           {nil, yearlyFrom("2027-03", "1200")},
+		"to yearly from a March":        {[]domain.BudgetEvent{changed("2027-01", "100")}, yearlyFrom("2027-03", "1200")},
+		"to monthly from a March":       {[]domain.BudgetEvent{changedYearly("2027-01", "1200")}, changeTo("2028-03", "100")},
+		"a yearly end from a June":      {[]domain.BudgetEvent{changedYearly("2027-01", "1200")}, endYearly},
+		"a monthly end of a yearly one": {[]domain.BudgetEvent{changedYearly("2027-01", "1200")}, endFrom("2027-06")},
+		"leaving a later monthly change switching period": {
+			[]domain.BudgetEvent{changed("2027-01", "100"), changed("2027-07", "120")},
+			yearlyFrom("2027-01", "1200"),
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			s := decidertest.Given(t, domain.Budget, tc.given...).State()
+
+			_, err := domain.Budget.Decide(s, tc.cmd)
+			if got, ok := errors.AsType[*domain.InvalidBudgetError](err); !ok || got.Reason != domain.BudgetNotFromJanuary {
+				t.Errorf("error = %v, want reason NOT_FROM_JANUARY", err)
 			}
 		})
 	}

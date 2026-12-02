@@ -928,8 +928,11 @@ paths:
         Budget, in the Household's Base currency. A refused change gets 422:
         `/problems/invalid-budget` with a `reason`, an Internal Category
         `/problems/internal-category`, and a Category that isn't the
-        Household's `/problems/invalid-category`. A `YEARLY` change isn't
-        supported yet and gets 400, as does an unknown `period`.
+        Household's `/problems/invalid-category`. A year is either monthly
+        or yearly: a `YEARLY` change, ending a yearly Budget, or switching
+        period must start in a January, and a change can't leave a later
+        one switching period outside a January (`NOT_FROM_JANUARY`). An
+        unknown `period` gets 400.
       tags:
         - Budgets
       parameters:
@@ -992,6 +995,41 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/BudgetMonth'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        default:
+          $ref: '#/components/responses/Problem'
+  /households/{household_id}/budget-years/{year}:
+    get:
+      operationId: getBudgetYear
+      summary: A year's Budgets against its actuals
+      description: |
+        The year's Income and Expense roots, in the month view's shape:
+        every root Category with a Budget in force in some month of the
+        year or with activity in it, by name. `planned` is the yearly
+        amount for a yearly root and the sum of its twelve months for a
+        monthly one, so monthly and yearly roots add up alike, in the
+        totals and the nets too. `actual` covers the year so far. Actuals
+        count as in the month view.
+
+        `uncategorised` and `not_converted` are the year's, as in the month
+        view.
+      tags:
+        - Budgets
+      parameters:
+        - $ref: '#/components/parameters/HouseholdID'
+        - $ref: '#/components/parameters/BudgetYear'
+      responses:
+        '200':
+          description: The year view
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BudgetYear'
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -2477,6 +2515,15 @@ components:
         type: string
         pattern: '^[0-9]{4}-(0[1-9]|1[0-2])$'
         example: 2027-01
+    BudgetYear:
+      name: year
+      in: path
+      required: true
+      description: The year, written YYYY
+      schema:
+        type: string
+        pattern: '^[0-9]{4}$'
+        example: '2027'
     Cursor:
       name: cursor
       in: query
@@ -5298,7 +5345,7 @@ components:
       type: string
       description: |
         How often a Budget's recurring amount applies: every month, or once
-        a year. `YEARLY` isn't supported yet.
+        a year. A yearly Budget is never split into months.
       x-extensible-enum:
         - MONTHLY
         - YEARLY
@@ -5513,6 +5560,44 @@ components:
       properties:
         month:
           $ref: '#/components/schemas/MonthText'
+        currency:
+          $ref: '#/components/schemas/CurrencyCode'
+        income:
+          $ref: '#/components/schemas/BudgetSide'
+        expense:
+          $ref: '#/components/schemas/BudgetSide'
+        planned_net:
+          $ref: '#/components/schemas/Money'
+        actual_net:
+          $ref: '#/components/schemas/Money'
+        uncategorised:
+          $ref: '#/components/schemas/MoneyFlow'
+        not_converted:
+          type: array
+          description: Per currency, by code; only currencies with money in or out
+          items:
+            $ref: '#/components/schemas/NotConverted'
+    BudgetYear:
+      type: object
+      description: |
+        A year's Budgets against its actuals, in the Base currency.
+        `planned_net` and `actual_net` are money in less money out, monthly
+        and yearly roots alike.
+      required:
+        - year
+        - currency
+        - income
+        - expense
+        - planned_net
+        - actual_net
+        - uncategorised
+        - not_converted
+      properties:
+        year:
+          type: integer
+          format: int32
+          description: The year
+          example: 2027
         currency:
           $ref: '#/components/schemas/CurrencyCode'
         income:

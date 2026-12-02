@@ -29,6 +29,10 @@ func monthly(from, value string) domain.Change {
 	return domain.Change{From: month(from), Period: domain.Monthly, Amount: amount(value)}
 }
 
+func yearly(from, value string) domain.Change {
+	return domain.Change{From: month(from), Period: domain.Yearly, Amount: amount(value)}
+}
+
 func ending(from string) domain.Change {
 	return domain.Change{From: month(from), Period: domain.Monthly}
 }
@@ -165,5 +169,99 @@ func TestTheSameChangeAgainChangesNothing(t *testing.T) {
 	// The plan it was called on stays as it was.
 	if len(p.Changes) != 2 || !p.Changes[0].Amount.Equal(*amount("1000")) {
 		t.Errorf("plan = %+v, want it untouched", p)
+	}
+}
+
+// A yearly year plans its yearly amount and no month; a monthly year plans
+// the sum of its months (budgets spec "Periods and plans").
+func TestPlannedForAYear(t *testing.T) {
+	t.Parallel()
+
+	for name, tc := range map[string]struct {
+		plan   domain.Plan
+		want   map[domain.Year]string // year → planned; "" for none
+		months map[string]string      // month → planned; "" for none
+	}{
+		"no Budget": {
+			plan: domain.Plan{},
+			want: map[domain.Year]string{2027: ""},
+		},
+		"monthly: the twelve months added up": {
+			plan: planOf(monthly("2027-01", "1000"), monthly("2027-04", "1100")),
+			want: map[domain.Year]string{2026: "", 2027: "12900", 2028: "13200"},
+		},
+		"monthly from a month: only the months planned": {
+			plan: planOf(monthly("2027-10", "100")),
+			want: map[domain.Year]string{2027: "300"},
+		},
+		"monthly, ended mid-year": {
+			plan: planOf(monthly("2027-01", "100"), ending("2027-04")),
+			want: map[domain.Year]string{2027: "300", 2028: ""},
+		},
+		"yearly": {
+			plan:   planOf(yearly("2027-01", "1200")),
+			want:   map[domain.Year]string{2026: "", 2027: "1200", 2030: "1200"},
+			months: map[string]string{"2027-01": "", "2027-12": ""},
+		},
+		"a switch to yearly and back": {
+			plan: planOf(monthly("2026-01", "100"), yearly("2027-01", "1500"), monthly("2028-01", "90")),
+			want: map[domain.Year]string{2026: "1200", 2027: "1500", 2028: "1080"},
+			months: map[string]string{
+				"2026-12": "100", "2027-01": "", "2027-06": "", "2028-01": "90",
+			},
+		},
+		"yearly, ended from a January": {
+			plan: planOf(yearly("2027-01", "1200"), domain.Change{From: month("2029-01"), Period: domain.Yearly}),
+			want: map[domain.Year]string{2028: "1200", 2029: ""},
+		},
+		"zero is a Budget": {
+			plan: planOf(yearly("2027-01", "0")),
+			want: map[domain.Year]string{2027: "0"},
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			for y, want := range tc.want {
+				got, ok := tc.plan.PlannedForYear(y)
+
+				switch {
+				case want == "" && ok:
+					t.Errorf("PlannedForYear(%s) = %s, want none", y, got)
+				case want != "" && (!ok || !got.Equal(*amount(want))):
+					t.Errorf("PlannedForYear(%s) = %s, %v; want %s", y, got, ok, want)
+				}
+			}
+
+			for m, want := range tc.months {
+				got, ok := tc.plan.PlannedFor(month(m))
+
+				switch {
+				case want == "" && ok:
+					t.Errorf("PlannedFor(%s) = %s, want none", m, got)
+				case want != "" && (!ok || !got.Equal(*amount(want))):
+					t.Errorf("PlannedFor(%s) = %s, %v; want %s", m, got, ok, want)
+				}
+			}
+		})
+	}
+}
+
+func TestPeriodInYear(t *testing.T) {
+	t.Parallel()
+
+	p := planOf(monthly("2026-10", "100"), yearly("2027-01", "1500"), ending("2028-01"), monthly("2029-07", "10"))
+
+	for y, want := range map[domain.Year]domain.Period{
+		2025: "", 2026: domain.Monthly, 2027: domain.Yearly, 2028: "", 2029: domain.Monthly,
+	} {
+		got, ok := p.PeriodInYear(y)
+		if got != want || ok != (want != "") {
+			t.Errorf("PeriodInYear(%s) = %q, %v; want %q", y, got, ok, want)
+		}
+	}
+
+	if got, ok := p.PeriodIn(month("2027-05")); !ok || got != domain.Yearly {
+		t.Errorf("PeriodIn(2027-05) = %q, %v; want YEARLY", got, ok)
 	}
 }

@@ -1249,6 +1249,104 @@ func (s *BudgetSide) SetCategories(val []BudgetRoot) {
 	s.Categories = val
 }
 
+// A year's Budgets against its actuals, in the Base currency. `planned_net` and `actual_net` are money
+// in less money out, monthly and yearly roots alike.
+// Ref: #/components/schemas/BudgetYear
+type BudgetYear struct {
+	// The year.
+	Year          int32        `json:"year"`
+	Currency      CurrencyCode `json:"currency"`
+	Income        BudgetSide   `json:"income"`
+	Expense       BudgetSide   `json:"expense"`
+	PlannedNet    Money        `json:"planned_net"`
+	ActualNet     Money        `json:"actual_net"`
+	Uncategorised MoneyFlow    `json:"uncategorised"`
+	// Per currency, by code; only currencies with money in or out.
+	NotConverted []NotConverted `json:"not_converted"`
+}
+
+// GetYear returns the value of Year.
+func (s *BudgetYear) GetYear() int32 {
+	return s.Year
+}
+
+// GetCurrency returns the value of Currency.
+func (s *BudgetYear) GetCurrency() CurrencyCode {
+	return s.Currency
+}
+
+// GetIncome returns the value of Income.
+func (s *BudgetYear) GetIncome() BudgetSide {
+	return s.Income
+}
+
+// GetExpense returns the value of Expense.
+func (s *BudgetYear) GetExpense() BudgetSide {
+	return s.Expense
+}
+
+// GetPlannedNet returns the value of PlannedNet.
+func (s *BudgetYear) GetPlannedNet() Money {
+	return s.PlannedNet
+}
+
+// GetActualNet returns the value of ActualNet.
+func (s *BudgetYear) GetActualNet() Money {
+	return s.ActualNet
+}
+
+// GetUncategorised returns the value of Uncategorised.
+func (s *BudgetYear) GetUncategorised() MoneyFlow {
+	return s.Uncategorised
+}
+
+// GetNotConverted returns the value of NotConverted.
+func (s *BudgetYear) GetNotConverted() []NotConverted {
+	return s.NotConverted
+}
+
+// SetYear sets the value of Year.
+func (s *BudgetYear) SetYear(val int32) {
+	s.Year = val
+}
+
+// SetCurrency sets the value of Currency.
+func (s *BudgetYear) SetCurrency(val CurrencyCode) {
+	s.Currency = val
+}
+
+// SetIncome sets the value of Income.
+func (s *BudgetYear) SetIncome(val BudgetSide) {
+	s.Income = val
+}
+
+// SetExpense sets the value of Expense.
+func (s *BudgetYear) SetExpense(val BudgetSide) {
+	s.Expense = val
+}
+
+// SetPlannedNet sets the value of PlannedNet.
+func (s *BudgetYear) SetPlannedNet(val Money) {
+	s.PlannedNet = val
+}
+
+// SetActualNet sets the value of ActualNet.
+func (s *BudgetYear) SetActualNet(val Money) {
+	s.ActualNet = val
+}
+
+// SetUncategorised sets the value of Uncategorised.
+func (s *BudgetYear) SetUncategorised(val MoneyFlow) {
+	s.Uncategorised = val
+}
+
+// SetNotConverted sets the value of NotConverted.
+func (s *BudgetYear) SetNotConverted(val []NotConverted) {
+	s.NotConverted = val
+}
+
+func (*BudgetYear) getBudgetYearRes() {}
+
 // A Transaction on a cash Account. Its other side is `category_id`, or `counterpart_account_id` for a
 // Transfer leg, never both; neither leaves it in Uncategorised.
 // Ref: #/components/schemas/CashTransactionCreation
@@ -2532,6 +2630,18 @@ func (*GetBudgetNotFound) getBudgetRes() {}
 type GetBudgetUnauthorized Problem
 
 func (*GetBudgetUnauthorized) getBudgetRes() {}
+
+type GetBudgetYearBadRequest Problem
+
+func (*GetBudgetYearBadRequest) getBudgetYearRes() {}
+
+type GetBudgetYearNotFound Problem
+
+func (*GetBudgetYearNotFound) getBudgetYearRes() {}
+
+type GetBudgetYearUnauthorized Problem
+
+func (*GetBudgetYearUnauthorized) getBudgetYearRes() {}
 
 type GetHouseholdNotFound Problem
 

@@ -112,6 +112,70 @@ func TestTheMonthViewRollsActualsUpToTheirRoots(t *testing.T) {
 	}
 }
 
+// A yearly root shows its actual and period in a month, but no plan, and
+// stays out of the nets; the year view adds up monthly and yearly roots
+// alike (budgets spec "Views").
+func TestYearlyRootsInTheMonthAndYearViews(t *testing.T) {
+	t.Parallel()
+
+	food, insurance, salary := uuid.New(), uuid.New(), uuid.New()
+
+	eur, _ := sharedkernel.ParseCurrency("EUR")
+	jan := domain.NewMonth(2027, 1)
+
+	categories := []Category{
+		{ID: food, Name: "Food", Kind: CategoryExpense},
+		{ID: insurance, Name: "Insurance", Kind: CategoryExpense},
+		{ID: salary, Name: "Salary", Kind: CategoryIncome},
+	}
+
+	foodPlan, _ := domain.Plan{}.With(domain.Change{From: jan, Period: domain.Monthly, Amount: new(dec("100"))})
+	foodPlan, _ = foodPlan.With(domain.Change{From: domain.NewMonth(2027, 7), Period: domain.Monthly, Amount: new(dec("110"))})
+	insurancePlan, _ := domain.Plan{}.With(domain.Change{From: jan, Period: domain.Yearly, Amount: new(dec("1200"))})
+	salaryPlan, _ := domain.Plan{}.With(domain.Change{From: jan, Period: domain.Monthly, Amount: new(dec("3000"))})
+
+	budgets := []Budget{
+		{CategoryID: food, Plan: foodPlan}, {CategoryID: insurance, Plan: insurancePlan}, {CategoryID: salary, Plan: salaryPlan},
+	}
+	sums := []ActualSum{sum(food, "EUR", "-90"), sum(insurance, "EUR", "-1150"), sum(salary, "EUR", "3000")}
+
+	month := monthView(jan, eur, categories, budgets, sums)
+
+	ins := month.Expense.Categories[1]
+	if ins.Name != "Insurance" || ins.Period != domain.Yearly || ins.Planned != nil || ins.Remaining != nil ||
+		!ins.Actual.Equal(dec("1150")) {
+		t.Errorf("Insurance in the month = %+v, want YEARLY with its 1150 actual and no plan", ins)
+	}
+
+	if !month.Expense.PlannedTotal.Equal(dec("100")) || !month.PlannedNet.Equal(dec("2900")) ||
+		!month.ActualNet.Equal(dec("2910")) {
+		t.Errorf("month: expense planned %s, nets %s / %s; want 100, 2900 and 2910 (Insurance left out)",
+			month.Expense.PlannedTotal, month.PlannedNet, month.ActualNet)
+	}
+
+	year := yearView(2027, eur, categories, budgets, sums)
+
+	f, ins := year.Expense.Categories[0], year.Expense.Categories[1]
+	if f.Period != domain.Monthly || !f.Planned.Equal(dec("1260")) || !f.Remaining.Equal(dec("1170")) {
+		t.Errorf("Food in the year = %+v, want 1260 planned (6 × 100 + 6 × 110), 1170 remaining", f)
+	}
+
+	if ins.Period != domain.Yearly || !ins.Planned.Equal(dec("1200")) || !ins.Remaining.Equal(dec("50")) {
+		t.Errorf("Insurance in the year = %+v, want 1200 planned, 50 remaining", ins)
+	}
+
+	if !year.Expense.PlannedTotal.Equal(dec("2460")) || !year.Income.PlannedTotal.Equal(dec("36000")) ||
+		!year.PlannedNet.Equal(dec("33540")) || !year.ActualNet.Equal(dec("1760")) {
+		t.Errorf("year: expense planned %s, income planned %s, nets %s / %s; want 2460, 36000, 33540 and 1760",
+			year.Expense.PlannedTotal, year.Income.PlannedTotal, year.PlannedNet, year.ActualNet)
+	}
+
+	if empty := yearView(2026, eur, categories, budgets, nil); len(empty.Expense.Categories) != 0 ||
+		len(empty.Income.Categories) != 0 {
+		t.Errorf("2026 = %+v, want no roots: no Budget and no activity", empty.View)
+	}
+}
+
 func TestBudgetsArePagedByCategoryName(t *testing.T) {
 	t.Parallel()
 

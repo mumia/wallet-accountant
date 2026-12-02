@@ -96,8 +96,9 @@ type Handler interface {
 	// Only a root Income or Expense Category of the Household has a Budget, in the Household's Base
 	// currency. A refused change gets 422: `/problems/invalid-budget` with a `reason`, an Internal
 	// Category `/problems/internal-category`, and a Category that isn't the Household's
-	// `/problems/invalid-category`. A `YEARLY` change isn't supported yet and gets 400, as does an unknown
-	// `period`.
+	// `/problems/invalid-category`. A year is either monthly or yearly: a `YEARLY` change, ending a yearly
+	// Budget, or switching period must start in a January, and a change can't leave a later one switching
+	// period outside a January (`NOT_FROM_JANUARY`). An unknown `period` gets 400.
 	//
 	// POST /households/{household_id}/budgets/{category_id}/changes
 	ChangeBudget(ctx context.Context, req *BudgetChange, params ChangeBudgetParams) (ChangeBudgetRes, error)
@@ -344,6 +345,18 @@ type Handler interface {
 	//
 	// GET /households/{household_id}/budget-months/{month}
 	GetBudgetMonth(ctx context.Context, params GetBudgetMonthParams) (GetBudgetMonthRes, error)
+	// GetBudgetYear implements getBudgetYear operation.
+	//
+	// The year's Income and Expense roots, in the month view's shape: every root Category with a Budget in
+	// force in some month of the year or with activity in it, by name. `planned` is the yearly amount for
+	// a yearly root and the sum of its twelve months for a monthly one, so monthly and yearly roots add up
+	// alike, in the totals and the nets too. `actual` covers the year so far. Actuals count as in the
+	// month view.
+	//
+	// `uncategorised` and `not_converted` are the year's, as in the month view.
+	//
+	// GET /households/{household_id}/budget-years/{year}
+	GetBudgetYear(ctx context.Context, params GetBudgetYearParams) (GetBudgetYearRes, error)
 	// GetHousehold implements getHousehold operation.
 	//
 	// Returns a Household the caller is a member of. Any other Household, and every Household for an

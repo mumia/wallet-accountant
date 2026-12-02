@@ -21,6 +21,10 @@ const (
 	// BudgetInvalidAmount: an amount in another currency than the
 	// Household's Base currency, or with more than its decimal places.
 	BudgetInvalidAmount BudgetRefusal = "INVALID_AMOUNT"
+	// BudgetNotFromJanuary: a YEARLY change, or one switching period, that
+	// doesn't start in a January; or one that would leave a later change
+	// switching period outside a January.
+	BudgetNotFromJanuary BudgetRefusal = "NOT_FROM_JANUARY"
 )
 
 var (
@@ -30,9 +34,6 @@ var (
 	// ErrUnknownPeriod is returned for a period that is neither MONTHLY nor
 	// YEARLY.
 	ErrUnknownPeriod = errors.New("unknown budget period")
-	// ErrYearlyNotSupported is returned for a YEARLY change, which isn't
-	// supported yet.
-	ErrYearlyNotSupported = errors.New("yearly budgets are not supported yet")
 	// ErrMonthRequired is returned for a change without its month.
 	ErrMonthRequired = errors.New("budget change month required")
 	// ErrCategoryRequired is returned for a change without its Category.
@@ -122,7 +123,8 @@ func decideBudget(s BudgetState, c BudgetCommand) ([]BudgetEvent, error) {
 }
 
 // changeBudget checks the change (budgets spec "Validation") and records
-// it, unless it is the same change again.
+// it, unless it is the same change again. A year never mixes the two
+// periods, so a change that would leave one doing so is refused.
 func changeBudget(s BudgetState, c ChangeBudget) ([]BudgetEvent, error) {
 	switch {
 	case c.CategoryID == sharedkernel.NilID:
@@ -133,9 +135,7 @@ func changeBudget(s BudgetState, c ChangeBudget) ([]BudgetEvent, error) {
 		return nil, ErrMonthRequired
 	case !c.Root:
 		return nil, refusedBudget(BudgetNotARootCategory)
-	case c.Period == Yearly:
-		return nil, ErrYearlyNotSupported
-	case c.Period != Monthly:
+	case c.Period != Monthly && c.Period != Yearly:
 		return nil, fmt.Errorf("%w: %q", ErrUnknownPeriod, c.Period)
 	}
 
@@ -150,8 +150,13 @@ func changeBudget(s BudgetState, c ChangeBudget) ([]BudgetEvent, error) {
 		change.Amount = &amount
 	}
 
-	if _, changed := s.Plan.With(change); !changed {
+	plan, changed := s.Plan.With(change)
+	if !changed {
 		return nil, nil
+	}
+
+	if plan.switchesOutsideJanuary() {
+		return nil, refusedBudget(BudgetNotFromJanuary)
 	}
 
 	return []BudgetEvent{BudgetChanged{

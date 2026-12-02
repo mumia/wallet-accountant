@@ -78,6 +78,17 @@ type monthView struct {
 	NotConverted  []notConverted `json:"not_converted"`
 }
 
+type yearView struct {
+	Year          int            `json:"year"`
+	Currency      string         `json:"currency"`
+	Income        side           `json:"income"`
+	Expense       side           `json:"expense"`
+	PlannedNet    money          `json:"planned_net"`
+	ActualNet     money          `json:"actual_net"`
+	Uncategorised flow           `json:"uncategorised"`
+	NotConverted  []notConverted `json:"not_converted"`
+}
+
 // root returns the root Category named name on the side, or fails.
 func (s side) root(t *testing.T, name string) root {
 	t.Helper()
@@ -235,6 +246,18 @@ func (f fixture) month(t *testing.T, m string) monthView {
 	return v
 }
 
+// year drains the deferred handlers and returns the year view.
+func (f fixture) year(t *testing.T, y string) yearView {
+	t.Helper()
+
+	f.app.Drain(t)
+
+	var v yearView
+	f.app.Get(t, f.path("/budget-years/"+y), f.token).AssertJSON(t, http.StatusOK, &v)
+
+	return v
+}
+
 func (f fixture) changeBudget(t *testing.T, category string, body map[string]any) *apitest.Response {
 	t.Helper()
 
@@ -252,6 +275,10 @@ func (f fixture) changed(t *testing.T, category string, body map[string]any) bud
 
 func monthly(from, amount string) map[string]any {
 	return map[string]any{"from_month": from, "period": "MONTHLY", "amount": eur(amount)}
+}
+
+func yearly(from, amount string) map[string]any {
+	return map[string]any{"from_month": from, "period": "YEARLY", "amount": eur(amount)}
 }
 
 func ending(from string) map[string]any {

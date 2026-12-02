@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"strconv"
 
 	"github.com/mumia/wallet-accountant/internal/planning/app"
 	"github.com/mumia/wallet-accountant/internal/planning/domain"
@@ -39,6 +40,8 @@ var budgetDetails = map[domain.BudgetRefusal]string{
 	domain.BudgetNegativeAmount:   "A Budget's amount can't be below zero.",
 	domain.BudgetInvalidAmount: "A Budget's amount must be in the Household's Base currency, " +
 		"with no more than its decimal places.",
+	domain.BudgetNotFromJanuary: "A yearly Budget, or a switch between monthly and yearly, starts in a January: " +
+		"a year is either monthly or yearly.",
 }
 
 // BudgetHandler implements the Budget operations of oas.Handler.
@@ -123,8 +126,6 @@ func (h *BudgetHandler) ChangeBudget(ctx context.Context, req *oas.BudgetChange,
 	switch {
 	case errors.Is(err, app.ErrHouseholdNotFound):
 		return new(oas.ChangeBudgetNotFound(httpapi.NotFoundProblem())), nil
-	case errors.Is(err, domain.ErrYearlyNotSupported):
-		return badChange("YEARLY Budgets aren't supported yet."), nil
 	case errors.Is(err, domain.ErrUnknownPeriod):
 		return badChange("period must be MONTHLY or YEARLY."), nil
 	}
@@ -159,6 +160,32 @@ func (h *BudgetHandler) GetBudgetMonth(ctx context.Context, params oas.GetBudget
 	}
 
 	return monthOut(view), nil
+}
+
+// GetBudgetYear implements getBudgetYear.
+func (h *BudgetHandler) GetBudgetYear(ctx context.Context, params oas.GetBudgetYearParams,
+) (oas.GetBudgetYearRes, error) {
+	y, err := strconv.Atoi(params.Year)
+	if err != nil {
+		return new(oas.GetBudgetYearBadRequest(httpapi.Problem(http.StatusBadRequest, "", "",
+			"The year must be written YYYY."))), nil
+	}
+
+	view, err := h.budgets.Year(ctx, params.HouseholdID, domain.Year(y))
+
+	switch {
+	case errors.Is(err, app.ErrHouseholdNotFound):
+		return new(oas.GetBudgetYearNotFound(httpapi.NotFoundProblem())), nil
+	case err != nil:
+		return nil, fmt.Errorf("budget year: %w", err)
+	}
+
+	v := viewOut(view.View)
+
+	return &oas.BudgetYear{
+		Year: int32(view.Year), Currency: v.Currency, Income: v.Income, Expense: v.Expense, //nolint:gosec // four digits
+		PlannedNet: v.PlannedNet, ActualNet: v.ActualNet, Uncategorised: v.Uncategorised, NotConverted: v.NotConverted,
+	}, nil
 }
 
 func badChange(detail string) *oas.ChangeBudgetBadRequest {
@@ -212,11 +239,20 @@ func budgetOut(b app.Budget) *oas.Budget {
 	return out
 }
 
-func monthOut(v app.MonthView) *oas.BudgetMonth {
+func monthOut(m app.MonthView) *oas.BudgetMonth {
+	v := viewOut(m.View)
+
+	return &oas.BudgetMonth{
+		Month: oas.MonthText(m.Month.String()), Currency: v.Currency, Income: v.Income, Expense: v.Expense,
+		PlannedNet: v.PlannedNet, ActualNet: v.ActualNet, Uncategorised: v.Uncategorised, NotConverted: v.NotConverted,
+	}
+}
+
+// viewOut is the month and the year views' shared shape, as the month's.
+func viewOut(v app.View) *oas.BudgetMonth {
 	money := func(d sharedkernel.Decimal) oas.Money { return moneyIn(d, v.Currency) }
 
 	out := &oas.BudgetMonth{
-		Month:         oas.MonthText(v.Month.String()),
 		Currency:      oas.CurrencyCode(v.Currency.Code()),
 		Income:        sideOut(v.Income, v.Currency),
 		Expense:       sideOut(v.Expense, v.Currency),

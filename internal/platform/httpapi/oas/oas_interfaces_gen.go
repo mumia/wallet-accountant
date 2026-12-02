@@ -93,6 +93,10 @@ type GetBudgetRes interface {
 	getBudgetRes()
 }
 
+type GetBudgetYearRes interface {
+	getBudgetYearRes()
+}
+
 type GetHouseholdRes interface {
 	getHouseholdRes()
 }
