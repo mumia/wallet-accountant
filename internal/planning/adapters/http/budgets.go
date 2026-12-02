@@ -42,6 +42,7 @@ var budgetDetails = map[domain.BudgetRefusal]string{
 		"with no more than its decimal places.",
 	domain.BudgetNotFromJanuary: "A yearly Budget, or a switch between monthly and yearly, starts in a January: " +
 		"a year is either monthly or yearly.",
+	domain.BudgetNotMonthly: "Only a month with a monthly Budget has an override.",
 }
 
 // BudgetHandler implements the Budget operations of oas.Handler.
@@ -138,7 +139,61 @@ func (h *BudgetHandler) ChangeBudget(ctx context.Context, req *oas.BudgetChange,
 		return nil, fmt.Errorf("change budget: %w", err)
 	}
 
-	return &oas.BudgetChanged{Budget: *budgetOut(changed.Budget), DroppedOverrides: []oas.BudgetOverride{}}, nil
+	return &oas.BudgetChanged{
+		Budget: *budgetOut(changed.Budget), DroppedOverrides: overridesOut(changed.Dropped, changed.Currency),
+	}, nil
+}
+
+// SetBudgetOverride implements setBudgetOverride.
+func (h *BudgetHandler) SetBudgetOverride(ctx context.Context, req *oas.BudgetOverrideSetting,
+	params oas.SetBudgetOverrideParams,
+) (oas.SetBudgetOverrideRes, error) {
+	m, err := domain.ParseMonth(params.Month)
+	if err != nil {
+		return new(oas.SetBudgetOverrideBadRequest(httpapi.Problem(http.StatusBadRequest, "", "",
+			"The month must be written YYYY-MM."))), nil
+	}
+
+	b, err := h.budgets.SetOverride(ctx, params.HouseholdID, params.CategoryID, m,
+		domain.Money{Amount: req.Amount.Amount.Value, Currency: string(req.Amount.Currency)})
+	if errors.Is(err, app.ErrHouseholdNotFound) {
+		return new(oas.SetBudgetOverrideNotFound(httpapi.NotFoundProblem())), nil
+	}
+
+	if refused := budgetRefused(err); refused != nil {
+		return refused, nil
+	}
+
+	if err != nil {
+		return nil, fmt.Errorf("set budget override: %w", err)
+	}
+
+	return budgetOut(b), nil
+}
+
+// ClearBudgetOverride implements clearBudgetOverride.
+func (h *BudgetHandler) ClearBudgetOverride(ctx context.Context, params oas.ClearBudgetOverrideParams,
+) (oas.ClearBudgetOverrideRes, error) {
+	m, err := domain.ParseMonth(params.Month)
+	if err != nil {
+		return new(oas.ClearBudgetOverrideBadRequest(httpapi.Problem(http.StatusBadRequest, "", "",
+			"The month must be written YYYY-MM."))), nil
+	}
+
+	err = h.budgets.ClearOverride(ctx, params.HouseholdID, params.CategoryID, m)
+	if errors.Is(err, app.ErrHouseholdNotFound) {
+		return new(oas.ClearBudgetOverrideNotFound(httpapi.NotFoundProblem())), nil
+	}
+
+	if refused := budgetRefused(err); refused != nil {
+		return refused, nil
+	}
+
+	if err != nil {
+		return nil, fmt.Errorf("clear budget override: %w", err)
+	}
+
+	return &oas.ClearBudgetOverrideNoContent{}, nil
 }
 
 // GetBudgetMonth implements getBudgetMonth.
@@ -223,7 +278,7 @@ func budgetOut(b app.Budget) *oas.Budget {
 	out := &oas.Budget{
 		CategoryID: b.CategoryID,
 		Changes:    make([]oas.BudgetChange, 0, len(b.Plan.Changes)),
-		Overrides:  []oas.BudgetOverride{},
+		Overrides:  overridesOut(b.Plan.Overrides, b.Currency),
 	}
 
 	for _, c := range b.Plan.Changes {
@@ -234,6 +289,15 @@ func budgetOut(b app.Budget) *oas.Budget {
 		}
 
 		out.Changes = append(out.Changes, change)
+	}
+
+	return out
+}
+
+func overridesOut(overrides []domain.Override, c sharedkernel.Currency) []oas.BudgetOverride {
+	out := make([]oas.BudgetOverride, 0, len(overrides))
+	for _, o := range overrides {
+		out = append(out, oas.BudgetOverride{Month: oas.MonthText(o.Month.String()), Amount: moneyIn(o.Amount, c)})
 	}
 
 	return out

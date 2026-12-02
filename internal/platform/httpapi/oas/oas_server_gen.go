@@ -100,6 +100,10 @@ type Handler interface {
 	// Budget, or switching period must start in a January, and a change can't leave a later one switching
 	// period outside a January (`NOT_FROM_JANUARY`). An unknown `period` gets 400.
 	//
+	// Month overrides survive a change to the recurring amount. A change that leaves a month without a
+	// monthly Budget, a switch to yearly or an end, drops that month's override: `dropped_overrides` lists
+	// them.
+	//
 	// POST /households/{household_id}/budgets/{category_id}/changes
 	ChangeBudget(ctx context.Context, req *BudgetChange, params ChangeBudgetParams) (ChangeBudgetRes, error)
 	// ChangeCategory implements changeCategory operation.
@@ -167,6 +171,14 @@ type Handler interface {
 	//
 	// PATCH /households/{household_id}/transactions/{transaction_id}
 	ChangeTransaction(ctx context.Context, req *TransactionChange, params ChangeTransactionParams) (ChangeTransactionRes, error)
+	// ClearBudgetOverride implements clearBudgetOverride operation.
+	//
+	// Clears the Category's override for the month, so the recurring amount applies again. Clearing a
+	// month that has no override is also 204. A Category that isn't the Household's gets 422
+	// `/problems/invalid-category`.
+	//
+	// DELETE /households/{household_id}/budgets/{category_id}/overrides/{month}
+	ClearBudgetOverride(ctx context.Context, params ClearBudgetOverrideParams) (ClearBudgetOverrideRes, error)
 	// CloseAccountMonth implements closeAccountMonth operation.
 	//
 	// Closes the Account's open month with the Statement balance, the closing balance on the bank
@@ -697,6 +709,19 @@ type Handler interface {
 	//
 	// PUT /households/{household_id}/accounts/{account_id}/connections/{connection_id}/csv-mapping
 	SaveCsvMapping(ctx context.Context, req *CsvMapping, params SaveCsvMappingParams) (SaveCsvMappingRes, error)
+	// SetBudgetOverride implements setBudgetOverride operation.
+	//
+	// Sets the Category's amount for the month, which wins over its recurring amount. 0 is fine. The
+	// override survives later changes to the recurring amount, and stays until cleared, unless a switch to
+	// yearly or an end leaves its month without a monthly Budget, which drops it. Any month is fine, past
+	// ones included. Setting the same amount again records nothing. Any member may set an override.
+	//
+	// The Category is checked as `changeBudget` checks it, and so is the amount. The Category must have a
+	// monthly Budget in the month: a month without a Budget, or in a yearly year, gets 422
+	// `/problems/invalid-budget` with the reason `NOT_MONTHLY`.
+	//
+	// PUT /households/{household_id}/budgets/{category_id}/overrides/{month}
+	SetBudgetOverride(ctx context.Context, req *BudgetOverrideSetting, params SetBudgetOverrideParams) (SetBudgetOverrideRes, error)
 	// TestCsvMapping implements testCsvMapping operation.
 	//
 	// Reads a sample statement file with an unsaved CSV mapping, exactly as an upload would read it, and

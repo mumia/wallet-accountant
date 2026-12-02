@@ -1,7 +1,7 @@
 info:
   name: A month's Budgets against its actuals
   type: http
-  seq: 4
+  seq: 6
 http:
   method: GET
   url: '{{baseUrl}}/households/:household_id/budget-months/:month'

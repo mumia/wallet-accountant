@@ -933,6 +933,10 @@ paths:
         period must start in a January, and a change can't leave a later
         one switching period outside a January (`NOT_FROM_JANUARY`). An
         unknown `period` gets 400.
+
+        Month overrides survive a change to the recurring amount. A change
+        that leaves a month without a monthly Budget, a switch to yearly or
+        an end, drops that month's override: `dropped_overrides` lists them.
       tags:
         - Budgets
       parameters:
@@ -952,6 +956,79 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/BudgetChanged'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/BudgetRefused'
+        default:
+          $ref: '#/components/responses/Problem'
+  /households/{household_id}/budgets/{category_id}/overrides/{month}:
+    put:
+      operationId: setBudgetOverride
+      summary: Set a monthly Budget's amount for one month
+      description: |
+        Sets the Category's amount for the month, which wins over its
+        recurring amount. 0 is fine. The override survives later changes
+        to the recurring amount, and stays until cleared, unless a switch
+        to yearly or an end leaves its month without a monthly Budget,
+        which drops it. Any month is fine, past ones included. Setting the
+        same amount again records nothing. Any member may set an override.
+
+        The Category is checked as `changeBudget` checks it, and so is the
+        amount. The Category must have a monthly Budget in the month: a
+        month without a Budget, or in a yearly year, gets 422
+        `/problems/invalid-budget` with the reason `NOT_MONTHLY`.
+      tags:
+        - Budgets
+      parameters:
+        - $ref: '#/components/parameters/HouseholdID'
+        - $ref: '#/components/parameters/CategoryID'
+        - $ref: '#/components/parameters/BudgetMonth'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BudgetOverrideSetting'
+      responses:
+        '200':
+          description: The Budget with the override
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Budget'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/BudgetRefused'
+        default:
+          $ref: '#/components/responses/Problem'
+    delete:
+      operationId: clearBudgetOverride
+      summary: Clear a month's override
+      description: |
+        Clears the Category's override for the month, so the recurring
+        amount applies again. Clearing a month that has no override is
+        also 204. A Category that isn't the Household's gets 422
+        `/problems/invalid-category`.
+      tags:
+        - Budgets
+      parameters:
+        - $ref: '#/components/parameters/HouseholdID'
+        - $ref: '#/components/parameters/CategoryID'
+        - $ref: '#/components/parameters/BudgetMonth'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '204':
+          description: The month has no override
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -5381,6 +5458,14 @@ components:
           $ref: '#/components/schemas/MonthText'
         amount:
           $ref: '#/components/schemas/Money'
+    BudgetOverrideSetting:
+      type: object
+      description: A monthly Budget's amount for one month
+      required:
+        - amount
+      properties:
+        amount:
+          $ref: '#/components/schemas/Money'
     Budget:
       type: object
       description: |
@@ -5490,7 +5575,9 @@ components:
           $ref: '#/components/schemas/Money'
         overridden:
           type: boolean
-          description: Whether `planned` is a month override
+          description: |
+            Whether `planned` is a month override; in the year view, whether
+            some month's plan in the year is
         actual:
           $ref: '#/components/schemas/Money'
         remaining:

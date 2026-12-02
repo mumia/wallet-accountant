@@ -761,7 +761,8 @@ func (s *Budget) SetOverrides(val []BudgetOverride) {
 	s.Overrides = val
 }
 
-func (*Budget) getBudgetRes() {}
+func (*Budget) getBudgetRes()         {}
+func (*Budget) setBudgetOverrideRes() {}
 
 // A recurring amount from a month on, until the next later change; a change without `amount` ends the
 // Budget from that month.
@@ -1008,6 +1009,22 @@ func (s *BudgetOverride) SetAmount(val Money) {
 	s.Amount = val
 }
 
+// A monthly Budget's amount for one month.
+// Ref: #/components/schemas/BudgetOverrideSetting
+type BudgetOverrideSetting struct {
+	Amount Money `json:"amount"`
+}
+
+// GetAmount returns the value of Amount.
+func (s *BudgetOverrideSetting) GetAmount() Money {
+	return s.Amount
+}
+
+// SetAmount sets the value of Amount.
+func (s *BudgetOverrideSetting) SetAmount(val Money) {
+	s.Amount = val
+}
+
 // A page of a Household's Budgets.
 // Ref: #/components/schemas/BudgetPage
 type BudgetPage struct {
@@ -1110,7 +1127,9 @@ func (s *BudgetProblem) SetReason(val OptString) {
 	s.Reason = val
 }
 
-func (*BudgetProblem) changeBudgetRes() {}
+func (*BudgetProblem) changeBudgetRes()        {}
+func (*BudgetProblem) clearBudgetOverrideRes() {}
+func (*BudgetProblem) setBudgetOverrideRes()   {}
 
 // A root Category in a view: its Budget for the period, if any, and the actual of its whole sub-tree.
 // Ref: #/components/schemas/BudgetRoot
@@ -1122,7 +1141,7 @@ type BudgetRoot struct {
 	// The period of its Budget in force, `MONTHLY` or `YEARLY`; null without one.
 	Period  NilString `json:"period"`
 	Planned OptMoney  `json:"planned"`
-	// Whether `planned` is a month override.
+	// Whether `planned` is a month override; in the year view, whether some month's plan in the year is.
 	Overridden bool     `json:"overridden"`
 	Actual     Money    `json:"actual"`
 	Remaining  OptMoney `json:"remaining"`
@@ -1797,6 +1816,23 @@ func (*ChangeTransactionNotFound) changeTransactionRes() {}
 type ChangeTransactionUnauthorized Problem
 
 func (*ChangeTransactionUnauthorized) changeTransactionRes() {}
+
+type ClearBudgetOverrideBadRequest Problem
+
+func (*ClearBudgetOverrideBadRequest) clearBudgetOverrideRes() {}
+
+// ClearBudgetOverrideNoContent is response for ClearBudgetOverride operation.
+type ClearBudgetOverrideNoContent struct{}
+
+func (*ClearBudgetOverrideNoContent) clearBudgetOverrideRes() {}
+
+type ClearBudgetOverrideNotFound Problem
+
+func (*ClearBudgetOverrideNotFound) clearBudgetOverrideRes() {}
+
+type ClearBudgetOverrideUnauthorized Problem
+
+func (*ClearBudgetOverrideUnauthorized) clearBudgetOverrideRes() {}
 
 type CloseAccountMonthBadRequest Problem
 
@@ -6802,6 +6838,18 @@ func (*SaveCsvMappingUnauthorized) saveCsvMappingRes() {}
 type SaveCsvMappingUnprocessableEntity Problem
 
 func (*SaveCsvMappingUnprocessableEntity) saveCsvMappingRes() {}
+
+type SetBudgetOverrideBadRequest Problem
+
+func (*SetBudgetOverrideBadRequest) setBudgetOverrideRes() {}
+
+type SetBudgetOverrideNotFound Problem
+
+func (*SetBudgetOverrideNotFound) setBudgetOverrideRes() {}
+
+type SetBudgetOverrideUnauthorized Problem
+
+func (*SetBudgetOverrideUnauthorized) setBudgetOverrideRes() {}
 
 // Problem details (RFC 9457) of a refused statement file. An unreadable file lists its bad `rows`; a
 // failed Balance check gives the `expected_balance` (the Opening balance plus every non-Discarded

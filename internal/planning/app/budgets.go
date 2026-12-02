@@ -21,8 +21,10 @@ import (
 const (
 	Source = "/planning"
 
-	BudgetStreamType  = "planning.budget"
-	BudgetChangedType = "io.walletaccountant.planning.budget.changed.v1"
+	BudgetStreamType          = "planning.budget"
+	BudgetChangedType         = "io.walletaccountant.planning.budget.changed.v1"
+	BudgetOverrideSetType     = "io.walletaccountant.planning.budget.overrideset.v1"
+	BudgetOverrideClearedType = "io.walletaccountant.planning.budget.overridecleared.v1"
 )
 
 var (
@@ -103,6 +105,8 @@ type BudgetAggregate = eventstore.Aggregate[domain.BudgetState, domain.BudgetCom
 func NewBudgetAggregate(folds eventstore.FoldStore[domain.BudgetState]) BudgetAggregate {
 	codec := eventstore.NewCodec[domain.BudgetEvent](Source)
 	eventstore.Register[domain.BudgetEvent, domain.BudgetChanged](codec, BudgetChangedType)
+	eventstore.Register[domain.BudgetEvent, domain.BudgetOverrideSet](codec, BudgetOverrideSetType)
+	eventstore.Register[domain.BudgetEvent, domain.BudgetOverrideCleared](codec, BudgetOverrideClearedType)
 
 	return BudgetAggregate{
 		StreamType:        BudgetStreamType,
@@ -149,9 +153,11 @@ type BudgetChange struct {
 	Amount *domain.Money
 }
 
-// BudgetChanged is a Budget as a change left it.
+// BudgetChanged is a Budget as a change left it, and the overrides the
+// change dropped, by month.
 type BudgetChanged struct {
 	Budget
+	Dropped []domain.Override
 }
 
 // Budgets manages a Household's Budgets and shows them against their
@@ -178,41 +184,23 @@ func NewBudgets(scope HouseholdScope, ledger Ledger, households Households, budg
 // (consistency map: Change Budget). The Category must be one of the
 // Household's, not Internal, and a root; the amount at least zero, in the
 // Base currency, with no more than its decimal places. The same change
-// again records nothing.
+// again records nothing. The overrides the change leaves in months the
+// Category isn't monthly are dropped, and returned.
 func (b *Budgets) Change(ctx context.Context, household, category uuid.UUID, req BudgetChange) (BudgetChanged, error) {
 	var out BudgetChanged
 
-	err := b.scope.InHousehold(ctx, household, func(ctx context.Context, tx *eventstore.Tx, _ uuid.UUID) error {
-		categories, err := b.ledger.Categories(ctx, tx)
-		if err != nil {
-			return err //nolint:wrapcheck // the port's error
+	err := b.command(ctx, household, category, func(root bool, base sharedkernel.Currency) domain.BudgetCommand {
+		return domain.ChangeBudget{
+			CategoryID: category, From: req.From, Period: req.Period, Amount: req.Amount, Root: root, BaseCurrency: base,
 		}
+	}, func(res budgetResult, base sharedkernel.Currency) {
+		out.Budget = Budget{CategoryID: category, Plan: res.State.Plan, Currency: base}
 
-		i := slices.IndexFunc(categories, func(c Category) bool { return c.ID == category })
-
-		switch {
-		case i < 0:
-			return ErrCategoryNotFound
-		case categories[i].Kind == CategoryInternal:
-			return ErrInternalCategory
+		for _, e := range res.Events {
+			if ev, ok := e.Event.(domain.BudgetChanged); ok {
+				out.Dropped = append(out.Dropped, ev.Dropped...)
+			}
 		}
-
-		base, err := b.households.BaseCurrency(ctx, tx)
-		if err != nil {
-			return err //nolint:wrapcheck // the port's error
-		}
-
-		res, err := b.budgets.Execute(ctx, tx, BudgetStreamID(category), domain.ChangeBudget{
-			CategoryID: category, From: req.From, Period: req.Period, Amount: req.Amount,
-			Root: categories[i].ParentID == uuid.Nil, BaseCurrency: base,
-		})
-		if err != nil {
-			return err //nolint:wrapcheck // the Decider's refusal or the runtime's error
-		}
-
-		out = BudgetChanged{Budget: Budget{CategoryID: category, Plan: res.State.Plan, Currency: base}}
-
-		return nil
 	})
 	if err != nil {
 		return BudgetChanged{}, fmt.Errorf("change budget %s: %w", category, err)
@@ -221,19 +209,107 @@ func (b *Budgets) Change(ctx context.Context, household, category uuid.UUID, req
 	return out, nil
 }
 
+// SetOverride sets the monthly Budget's amount for one month (consistency
+// map: Set Budget override). The Category is checked as Change checks it,
+// the amount too, and the Category must be monthly that month. The same
+// override again records nothing.
+func (b *Budgets) SetOverride(ctx context.Context, household, category uuid.UUID, m domain.Month, amount domain.Money,
+) (Budget, error) {
+	var out Budget
+
+	err := b.command(ctx, household, category, func(root bool, base sharedkernel.Currency) domain.BudgetCommand {
+		return domain.SetBudgetOverride{CategoryID: category, Month: m, Amount: amount, Root: root, BaseCurrency: base}
+	}, func(res budgetResult, base sharedkernel.Currency) {
+		out = Budget{CategoryID: category, Plan: res.State.Plan, Currency: base}
+	})
+	if err != nil {
+		return Budget{}, fmt.Errorf("set budget override %s %s: %w", category, m, err)
+	}
+
+	return out, nil
+}
+
+// ClearOverride clears the month's override (consistency map: Clear Budget
+// override); a month with none, an Internal Category's or a
+// sub-Category's among them, records nothing. The Category must be one of
+// the Household's.
+func (b *Budgets) ClearOverride(ctx context.Context, household, category uuid.UUID, m domain.Month) error {
+	err := b.scope.InHousehold(ctx, household, func(ctx context.Context, tx *eventstore.Tx, _ uuid.UUID) error {
+		if _, err := b.category(ctx, tx, category); err != nil {
+			return err
+		}
+
+		_, err := b.budgets.Execute(ctx, tx, BudgetStreamID(category),
+			domain.ClearBudgetOverride{CategoryID: category, Month: m})
+
+		return err //nolint:wrapcheck // the Decider's refusal or the runtime's error
+	})
+	if err != nil {
+		return fmt.Errorf("clear budget override %s %s: %w", category, m, err)
+	}
+
+	return nil
+}
+
+type budgetResult = eventstore.Result[domain.BudgetState, domain.BudgetEvent]
+
+// command runs a command that sets a plan on the Category's Budget: the
+// Category must be one of the Household's and not Internal; whether it is
+// a root, and the Base currency, go into the command.
+func (b *Budgets) command(ctx context.Context, household, category uuid.UUID,
+	cmd func(root bool, base sharedkernel.Currency) domain.BudgetCommand,
+	done func(res budgetResult, base sharedkernel.Currency),
+) error {
+	return b.scope.InHousehold(ctx, household, func(ctx context.Context, tx *eventstore.Tx, _ uuid.UUID) error { //nolint:wrapcheck // wrapped by the caller
+		c, err := b.category(ctx, tx, category)
+		if err != nil {
+			return err
+		}
+
+		if c.Kind == CategoryInternal {
+			return ErrInternalCategory
+		}
+
+		base, err := b.households.BaseCurrency(ctx, tx)
+		if err != nil {
+			return err //nolint:wrapcheck // the port's error
+		}
+
+		res, err := b.budgets.Execute(ctx, tx, BudgetStreamID(category), cmd(c.ParentID == uuid.Nil, base))
+		if err != nil {
+			return err //nolint:wrapcheck // the Decider's refusal or the runtime's error
+		}
+
+		done(res, base)
+
+		return nil
+	})
+}
+
+// category returns the Household's Category; ErrCategoryNotFound when it
+// isn't the Household's.
+func (b *Budgets) category(ctx context.Context, tx *eventstore.Tx, category uuid.UUID) (Category, error) {
+	categories, err := b.ledger.Categories(ctx, tx)
+	if err != nil {
+		return Category{}, err //nolint:wrapcheck // the port's error
+	}
+
+	i := slices.IndexFunc(categories, func(c Category) bool { return c.ID == category })
+	if i < 0 {
+		return Category{}, ErrCategoryNotFound
+	}
+
+	return categories[i], nil
+}
+
 // Get returns the Category's Budget: an empty plan when it has none. A
 // Category that isn't the Household's is ErrCategoryNotFound.
 func (b *Budgets) Get(ctx context.Context, household, category uuid.UUID) (Budget, error) {
 	var out Budget
 
 	err := b.scope.InHousehold(ctx, household, func(ctx context.Context, tx *eventstore.Tx, _ uuid.UUID) error {
-		categories, err := b.ledger.Categories(ctx, tx)
-		if err != nil {
-			return err //nolint:wrapcheck // the port's error
-		}
-
-		if !slices.ContainsFunc(categories, func(c Category) bool { return c.ID == category }) {
-			return ErrCategoryNotFound
+		if _, err := b.category(ctx, tx, category); err != nil {
+			return err
 		}
 
 		base, err := b.households.BaseCurrency(ctx, tx)

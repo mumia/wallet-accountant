@@ -245,3 +245,131 @@ func TestABudgetBelongsToOneCategory(t *testing.T) {
 
 	decidertest.Given(t, domain.Budget, changed("2027-01", "1000")).When(other).ThenError(domain.ErrOtherCategory)
 }
+
+func setOverride(m, value string) domain.SetBudgetOverride {
+	return domain.SetBudgetOverride{
+		CategoryID: food, Month: month(m), Amount: domain.Money{Amount: *amount(value), Currency: "EUR"},
+		Root: true, BaseCurrency: eur(),
+	}
+}
+
+func clearOverride(m string) domain.ClearBudgetOverride {
+	return domain.ClearBudgetOverride{CategoryID: food, Month: month(m)}
+}
+
+func overrideSet(m, value string) domain.BudgetEvent {
+	return domain.BudgetOverrideSet{CategoryID: food, Month: month(m), Amount: *amount(value)}
+}
+
+func TestSettingAndClearingAMonthOverride(t *testing.T) {
+	t.Parallel()
+
+	decidertest.Given(t, domain.Budget, changed("2027-01", "1000")).
+		When(setOverride("2027-12", "1500")).
+		Then(overrideSet("2027-12", "1500"))
+
+	// 0 is an override like any other.
+	decidertest.Given(t, domain.Budget, changed("2027-01", "1000")).
+		When(setOverride("2027-08", "0")).
+		Then(overrideSet("2027-08", "0"))
+
+	decidertest.Given(t, domain.Budget, changed("2027-01", "1000"), overrideSet("2027-12", "1500")).
+		When(setOverride("2027-12", "1500.00")).
+		Then()
+
+	decidertest.Given(t, domain.Budget, changed("2027-01", "1000"), overrideSet("2027-12", "1500")).
+		When(clearOverride("2027-12")).
+		Then(domain.BudgetOverrideCleared{CategoryID: food, Month: month("2027-12")})
+
+	// Clearing a month with no override records nothing.
+	decidertest.Given(t, domain.Budget, changed("2027-01", "1000")).When(clearOverride("2027-12")).Then()
+	decidertest.Given(t, domain.Budget).When(clearOverride("2027-12")).Then()
+}
+
+func TestAChangeRecordsTheOverridesItDrops(t *testing.T) {
+	t.Parallel()
+
+	decidertest.Given(t, domain.Budget, changed("2026-01", "100"), overrideSet("2026-12", "150"),
+		overrideSet("2027-03", "90")).
+		When(yearlyFrom("2027-01", "1200")).
+		Then(domain.BudgetChanged{
+			CategoryID: food, From: month("2027-01"), Period: domain.Yearly, Amount: amount("1200"),
+			Dropped: []domain.Override{override("2027-03", "90")},
+		})
+
+	decidertest.Given(t, domain.Budget, changed("2027-01", "100"), overrideSet("2027-04", "90"),
+		overrideSet("2027-12", "150")).
+		When(endFrom("2027-05")).
+		Then(domain.BudgetChanged{
+			CategoryID: food, From: month("2027-05"), Period: domain.Monthly,
+			Dropped: []domain.Override{override("2027-12", "150")},
+		})
+
+	// Overrides survive a change to the recurring amount.
+	decidertest.Given(t, domain.Budget, changed("2027-01", "100"), overrideSet("2027-12", "150")).
+		When(changeTo("2027-06", "110")).
+		Then(changed("2027-06", "110"))
+}
+
+func TestTheFoldKeepsTheOverrides(t *testing.T) {
+	t.Parallel()
+
+	s := decidertest.Given(t, domain.Budget, changed("2027-01", "100"), overrideSet("2027-04", "90"),
+		overrideSet("2027-12", "150"), overrideSet("2027-08", "0"),
+		domain.BudgetEvent(domain.BudgetOverrideCleared{CategoryID: food, Month: month("2027-08")}),
+		domain.BudgetEvent(domain.BudgetChanged{
+			CategoryID: food, From: month("2027-05"), Period: domain.Monthly,
+			Dropped: []domain.Override{override("2027-12", "150")},
+		})).State()
+
+	if len(s.Plan.Overrides) != 1 || s.Plan.Overrides[0].Month != month("2027-04") ||
+		!s.Plan.Overrides[0].Amount.Equal(*amount("90")) {
+		t.Errorf("overrides = %+v, want only April's 90", s.Plan.Overrides)
+	}
+}
+
+func TestAnOverrideIsRefused(t *testing.T) {
+	t.Parallel()
+
+	sub := setOverride("2027-03", "10")
+	sub.Root = false
+
+	otherCurrency := setOverride("2027-03", "10")
+	otherCurrency.Amount.Currency = "USD"
+
+	for name, tc := range map[string]struct {
+		given  []domain.BudgetEvent
+		cmd    domain.SetBudgetOverride
+		reason domain.BudgetRefusal
+	}{
+		"no Budget":         {nil, setOverride("2027-03", "10"), domain.BudgetNotMonthly},
+		"before the Budget": {[]domain.BudgetEvent{changed("2027-01", "100")}, setOverride("2026-12", "10"), domain.BudgetNotMonthly},
+		"after an end":      {[]domain.BudgetEvent{changed("2027-01", "100"), ended("2027-06")}, setOverride("2027-07", "10"), domain.BudgetNotMonthly},
+		"a yearly year":     {[]domain.BudgetEvent{changedYearly("2027-01", "1200")}, setOverride("2027-03", "10"), domain.BudgetNotMonthly},
+		"a sub-Category":    {nil, sub, domain.BudgetNotARootCategory},
+		"a negative amount": {[]domain.BudgetEvent{changed("2027-01", "100")}, setOverride("2027-03", "-1"), domain.BudgetNegativeAmount},
+		"another currency":  {[]domain.BudgetEvent{changed("2027-01", "100")}, otherCurrency, domain.BudgetInvalidAmount},
+		"too many decimals": {[]domain.BudgetEvent{changed("2027-01", "100")}, setOverride("2027-03", "1.001"), domain.BudgetInvalidAmount},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			s := decidertest.Given(t, domain.Budget, tc.given...).State()
+
+			_, err := domain.Budget.Decide(s, tc.cmd)
+			if got, ok := errors.AsType[*domain.InvalidBudgetError](err); !ok || got.Reason != tc.reason {
+				t.Errorf("error = %v, want reason %s", err, tc.reason)
+			}
+		})
+	}
+
+	noMonth := setOverride("2027-03", "10")
+	noMonth.Month = domain.Month{}
+
+	decidertest.Given(t, domain.Budget, changed("2027-01", "100")).When(noMonth).ThenError(domain.ErrMonthRequired)
+
+	other := clearOverride("2027-03")
+	other.CategoryID = sharedkernel.MustParseID("019a8b2c-0000-7000-8000-0000000000f2")
+
+	decidertest.Given(t, domain.Budget, changed("2027-01", "100")).When(other).ThenError(domain.ErrOtherCategory)
+}

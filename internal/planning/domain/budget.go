@@ -25,6 +25,9 @@ const (
 	// doesn't start in a January; or one that would leave a later change
 	// switching period outside a January.
 	BudgetNotFromJanuary BudgetRefusal = "NOT_FROM_JANUARY"
+	// BudgetNotMonthly: an override for a month the Category isn't
+	// monthly.
+	BudgetNotMonthly BudgetRefusal = "NOT_MONTHLY"
 )
 
 var (
@@ -35,7 +38,7 @@ var (
 	// YEARLY.
 	ErrUnknownPeriod = errors.New("unknown budget period")
 	// ErrMonthRequired is returned for a change without its month.
-	ErrMonthRequired = errors.New("budget change month required")
+	ErrMonthRequired = errors.New("budget month required")
 	// ErrCategoryRequired is returned for a change without its Category.
 	ErrCategoryRequired = errors.New("budget category required")
 	// ErrOtherCategory is returned for a change naming another Category
@@ -90,21 +93,61 @@ type (
 func (ChangeBudget) isBudgetCommand() {}
 
 type (
+	// SetBudgetOverride sets the monthly Budget's amount for one month.
+	// Root and BaseCurrency are as ChangeBudget's.
+	SetBudgetOverride struct {
+		CategoryID   sharedkernel.ID
+		Month        Month
+		Amount       Money
+		Root         bool
+		BaseCurrency sharedkernel.Currency
+	}
+
+	// ClearBudgetOverride clears the month's override, if there is one.
+	ClearBudgetOverride struct {
+		CategoryID sharedkernel.ID
+		Month      Month
+	}
+)
+
+func (SetBudgetOverride) isBudgetCommand()   {}
+func (ClearBudgetOverride) isBudgetCommand() {}
+
+type (
 	// BudgetEvent is a Budget's event.
 	BudgetEvent interface{ isBudgetEvent() }
 
 	// BudgetChanged is recorded when a change replaces the plan of the
 	// Category from its month until the next later change. Amount, in the
-	// Base currency, is nil when the change ends the Budget.
+	// Base currency, is nil when the change ends the Budget. Dropped are the
+	// overrides the change left in months the Category isn't monthly, by
+	// month.
 	BudgetChanged struct {
 		CategoryID sharedkernel.ID       `json:"categoryid"`
 		From       Month                 `json:"from"`
 		Period     Period                `json:"period"`
 		Amount     *sharedkernel.Decimal `json:"amount,omitempty"`
+		Dropped    []Override            `json:"droppedoverrides,omitempty"`
+	}
+
+	// BudgetOverrideSet is recorded when a month's override is set, in the
+	// Base currency.
+	BudgetOverrideSet struct {
+		CategoryID sharedkernel.ID      `json:"categoryid"`
+		Month      Month                `json:"month"`
+		Amount     sharedkernel.Decimal `json:"amount"`
+	}
+
+	// BudgetOverrideCleared is recorded when a month's override is cleared.
+	BudgetOverrideCleared struct {
+		CategoryID sharedkernel.ID `json:"categoryid"`
+		Month      Month           `json:"month"`
 	}
 )
 
-func (BudgetChanged) isBudgetEvent() {}
+func (BudgetChanged) isBudgetEvent()         {}
+func (BudgetOverrideSet) isBudgetEvent()     {}
+func (BudgetOverrideCleared) isBudgetEvent() {}
 
 // Budget is the Budget Decider: one per root Category, its stream's ID
 // derived from the Category's (the application's BudgetStreamID).
@@ -117,6 +160,10 @@ func decideBudget(s BudgetState, c BudgetCommand) ([]BudgetEvent, error) {
 	switch c := c.(type) {
 	case ChangeBudget:
 		return changeBudget(s, c)
+	case SetBudgetOverride:
+		return setOverride(s, c)
+	case ClearBudgetOverride:
+		return clearOverride(s, c)
 	default:
 		return nil, nil
 	}
@@ -124,15 +171,16 @@ func decideBudget(s BudgetState, c BudgetCommand) ([]BudgetEvent, error) {
 
 // changeBudget checks the change (budgets spec "Validation") and records
 // it, unless it is the same change again. A year never mixes the two
-// periods, so a change that would leave one doing so is refused.
+// periods, so a change that would leave one doing so is refused. The
+// overrides it leaves in months the Category isn't monthly are dropped: a
+// switch to yearly from a January, or an end, drops those from its month
+// until the next later change.
 func changeBudget(s BudgetState, c ChangeBudget) ([]BudgetEvent, error) {
+	if err := checkTarget(s, c.CategoryID, c.From); err != nil {
+		return nil, err
+	}
+
 	switch {
-	case c.CategoryID == sharedkernel.NilID:
-		return nil, ErrCategoryRequired
-	case s.CategoryID != sharedkernel.NilID && s.CategoryID != c.CategoryID:
-		return nil, ErrOtherCategory
-	case c.From.IsZero():
-		return nil, ErrMonthRequired
 	case !c.Root:
 		return nil, refusedBudget(BudgetNotARootCategory)
 	case c.Period != Monthly && c.Period != Yearly:
@@ -161,7 +209,64 @@ func changeBudget(s BudgetState, c ChangeBudget) ([]BudgetEvent, error) {
 
 	return []BudgetEvent{BudgetChanged{
 		CategoryID: c.CategoryID, From: change.From, Period: change.Period, Amount: change.Amount,
+		Dropped: plan.UnplannedOverrides(),
 	}}, nil
+}
+
+// checkTarget checks a command names the Budget's Category and a month.
+func checkTarget(s BudgetState, category sharedkernel.ID, m Month) error {
+	switch {
+	case category == sharedkernel.NilID:
+		return ErrCategoryRequired
+	case s.CategoryID != sharedkernel.NilID && s.CategoryID != category:
+		return ErrOtherCategory
+	case m.IsZero():
+		return ErrMonthRequired
+	default:
+		return nil
+	}
+}
+
+// setOverride checks the override (budgets spec "Validation") and records
+// it, unless it is the same override again. 0 is an override like any
+// other.
+func setOverride(s BudgetState, c SetBudgetOverride) ([]BudgetEvent, error) {
+	if err := checkTarget(s, c.CategoryID, c.Month); err != nil {
+		return nil, err
+	}
+
+	if !c.Root {
+		return nil, refusedBudget(BudgetNotARootCategory)
+	}
+
+	amount, err := budgetAmount(c.Amount, c.BaseCurrency)
+	if err != nil {
+		return nil, err
+	}
+
+	if period, ok := s.Plan.PeriodIn(c.Month); !ok || period != Monthly {
+		return nil, refusedBudget(BudgetNotMonthly)
+	}
+
+	if _, changed := s.Plan.WithOverride(Override{Month: c.Month, Amount: amount}); !changed {
+		return nil, nil
+	}
+
+	return []BudgetEvent{BudgetOverrideSet{CategoryID: c.CategoryID, Month: c.Month, Amount: amount}}, nil
+}
+
+// clearOverride records the month's override cleared; nothing when it has
+// none.
+func clearOverride(s BudgetState, c ClearBudgetOverride) ([]BudgetEvent, error) {
+	if err := checkTarget(s, c.CategoryID, c.Month); err != nil {
+		return nil, err
+	}
+
+	if _, changed := s.Plan.WithoutOverride(c.Month); !changed {
+		return nil, nil
+	}
+
+	return []BudgetEvent{BudgetOverrideCleared(c)}, nil
 }
 
 // budgetAmount checks an amount is at least zero, in the Base currency and
@@ -179,9 +284,16 @@ func budgetAmount(m Money, base sharedkernel.Currency) (sharedkernel.Decimal, er
 }
 
 func evolveBudget(s BudgetState, e decider.Envelope[BudgetEvent]) BudgetState {
-	if ev, ok := e.Event.(BudgetChanged); ok {
+	switch ev := e.Event.(type) {
+	case BudgetChanged:
 		s.CategoryID = ev.CategoryID
 		s.Plan, _ = s.Plan.With(Change{From: ev.From, Period: ev.Period, Amount: ev.Amount})
+		s.Plan = s.Plan.WithoutOverrides(ev.Dropped)
+	case BudgetOverrideSet:
+		s.CategoryID = ev.CategoryID
+		s.Plan, _ = s.Plan.WithOverride(Override{Month: ev.Month, Amount: ev.Amount})
+	case BudgetOverrideCleared:
+		s.Plan, _ = s.Plan.WithoutOverride(ev.Month)
 	}
 
 	return s

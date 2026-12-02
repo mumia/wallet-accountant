@@ -38,10 +38,20 @@ func (c Change) same(o Change) bool {
 	return c.Ends() || c.Amount.Equal(*o.Amount)
 }
 
+// Override is a monthly Budget's amount for one month, which wins over its
+// recurring amount.
+type Override struct {
+	Month  Month                `json:"month"`
+	Amount sharedkernel.Decimal `json:"amount"`
+}
+
 // Plan is a Category's Budget as a pure value: its changes, sorted by
-// month, at most one from each month. The empty Plan is no Budget.
+// month, at most one from each month, and its month overrides, sorted by
+// month, each in a month the Category is monthly. The empty Plan is no
+// Budget.
 type Plan struct {
-	Changes []Change `json:"changes"`
+	Changes   []Change   `json:"changes"`
+	Overrides []Override `json:"overrides,omitempty"`
 }
 
 // Empty reports whether the plan has no changes: the Category has never had
@@ -50,7 +60,9 @@ func (p Plan) Empty() bool { return len(p.Changes) == 0 }
 
 // With returns the plan with the change, which replaces the plan from its
 // month until the next later change, which stays. It reports false, and
-// returns p unchanged, for the same change again.
+// returns p unchanged, for the same change again. The overrides stay, even
+// those in months the change leaves without a monthly Budget:
+// UnplannedOverrides finds them.
 func (p Plan) With(c Change) (Plan, bool) {
 	i, found := slices.BinarySearchFunc(p.Changes, c.From, func(e Change, m Month) int { return e.From.Compare(m) })
 	if found && p.Changes[i].same(c) {
@@ -64,7 +76,70 @@ func (p Plan) With(c Change) (Plan, bool) {
 		changes = slices.Insert(changes, i, c)
 	}
 
-	return Plan{Changes: changes}, true
+	return Plan{Changes: changes, Overrides: p.Overrides}, true
+}
+
+// override returns the index of the month's override, or where it would
+// go, and whether there is one.
+func (p Plan) override(m Month) (int, bool) {
+	return slices.BinarySearchFunc(p.Overrides, m, func(o Override, m Month) int { return o.Month.Compare(m) })
+}
+
+// WithOverride returns the plan with the override, replacing the month's
+// existing one. It reports false, and returns p unchanged, for the same
+// override again.
+func (p Plan) WithOverride(o Override) (Plan, bool) {
+	i, found := p.override(o.Month)
+	if found && p.Overrides[i].Amount.Equal(o.Amount) {
+		return p, false
+	}
+
+	overrides := slices.Clone(p.Overrides)
+	if found {
+		overrides[i] = o
+	} else {
+		overrides = slices.Insert(overrides, i, o)
+	}
+
+	return Plan{Changes: p.Changes, Overrides: overrides}, true
+}
+
+// WithoutOverride returns the plan without the month's override. It
+// reports false, and returns p unchanged, when the month has none.
+func (p Plan) WithoutOverride(m Month) (Plan, bool) {
+	i, found := p.override(m)
+	if !found {
+		return p, false
+	}
+
+	return Plan{Changes: p.Changes, Overrides: slices.Delete(slices.Clone(p.Overrides), i, i+1)}, true
+}
+
+// UnplannedOverrides returns the overrides, by month, in months the
+// Category isn't monthly: those a change dropped.
+func (p Plan) UnplannedOverrides() []Override {
+	var out []Override
+
+	for _, o := range p.Overrides {
+		if period, ok := p.PeriodIn(o.Month); !ok || period != Monthly {
+			out = append(out, o)
+		}
+	}
+
+	return out
+}
+
+// WithoutOverrides returns the plan without the months' overrides.
+func (p Plan) WithoutOverrides(dropped []Override) Plan {
+	if len(dropped) == 0 {
+		return p
+	}
+
+	overrides := slices.DeleteFunc(slices.Clone(p.Overrides), func(o Override) bool {
+		return slices.ContainsFunc(dropped, func(d Override) bool { return d.Month == o.Month })
+	})
+
+	return Plan{Changes: p.Changes, Overrides: overrides}
 }
 
 // inForce returns the change in force in the month: the latest from that
@@ -90,15 +165,43 @@ func (p Plan) PeriodIn(m Month) (Period, bool) {
 	return c.Period, true
 }
 
-// PlannedFor returns the amount planned for the month: the recurring amount
-// in force, when the Category is monthly then; false otherwise.
+// PlannedFor returns the amount planned for the month when the Category is
+// monthly then: its override if it has one, otherwise the recurring amount
+// in force; false otherwise.
 func (p Plan) PlannedFor(m Month) (sharedkernel.Decimal, bool) {
 	c, ok := p.inForce(m)
 	if !ok || c.Ends() || c.Period != Monthly {
 		return sharedkernel.Decimal{}, false
 	}
 
+	if i, found := p.override(m); found {
+		return p.Overrides[i].Amount, true
+	}
+
 	return *c.Amount, true
+}
+
+// Overridden reports whether the month's plan is an override.
+func (p Plan) Overridden(m Month) bool {
+	if period, ok := p.PeriodIn(m); !ok || period != Monthly {
+		return false
+	}
+
+	_, found := p.override(m)
+
+	return found
+}
+
+// OverriddenInYear reports whether some month's plan in the year is an
+// override.
+func (p Plan) OverriddenInYear(y Year) bool {
+	for m := range y.Months() {
+		if p.Overridden(m) {
+			return true
+		}
+	}
+
+	return false
 }
 
 // PeriodInYear returns the period of the Budget in the year: the one in

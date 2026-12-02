@@ -47,4 +47,8 @@ docs: |-
   one switching period outside a January (`NOT_FROM_JANUARY`). An
   unknown `period` gets 400.
 
+  Month overrides survive a change to the recurring amount. A change
+  that leaves a month without a monthly Budget, a switch to yearly or
+  an end, drops that month's override: `dropped_overrides` lists them.
+
   Operation `changeBudget`.

@@ -1,0 +1,32 @@
+info:
+  name: Clear a month's override
+  type: http
+  seq: 5
+http:
+  method: DELETE
+  url: '{{baseUrl}}/households/:household_id/budgets/:category_id/overrides/:month'
+  params:
+    - name: household_id
+      value: '{{household_id}}'
+      type: path
+      description: The Household's ID
+    - name: category_id
+      value: '{{category_id}}'
+      type: path
+      description: The Category's ID
+    - name: month
+      value: '{{month}}'
+      type: path
+      description: The month, written YYYY-MM
+  headers:
+    - name: Idempotency-Key
+      value: '{{$randomUUID}}'
+      description: A key the client chooses for one request, such as a UUID.
+  auth: inherit
+docs: |-
+  Clears the Category's override for the month, so the recurring
+  amount applies again. Clearing a month that has no override is
+  also 204. A Category that isn't the Household's gets 422
+  `/problems/invalid-category`.
+
+  Operation `clearBudgetOverride`.
