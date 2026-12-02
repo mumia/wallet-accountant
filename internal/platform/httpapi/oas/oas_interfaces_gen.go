@@ -37,6 +37,10 @@ type ChangeTransactionRes interface {
 	changeTransactionRes()
 }
 
+type ClearBudgetOverrideRes interface {
+	clearBudgetOverrideRes()
+}
+
 type CloseAccountMonthRes interface {
 	closeAccountMonthRes()
 }
@@ -223,6 +227,10 @@ type RevokeInvitationRes interface {
 
 type SaveCsvMappingRes interface {
 	saveCsvMappingRes()
+}
+
+type SetBudgetOverrideRes interface {
+	setBudgetOverrideRes()
 }
 
 type TestCsvMappingRes interface {

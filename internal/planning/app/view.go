@@ -40,7 +40,8 @@ type Node struct {
 // Root is a root Category in a view: its Budget for the period, if it has
 // one, and the actual of its whole sub-tree. Period is empty without a
 // Budget; Planned and Remaining are nil when nothing is planned for the
-// period.
+// period. Overridden is whether the month's plan is an override, or, in a
+// year, whether some month's is.
 type Root struct {
 	Node
 
@@ -143,10 +144,12 @@ func (b *Budgets) view(ctx context.Context, household uuid.UUID, from, to domain
 }
 
 // span is what a view needs to know of its period: a plan's period and
-// amount for it, and whether its nets leave yearly roots out.
+// amount for it, whether that amount includes an override, and whether its
+// nets leave yearly roots out.
 type span struct {
 	period          func(domain.Plan) (domain.Period, bool)
 	planned         func(domain.Plan) (sharedkernel.Decimal, bool)
+	overridden      func(domain.Plan) bool
 	netsMonthlyOnly bool
 }
 
@@ -156,6 +159,7 @@ func monthSpan(m domain.Month) span {
 	return span{
 		period:          func(p domain.Plan) (domain.Period, bool) { return p.PeriodIn(m) },
 		planned:         func(p domain.Plan) (sharedkernel.Decimal, bool) { return p.PlannedFor(m) },
+		overridden:      func(p domain.Plan) bool { return p.Overridden(m) },
 		netsMonthlyOnly: true,
 	}
 }
@@ -163,8 +167,9 @@ func monthSpan(m domain.Month) span {
 // yearSpan plans monthly and yearly Budgets alike.
 func yearSpan(y domain.Year) span {
 	return span{
-		period:  func(p domain.Plan) (domain.Period, bool) { return p.PeriodInYear(y) },
-		planned: func(p domain.Plan) (sharedkernel.Decimal, bool) { return p.PlannedForYear(y) },
+		period:     func(p domain.Plan) (domain.Period, bool) { return p.PeriodInYear(y) },
+		planned:    func(p domain.Plan) (sharedkernel.Decimal, bool) { return p.PlannedForYear(y) },
+		overridden: func(p domain.Plan) bool { return p.OverriddenInYear(y) },
 	}
 }
 
@@ -213,7 +218,7 @@ func (s span) view(base sharedkernel.Currency, categories []Category, budgets []
 			continue
 		}
 
-		r := Root{Node: t.node(root, root.Kind), Period: period}
+		r := Root{Node: t.node(root, root.Kind), Period: period, Overridden: s.overridden(plan)}
 
 		if planned, ok := s.planned(plan); ok {
 			r.Planned, r.Remaining = &planned, new(planned.Sub(r.Actual))

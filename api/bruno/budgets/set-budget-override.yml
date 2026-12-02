@@ -1,0 +1,44 @@
+info:
+  name: Set a monthly Budget's amount for one month
+  type: http
+  seq: 4
+http:
+  method: PUT
+  url: '{{baseUrl}}/households/:household_id/budgets/:category_id/overrides/:month'
+  params:
+    - name: household_id
+      value: '{{household_id}}'
+      type: path
+      description: The Household's ID
+    - name: category_id
+      value: '{{category_id}}'
+      type: path
+      description: The Category's ID
+    - name: month
+      value: '{{month}}'
+      type: path
+      description: The month, written YYYY-MM
+  body:
+    type: json
+    data: |-
+      {
+        "amount": {
+          "amount": 1234.56,
+          "currency": "EUR"
+        }
+      }
+  auth: inherit
+docs: |-
+  Sets the Category's amount for the month, which wins over its
+  recurring amount. 0 is fine. The override survives later changes
+  to the recurring amount, and stays until cleared, unless a switch
+  to yearly or an end leaves its month without a monthly Budget,
+  which drops it. Any month is fine, past ones included. Setting the
+  same amount again records nothing. Any member may set an override.
+
+  The Category is checked as `changeBudget` checks it, and so is the
+  amount. The Category must have a monthly Budget in the month: a
+  month without a Budget, or in a yearly year, gets 422
+  `/problems/invalid-budget` with the reason `NOT_MONTHLY`.
+
+  Operation `setBudgetOverride`.

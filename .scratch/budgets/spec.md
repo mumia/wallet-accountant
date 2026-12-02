@@ -251,3 +251,11 @@ Ticket 05:
   - **"`actual` covers the year so far"** is every booked row dated in the year, with no cut-off at today. A cash Transaction can't be dated after today and statements report the past, so in practice that is the year so far.
   - **`BudgetYear.year`** is an integer (`2027`), and the path parameter is written YYYY.
   - **`overridden` in the year view** is always false for now. Ticket 03 should decide whether it means "some month of the year has an override".
+
+### 2026-12-02, ticket 03
+
+- **Read this way while building it**; challenge any of them here:
+  - **Which overrides a change drops:** those it leaves in a month without a monthly Budget. With no later change that's the spec's "from Y on" / "from X on" exactly. When a later monthly change resumes the Budget (an end from 2027-05 with a resumption from 2027-09), the overrides from the resumption on stay: the change only replaces the plan until the next later change, so it leaves those months alone. Overrides never come back when a Budget resumes.
+  - **`overridden` in the year view** is true when some month's plan in the year is an override (`planned` then includes it).
+  - **`setBudgetOverride` (`PUT`) takes no Idempotency-Key:** the middleware only honours one on POST, PATCH and DELETE, as `saveCsvMapping` (the other `PUT`) shows, and setting the same amount again records nothing anyway. `clearBudgetOverride` takes one.
+  - **`clearBudgetOverride` on a Category that isn't the Household's** is 422 `/problems/invalid-category`, as `changeBudget` and `setBudgetOverride` answer. An Internal Category or a sub-Category never has an override, so clearing one is 204.

@@ -22,15 +22,20 @@ type budgetChange struct {
 	Amount    *money `json:"amount"`
 }
 
+type budgetOverride struct {
+	Month  string `json:"month"`
+	Amount money  `json:"amount"`
+}
+
 type budget struct {
-	CategoryID string         `json:"category_id"`
-	Changes    []budgetChange `json:"changes"`
-	Overrides  []any          `json:"overrides"`
+	CategoryID string           `json:"category_id"`
+	Changes    []budgetChange   `json:"changes"`
+	Overrides  []budgetOverride `json:"overrides"`
 }
 
 type budgetChanged struct {
-	Budget           budget `json:"budget"`
-	DroppedOverrides []any  `json:"dropped_overrides"`
+	Budget           budget           `json:"budget"`
+	DroppedOverrides []budgetOverride `json:"dropped_overrides"`
 }
 
 type node struct {
@@ -271,6 +276,19 @@ func (f fixture) changed(t *testing.T, category string, body map[string]any) bud
 	f.changeBudget(t, category, body).AssertJSON(t, http.StatusOK, &c)
 
 	return c
+}
+
+func (f fixture) setOverride(t *testing.T, category, month, amount string) *apitest.Response {
+	t.Helper()
+
+	return f.app.Put(t, f.path("/budgets/"+category+"/overrides/"+month), f.token,
+		map[string]any{"amount": eur(amount)})
+}
+
+func (f fixture) clearOverride(t *testing.T, category, month string) *apitest.Response {
+	t.Helper()
+
+	return f.app.Do(t, http.MethodDelete, f.path("/budgets/"+category+"/overrides/"+month), f.token, nil)
 }
 
 func monthly(from, amount string) map[string]any {

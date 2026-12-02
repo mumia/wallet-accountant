@@ -2,6 +2,7 @@ package app
 
 import (
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 
@@ -200,5 +201,40 @@ func TestBudgetsArePagedByCategoryName(t *testing.T) {
 
 	if _, err := ParseBudgetCursor("not a cursor"); err == nil {
 		t.Error("ParseBudgetCursor accepted a cursor it didn't write")
+	}
+}
+
+// A month whose plan is an override is marked overridden, and so is a
+// year with such a month; the year adds the override up with the rest.
+func TestOverriddenRootsInTheMonthAndYearViews(t *testing.T) {
+	t.Parallel()
+
+	food := uuid.New()
+	eur, _ := sharedkernel.ParseCurrency("EUR")
+	categories := []Category{{ID: food, Name: "Food", Kind: CategoryExpense}}
+
+	amount := dec("100")
+	plan, _ := domain.Plan{}.With(domain.Change{From: domain.NewMonth(2027, 1), Period: domain.Monthly, Amount: &amount})
+	plan, _ = plan.WithOverride(domain.Override{Month: domain.NewMonth(2027, 12), Amount: dec("250")})
+	budgets := []Budget{{CategoryID: food, Plan: plan}}
+
+	for m, want := range map[int]struct {
+		planned    string
+		overridden bool
+	}{11: {"100", false}, 12: {"250", true}} {
+		r := monthView(domain.NewMonth(2027, time.Month(m)), eur, categories, budgets, nil).Expense.Categories[0]
+		if r.Overridden != want.overridden || !r.Planned.Equal(dec(want.planned)) {
+			t.Errorf("2027-%02d: planned %s, overridden %v; want %s, %v", m, r.Planned, r.Overridden,
+				want.planned, want.overridden)
+		}
+	}
+
+	y := yearView(2027, eur, categories, budgets, nil).Expense.Categories[0]
+	if !y.Overridden || !y.Planned.Equal(dec("1350")) {
+		t.Errorf("2027: planned %s, overridden %v; want 1350 (11 × 100 + 250), true", y.Planned, y.Overridden)
+	}
+
+	if y := yearView(2028, eur, categories, budgets, nil).Expense.Categories[0]; y.Overridden {
+		t.Error("2028: overridden, want not")
 	}
 }
