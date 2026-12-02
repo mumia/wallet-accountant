@@ -49,6 +49,8 @@ tags:
     description: An Account's Booking months, their status and Month close (ADR-0018)
   - name: Notifications
     description: Household-level messages every member sees
+  - name: Budgets
+    description: Planned amounts per root Income or Expense Category, against the actuals booked (ADR-0028)
 paths:
   /me:
     get:
@@ -853,6 +855,149 @@ paths:
           $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/Conflict'
+        default:
+          $ref: '#/components/responses/Problem'
+  /households/{household_id}/budgets:
+    get:
+      operationId: listBudgets
+      summary: The Household's Budgets
+      description: |
+        Lists every root Category that has a Budget in some month, past or
+        future, with its plan, sorted by the Category's name, paged with a
+        cursor. A Category that never had a Budget isn't listed; one whose
+        Budget was ended still is, since its plan keeps every change.
+      tags:
+        - Budgets
+      parameters:
+        - $ref: '#/components/parameters/HouseholdID'
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: A page of the Household's Budgets
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BudgetPage'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        default:
+          $ref: '#/components/responses/Problem'
+  /households/{household_id}/budgets/{category_id}:
+    get:
+      operationId: getBudget
+      summary: A Category's Budget
+      description: |
+        The Category's plan: its changes, sorted by month, and its month
+        overrides. A Category with no Budget, a sub-Category among them,
+        has an empty plan. A Category that isn't the Household's is 404.
+      tags:
+        - Budgets
+      parameters:
+        - $ref: '#/components/parameters/HouseholdID'
+        - $ref: '#/components/parameters/CategoryID'
+      responses:
+        '200':
+          description: The Category's Budget
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Budget'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        default:
+          $ref: '#/components/responses/Problem'
+  /households/{household_id}/budgets/{category_id}/changes:
+    post:
+      operationId: changeBudget
+      summary: Set, change or end a Budget from a month on
+      description: |
+        Sets the Category's recurring amount from `from_month` on, until
+        the next later change, which stays; leaving out `amount` ends the
+        Budget from that month. Any month is fine, past ones included:
+        Budgets are plans, and Month close doesn't lock them. The same
+        change again records nothing. Any member may change a Budget.
+
+        Only a root Income or Expense Category of the Household has a
+        Budget, in the Household's Base currency. A refused change gets 422:
+        `/problems/invalid-budget` with a `reason`, an Internal Category
+        `/problems/internal-category`, and a Category that isn't the
+        Household's `/problems/invalid-category`. A `YEARLY` change isn't
+        supported yet and gets 400, as does an unknown `period`.
+      tags:
+        - Budgets
+      parameters:
+        - $ref: '#/components/parameters/HouseholdID'
+        - $ref: '#/components/parameters/CategoryID'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BudgetChange'
+      responses:
+        '200':
+          description: The Budget as changed, and the month overrides the change dropped
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BudgetChanged'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/BudgetRefused'
+        default:
+          $ref: '#/components/responses/Problem'
+  /households/{household_id}/budget-months/{month}:
+    get:
+      operationId: getBudgetMonth
+      summary: A month's Budgets against its actuals
+      description: |
+        The month's Income and Expense roots: every root Category with a
+        Budget in force in the month or with activity in it, by name. Each
+        shows what was planned (monthly Budgets only; a yearly root shows
+        its actual alone), the actual and what remains, with the actuals of
+        its sub-Categories that had activity. Actuals count booked
+        Transactions by Transaction date, rolled up under the Category tree
+        as it stands now, so a moved Category's past actuals count under its
+        new root. Transfer legs and Opening balances never count, and a
+        reversal cancels its original. An Expense actual is money out, shown
+        as a positive amount; an Income actual is money in.
+
+        `uncategorised` is the month's money in and out still in
+        Uncategorised, in the Base currency: the actuals aren't final until
+        it is zero. `not_converted` is the money in and out, per currency,
+        left out because it was in another currency than the Base currency
+        (Income, Expense and Uncategorised rows).
+      tags:
+        - Budgets
+      parameters:
+        - $ref: '#/components/parameters/HouseholdID'
+        - $ref: '#/components/parameters/BudgetMonth'
+      responses:
+        '200':
+          description: The month view
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BudgetMonth'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
         default:
           $ref: '#/components/responses/Problem'
   /households/{household_id}/accounts:
@@ -2323,6 +2468,15 @@ components:
         type: string
         pattern: '^[0-9]{4}-(0[1-9]|1[0-2])$'
         example: 2026-01
+    BudgetMonth:
+      name: month
+      in: path
+      required: true
+      description: The month, written YYYY-MM
+      schema:
+        type: string
+        pattern: '^[0-9]{4}-(0[1-9]|1[0-2])$'
+        example: 2027-01
     Cursor:
       name: cursor
       in: query
@@ -2454,6 +2608,15 @@ components:
         application/problem+json:
           schema:
             $ref: '#/components/schemas/RuleConflictProblem'
+    BudgetRefused:
+      description: |
+        The Budget is refused (`/problems/invalid-budget`, with a
+        `reason`), or its Category (`/problems/internal-category`,
+        `/problems/invalid-category`)
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/BudgetProblem'
     Problem:
       description: An error
       content:
@@ -5131,3 +5294,285 @@ components:
           format: int32
           description: How many Transactions were left as they are; `listRuleApplicationItems` says why
           example: 1
+    BudgetPeriod:
+      type: string
+      description: |
+        How often a Budget's recurring amount applies: every month, or once
+        a year. `YEARLY` isn't supported yet.
+      x-extensible-enum:
+        - MONTHLY
+        - YEARLY
+      example: MONTHLY
+    MonthText:
+      type: string
+      description: A month, written YYYY-MM
+      pattern: '^[0-9]{4}-(0[1-9]|1[0-2])$'
+      example: 2027-01
+    BudgetChange:
+      type: object
+      description: |
+        A recurring amount from a month on, until the next later change; a
+        change without `amount` ends the Budget from that month
+      required:
+        - from_month
+        - period
+      properties:
+        from_month:
+          $ref: '#/components/schemas/MonthText'
+        period:
+          $ref: '#/components/schemas/BudgetPeriod'
+        amount:
+          $ref: '#/components/schemas/Money'
+    BudgetOverride:
+      type: object
+      description: A monthly Budget's amount for one month, which wins over its recurring amount
+      required:
+        - month
+        - amount
+      properties:
+        month:
+          $ref: '#/components/schemas/MonthText'
+        amount:
+          $ref: '#/components/schemas/Money'
+    Budget:
+      type: object
+      description: |
+        A root Category's plan: its changes, sorted by month, and its month
+        overrides. An empty plan is no Budget.
+      required:
+        - category_id
+        - changes
+        - overrides
+      properties:
+        category_id:
+          type: string
+          format: uuid
+          description: The root Category the Budget belongs to
+        changes:
+          type: array
+          description: Every change, by month; each applies until the next
+          items:
+            $ref: '#/components/schemas/BudgetChange'
+        overrides:
+          type: array
+          description: The month overrides, by month
+          items:
+            $ref: '#/components/schemas/BudgetOverride'
+    BudgetChanged:
+      type: object
+      description: A Budget as a change left it
+      required:
+        - budget
+        - dropped_overrides
+      properties:
+        budget:
+          $ref: '#/components/schemas/Budget'
+        dropped_overrides:
+          type: array
+          description: The month overrides the change dropped, by month
+          items:
+            $ref: '#/components/schemas/BudgetOverride'
+    BudgetPage:
+      type: object
+      description: A page of a Household's Budgets
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          description: The Budgets on this page
+          items:
+            $ref: '#/components/schemas/Budget'
+        next_cursor:
+          type: string
+          description: The cursor of the next page; absent on the last page
+    BudgetNode:
+      type: object
+      description: A sub-Category in a view, with the actual of its whole sub-tree
+      required:
+        - category_id
+        - name
+        - actual
+        - children
+      properties:
+        category_id:
+          type: string
+          format: uuid
+          description: The sub-Category
+        name:
+          type: string
+          description: Its name
+        actual:
+          $ref: '#/components/schemas/Money'
+        children:
+          type: array
+          description: Its sub-Categories that had activity, by name
+          items:
+            $ref: '#/components/schemas/BudgetNode'
+    BudgetRoot:
+      type: object
+      description: |
+        A root Category in a view: its Budget for the period, if any, and
+        the actual of its whole sub-tree
+      required:
+        - category_id
+        - name
+        - period
+        - overridden
+        - actual
+        - children
+      properties:
+        category_id:
+          type: string
+          format: uuid
+          description: The root Category
+        name:
+          type: string
+          description: Its name
+        period:
+          type: string
+          nullable: true
+          description: |
+            The period of its Budget in force, `MONTHLY` or `YEARLY`; null
+            without one
+          x-extensible-enum:
+            - MONTHLY
+            - YEARLY
+          example: MONTHLY
+        planned:
+          $ref: '#/components/schemas/Money'
+        overridden:
+          type: boolean
+          description: Whether `planned` is a month override
+        actual:
+          $ref: '#/components/schemas/Money'
+        remaining:
+          $ref: '#/components/schemas/Money'
+        children:
+          type: array
+          description: Its sub-Categories that had activity, by name
+          items:
+            $ref: '#/components/schemas/BudgetNode'
+    BudgetSide:
+      type: object
+      description: The Income or the Expense half of a view
+      required:
+        - planned_total
+        - actual_total
+        - categories
+      properties:
+        planned_total:
+          $ref: '#/components/schemas/Money'
+        actual_total:
+          $ref: '#/components/schemas/Money'
+        categories:
+          type: array
+          description: The roots with a Budget or activity in the period, by name
+          items:
+            $ref: '#/components/schemas/BudgetRoot'
+    MoneyFlow:
+      type: object
+      description: Money in and money out, both as positive amounts
+      required:
+        - money_in
+        - money_out
+      properties:
+        money_in:
+          $ref: '#/components/schemas/Money'
+        money_out:
+          $ref: '#/components/schemas/Money'
+    NotConverted:
+      type: object
+      description: Money in and out left out of a view because it was in this currency
+      required:
+        - currency
+        - money_in
+        - money_out
+      properties:
+        currency:
+          $ref: '#/components/schemas/CurrencyCode'
+        money_in:
+          $ref: '#/components/schemas/Money'
+        money_out:
+          $ref: '#/components/schemas/Money'
+    BudgetMonth:
+      type: object
+      description: |
+        A month's Budgets against its actuals, in the Base currency.
+        `planned_net` and `actual_net` are money in less money out, counting
+        monthly plans only: yearly roots are left out of both.
+      required:
+        - month
+        - currency
+        - income
+        - expense
+        - planned_net
+        - actual_net
+        - uncategorised
+        - not_converted
+      properties:
+        month:
+          $ref: '#/components/schemas/MonthText'
+        currency:
+          $ref: '#/components/schemas/CurrencyCode'
+        income:
+          $ref: '#/components/schemas/BudgetSide'
+        expense:
+          $ref: '#/components/schemas/BudgetSide'
+        planned_net:
+          $ref: '#/components/schemas/Money'
+        actual_net:
+          $ref: '#/components/schemas/Money'
+        uncategorised:
+          $ref: '#/components/schemas/MoneyFlow'
+        not_converted:
+          type: array
+          description: Per currency, by code; only currencies with money in or out
+          items:
+            $ref: '#/components/schemas/NotConverted'
+    BudgetProblem:
+      type: object
+      description: |
+        Problem details (RFC 9457) of a Budget command that is refused. A
+        refused Budget (`/problems/invalid-budget`) says why in `reason`.
+      required:
+        - type
+        - title
+        - status
+      properties:
+        type:
+          type: string
+          format: uri-reference
+          description: Identifies the problem type
+          example: /problems/invalid-budget
+        title:
+          type: string
+          description: A short, human-readable summary of the problem type
+          example: Invalid Budget
+        status:
+          type: integer
+          format: int32
+          minimum: 100
+          maximum: 599
+          description: The HTTP status code
+          example: 422
+        detail:
+          type: string
+          description: A human-readable explanation of this occurrence
+        reason:
+          type: string
+          description: |
+            Why the Budget is refused. `NOT_A_ROOT_CATEGORY`: the Category
+            is a sub-Category. `NEGATIVE_AMOUNT`: an amount below zero.
+            `INVALID_AMOUNT`: an amount in another currency than the Base
+            currency, or with more than its decimal places.
+            `NOT_FROM_JANUARY`: a `YEARLY` change, or one switching period,
+            that doesn't start in a January. `NOT_MONTHLY`: an override for
+            a month whose Budget isn't monthly.
+          x-extensible-enum:
+            - NOT_A_ROOT_CATEGORY
+            - NEGATIVE_AMOUNT
+            - INVALID_AMOUNT
+            - NOT_FROM_JANUARY
+            - NOT_MONTHLY
+          example: NOT_A_ROOT_CATEGORY

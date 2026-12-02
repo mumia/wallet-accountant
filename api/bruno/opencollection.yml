@@ -53,6 +53,9 @@ request:
     - name: rule_application_id
       value: ""
       description: The Rule application's ID
+    - name: month
+      value: 2027-01
+      description: The month, written YYYY-MM
     - name: account_id
       value: ""
       description: The Account's ID

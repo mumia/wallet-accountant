@@ -1,0 +1,169 @@
+package domain_test
+
+import (
+	"testing"
+
+	"github.com/mumia/wallet-accountant/internal/planning/domain"
+	"github.com/mumia/wallet-accountant/internal/sharedkernel"
+)
+
+func month(s string) domain.Month {
+	m, err := domain.ParseMonth(s)
+	if err != nil {
+		panic(err)
+	}
+
+	return m
+}
+
+func amount(s string) *sharedkernel.Decimal {
+	d, err := sharedkernel.ParseDecimal(s)
+	if err != nil {
+		panic(err)
+	}
+
+	return &d
+}
+
+func monthly(from, value string) domain.Change {
+	return domain.Change{From: month(from), Period: domain.Monthly, Amount: amount(value)}
+}
+
+func ending(from string) domain.Change {
+	return domain.Change{From: month(from), Period: domain.Monthly}
+}
+
+func planOf(changes ...domain.Change) domain.Plan {
+	var p domain.Plan
+	for _, c := range changes {
+		p, _ = p.With(c)
+	}
+
+	return p
+}
+
+func TestParsingAMonth(t *testing.T) {
+	t.Parallel()
+
+	for in, want := range map[string]string{"2027-01": "2027-01", "2026-12": "2026-12"} {
+		m, err := domain.ParseMonth(in)
+		if err != nil || m.String() != want {
+			t.Errorf("ParseMonth(%q) = %v, %v; want %s", in, m, err, want)
+		}
+	}
+
+	for _, in := range []string{"", "2027-13", "2027-1", "27-01", "2027-01-01"} {
+		if _, err := domain.ParseMonth(in); err == nil {
+			t.Errorf("ParseMonth(%q) accepted it", in)
+		}
+	}
+
+	if got := month("2026-12").Next(); got != month("2027-01") {
+		t.Errorf("the month after 2026-12 = %s, want 2027-01", got)
+	}
+}
+
+// A change replaces the plan from its month until the next later change,
+// which stays; ending is a change without an amount (budgets spec "Periods
+// and plans").
+func TestPlannedForAMonth(t *testing.T) {
+	t.Parallel()
+
+	for name, tc := range map[string]struct {
+		plan domain.Plan
+		want map[string]string // month → planned; "" for none
+	}{
+		"no Budget": {
+			plan: domain.Plan{},
+			want: map[string]string{"2027-01": ""},
+		},
+		"from a month onward": {
+			plan: planOf(monthly("2027-01", "1000")),
+			want: map[string]string{"2026-12": "", "2027-01": "1000", "2031-06": "1000"},
+		},
+		"a later change takes over": {
+			plan: planOf(monthly("2027-01", "1000"), monthly("2027-04", "1100")),
+			want: map[string]string{"2027-03": "1000", "2027-04": "1100", "2028-01": "1100"},
+		},
+		"a change from April keeps a later change from July": {
+			plan: planOf(monthly("2027-01", "1000"), monthly("2027-07", "1200"), monthly("2027-04", "1100")),
+			want: map[string]string{"2027-03": "1000", "2027-04": "1100", "2027-06": "1100", "2027-07": "1200"},
+		},
+		"a change in the same month replaces it": {
+			plan: planOf(monthly("2027-01", "1000"), monthly("2027-01", "900")),
+			want: map[string]string{"2027-01": "900"},
+		},
+		"an end, with a resumption later": {
+			plan: planOf(monthly("2027-01", "1000"), ending("2027-05"), monthly("2027-09", "800")),
+			want: map[string]string{"2027-04": "1000", "2027-05": "", "2027-08": "", "2027-09": "800"},
+		},
+		"zero is a Budget": {
+			plan: planOf(monthly("2027-01", "0")),
+			want: map[string]string{"2027-01": "0"},
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			for m, want := range tc.want {
+				got, ok := tc.plan.PlannedFor(month(m))
+
+				switch {
+				case want == "" && ok:
+					t.Errorf("PlannedFor(%s) = %s, want none", m, got)
+				case want != "" && (!ok || !got.Equal(*amount(want))):
+					t.Errorf("PlannedFor(%s) = %s, %v; want %s", m, got, ok, want)
+				}
+			}
+		})
+	}
+}
+
+func TestPeriodIn(t *testing.T) {
+	t.Parallel()
+
+	p := planOf(monthly("2027-01", "1000"), ending("2027-05"))
+
+	if got, ok := p.PeriodIn(month("2027-02")); !ok || got != domain.Monthly {
+		t.Errorf("PeriodIn(2027-02) = %q, %v; want MONTHLY", got, ok)
+	}
+
+	for _, m := range []string{"2026-12", "2027-05"} {
+		if got, ok := p.PeriodIn(month(m)); ok {
+			t.Errorf("PeriodIn(%s) = %q, want none", m, got)
+		}
+	}
+}
+
+// The same change again records nothing; any other change does.
+func TestTheSameChangeAgainChangesNothing(t *testing.T) {
+	t.Parallel()
+
+	p := planOf(monthly("2027-01", "1000"), ending("2027-06"))
+
+	for name, c := range map[string]domain.Change{
+		"same amount":      monthly("2027-01", "1000.00"),
+		"same end":         ending("2027-06"),
+		"same, as written": monthly("2027-01", "1000"),
+	} {
+		if got, changed := p.With(c); changed || len(got.Changes) != 2 {
+			t.Errorf("%s: With changed the plan to %+v", name, got)
+		}
+	}
+
+	for name, c := range map[string]domain.Change{
+		"another amount":     monthly("2027-01", "1001"),
+		"an amount, not end": monthly("2027-06", "1000"),
+		"an end, not amount": ending("2027-01"),
+		"another month":      monthly("2027-02", "1000"),
+	} {
+		if _, changed := p.With(c); !changed {
+			t.Errorf("%s: With changed nothing", name)
+		}
+	}
+
+	// The plan it was called on stays as it was.
+	if len(p.Changes) != 2 || !p.Changes[0].Amount.Equal(*amount("1000")) {
+		t.Errorf("plan = %+v, want it untouched", p)
+	}
+}

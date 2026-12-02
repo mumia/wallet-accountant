@@ -13,6 +13,10 @@ type ChangeAccountRes interface {
 	changeAccountRes()
 }
 
+type ChangeBudgetRes interface {
+	changeBudgetRes()
+}
+
 type ChangeCategoryRes interface {
 	changeCategoryRes()
 }
@@ -81,6 +85,14 @@ type GetAccountRes interface {
 	getAccountRes()
 }
 
+type GetBudgetMonthRes interface {
+	getBudgetMonthRes()
+}
+
+type GetBudgetRes interface {
+	getBudgetRes()
+}
+
 type GetHouseholdRes interface {
 	getHouseholdRes()
 }
@@ -111,6 +123,10 @@ type ListAccountTransactionsRes interface {
 
 type ListAccountsRes interface {
 	listAccountsRes()
+}
+
+type ListBudgetsRes interface {
+	listBudgetsRes()
 }
 
 type ListCategoriesRes interface {

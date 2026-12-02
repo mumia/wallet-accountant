@@ -86,6 +86,21 @@ type Handler interface {
 	//
 	// PATCH /households/{household_id}/accounts/{account_id}
 	ChangeAccount(ctx context.Context, req *AccountChange, params ChangeAccountParams) (ChangeAccountRes, error)
+	// ChangeBudget implements changeBudget operation.
+	//
+	// Sets the Category's recurring amount from `from_month` on, until the next later change, which stays;
+	// leaving out `amount` ends the Budget from that month. Any month is fine, past ones included: Budgets
+	// are plans, and Month close doesn't lock them. The same change again records nothing. Any member may
+	// change a Budget.
+	//
+	// Only a root Income or Expense Category of the Household has a Budget, in the Household's Base
+	// currency. A refused change gets 422: `/problems/invalid-budget` with a `reason`, an Internal
+	// Category `/problems/internal-category`, and a Category that isn't the Household's
+	// `/problems/invalid-category`. A `YEARLY` change isn't supported yet and gets 400, as does an unknown
+	// `period`.
+	//
+	// POST /households/{household_id}/budgets/{category_id}/changes
+	ChangeBudget(ctx context.Context, req *BudgetChange, params ChangeBudgetParams) (ChangeBudgetRes, error)
 	// ChangeCategory implements changeCategory operation.
 	//
 	// Renames the Category when `name` is given, and moves it when `parent_id` is given: under that
@@ -305,6 +320,30 @@ type Handler interface {
 	//
 	// GET /households/{household_id}/accounts/{account_id}/months/{booking_month}
 	GetAccountMonth(ctx context.Context, params GetAccountMonthParams) (GetAccountMonthRes, error)
+	// GetBudget implements getBudget operation.
+	//
+	// The Category's plan: its changes, sorted by month, and its month overrides. A Category with no
+	// Budget, a sub-Category among them, has an empty plan. A Category that isn't the Household's is 404.
+	//
+	// GET /households/{household_id}/budgets/{category_id}
+	GetBudget(ctx context.Context, params GetBudgetParams) (GetBudgetRes, error)
+	// GetBudgetMonth implements getBudgetMonth operation.
+	//
+	// The month's Income and Expense roots: every root Category with a Budget in force in the month or
+	// with activity in it, by name. Each shows what was planned (monthly Budgets only; a yearly root shows
+	// its actual alone), the actual and what remains, with the actuals of its sub-Categories that had
+	// activity. Actuals count booked Transactions by Transaction date, rolled up under the Category tree
+	// as it stands now, so a moved Category's past actuals count under its new root. Transfer legs and
+	// Opening balances never count, and a reversal cancels its original. An Expense actual is money out,
+	// shown as a positive amount; an Income actual is money in.
+	//
+	// `uncategorised` is the month's money in and out still in Uncategorised, in the Base currency: the
+	// actuals aren't final until it is zero. `not_converted` is the money in and out, per currency, left
+	// out because it was in another currency than the Base currency (Income, Expense and Uncategorised
+	// rows).
+	//
+	// GET /households/{household_id}/budget-months/{month}
+	GetBudgetMonth(ctx context.Context, params GetBudgetMonthParams) (GetBudgetMonthRes, error)
 	// GetHousehold implements getHousehold operation.
 	//
 	// Returns a Household the caller is a member of. Any other Household, and every Household for an
@@ -375,6 +414,14 @@ type Handler interface {
 	//
 	// GET /households/{household_id}/accounts
 	ListAccounts(ctx context.Context, params ListAccountsParams) (ListAccountsRes, error)
+	// ListBudgets implements listBudgets operation.
+	//
+	// Lists every root Category that has a Budget in some month, past or future, with its plan, sorted by
+	// the Category's name, paged with a cursor. A Category that never had a Budget isn't listed; one whose
+	// Budget was ended still is, since its plan keeps every change.
+	//
+	// GET /households/{household_id}/budgets
+	ListBudgets(ctx context.Context, params ListBudgetsParams) (ListBudgetsRes, error)
 	// ListCategories implements listCategories operation.
 	//
 	// Lists every Category of the Household as a tree, Internal Categories included: the root Categories,

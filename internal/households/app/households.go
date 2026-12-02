@@ -267,6 +267,22 @@ func (h *Households) RemoveMember(ctx context.Context, household, user uuid.UUID
 	})
 }
 
+// BaseCurrency returns the Base currency of the Household the caller's
+// transaction is set to. Planning reads it through its Households port.
+func (h *Households) BaseCurrency(ctx context.Context, tx *eventstore.Tx) (sharedkernel.Currency, error) {
+	household, err := h.load(ctx, tx, tx.HouseholdID())
+	if err != nil {
+		return sharedkernel.Currency{}, fmt.Errorf("base currency: %w", err)
+	}
+
+	c, err := sharedkernel.ParseCurrency(household.BaseCurrency)
+	if err != nil {
+		return sharedkernel.Currency{}, fmt.Errorf("base currency: %w", err)
+	}
+
+	return c, nil
+}
+
 func (h *Households) resolve(ctx context.Context, tx *eventstore.Tx, id authn.Identity) (User, error) {
 	user, ok, err := h.users.UserByIdentity(ctx, tx, id)
 	if err != nil {
