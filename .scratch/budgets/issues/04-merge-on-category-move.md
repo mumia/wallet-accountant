@@ -12,7 +12,7 @@
 - [x] HTTP tests: moving a budgeted root under another root's sub-Category merges into that root; the moved Category's plan is empty afterwards; moving it back out leaves it unbudgeted; a monthly root absorbing a yearly one, and the other way round
 - [x] `docs/architecture/consistency.md`: Move Category's deferred effect, the Budget merge
 - [x] `make generate`, `make lint` and `make test-integration` pass
-- [ ] After merge: annotated tag `v0.14.0` on the merge commit
+- [x] After merge: annotated tag `v0.14.0` on the merge commit
 - [x] Don't change the spec's shape: anything that seems wrong is a comment on the spec
 
 ## Comments
