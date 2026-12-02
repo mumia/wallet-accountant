@@ -259,3 +259,11 @@ Ticket 05:
   - **`overridden` in the year view** is true when some month's plan in the year is an override (`planned` then includes it).
   - **`setBudgetOverride` (`PUT`) takes no Idempotency-Key:** the middleware only honours one on POST, PATCH and DELETE, as `saveCsvMapping` (the other `PUT`) shows, and setting the same amount again records nothing anyway. `clearBudgetOverride` takes one.
   - **`clearBudgetOverride` on a Category that isn't the Household's** is 422 `/problems/invalid-category`, as `changeBudget` and `setBudgetOverride` answer. An Internal Category or a sub-Category never has an override, so clearing one is 204.
+
+### 2026-12-02, ticket 04
+
+- **The December remainder has a horizon** (decided with the user). A yearly Budget with no end, merged into a monthly root, would need its December remainder override every year from then on, and a plan holds only so many overrides. So `Merge` gives December its remainder up to the later of the last year either plan names (in a change or an override) and the year of the move. After that, December plans the rounded-down amount like every other month, so a year is short by less than 12 of the currency's smallest units. That also keeps stale overrides out of far-future Decembers, which would otherwise survive the member's next change to the amount.
+- **Read this way while building it**; challenge any of them here:
+  - **"Year by year in the root's kind":** in a year the root has no Budget, the moved plan keeps its own period. So a root with a Budget only from 2027 takes a moved yearly 2026 as yearly 2026.
+  - **The merged plan** has a change only where the added-up recurring amount changes, and an override only in a month whose added-up plan differs from it. An override from either side that the sum no longer needs (one equal to the recurring amount) doesn't survive.
+  - **A parent whose root is now the moved Category** (it was moved out and the parent's branch moved under it since) merges nothing.

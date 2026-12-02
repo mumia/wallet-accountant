@@ -373,3 +373,70 @@ func TestAnOverrideIsRefused(t *testing.T) {
 
 	decidertest.Given(t, domain.Budget, changed("2027-01", "100")).When(other).ThenError(domain.ErrOtherCategory)
 }
+
+var dining = sharedkernel.MustParseID("019a8b2c-0000-7000-8000-0000000000f2")
+
+func mergedAway() domain.BudgetEvent { return domain.BudgetMergedAway{CategoryID: food} }
+
+func merged(p domain.Plan) domain.BudgetEvent {
+	return domain.BudgetMerged{CategoryID: food, MovedCategoryID: dining, Plan: p}
+}
+
+// The root's Budget records the moved plan merged into its own; the moved
+// Category's records it merged away (ADR-0028).
+func TestMergingABudget(t *testing.T) {
+	t.Parallel()
+
+	moved := planOf(monthly("2027-04", "200"))
+	merge := domain.MergeBudget{CategoryID: food, MovedCategoryID: dining, Moved: moved, Decimals: 2, Through: 2027}
+
+	decidertest.Given(t, domain.Budget, changed("2027-01", "1000")).When(merge).Then(domain.BudgetMerged{
+		CategoryID: food, MovedCategoryID: dining,
+		Plan: planOf(monthly("2027-01", "1000"), monthly("2027-04", "1200")),
+	})
+
+	// A root with no Budget takes the moved plan.
+	decidertest.Given(t, domain.Budget).When(merge).Then(domain.BudgetMerged{
+		CategoryID: food, MovedCategoryID: dining, Plan: moved,
+	})
+
+	// Nothing to merge records nothing.
+	empty := merge
+	empty.Moved = domain.Plan{}
+	decidertest.Given(t, domain.Budget, changed("2027-01", "1000")).When(empty).Then()
+
+	other := merge
+	other.CategoryID = dining
+	decidertest.Given(t, domain.Budget, changed("2027-01", "1000")).When(other).ThenError(domain.ErrOtherCategory)
+}
+
+func TestMergingABudgetAway(t *testing.T) {
+	t.Parallel()
+
+	decidertest.Given(t, domain.Budget, changed("2027-01", "1000"), overrideSet("2027-12", "1500")).
+		When(domain.MergeBudgetAway{CategoryID: food}).Then(domain.BudgetMergedAway{CategoryID: food})
+
+	// Already empty, or never budgeted: nothing.
+	decidertest.Given(t, domain.Budget).When(domain.MergeBudgetAway{CategoryID: food}).Then()
+	decidertest.Given(t, domain.Budget, changed("2027-01", "1000"), mergedAway()).
+		When(domain.MergeBudgetAway{CategoryID: food}).Then()
+}
+
+func TestTheFoldAfterAMerge(t *testing.T) {
+	t.Parallel()
+
+	plan := planOf(monthly("2027-01", "1200"))
+	s := decidertest.Given(t, domain.Budget, changed("2027-01", "1000"),
+		merged(plan)).State()
+
+	if got, _ := s.Plan.PlannedFor(month("2027-06")); !got.Equal(*amount("1200")) {
+		t.Errorf("merged plan plans %s for 2027-06, want 1200", got)
+	}
+
+	s = decidertest.Given(t, domain.Budget, changed("2027-01", "1000"), overrideSet("2027-12", "1500"),
+		mergedAway()).State()
+
+	if !s.Plan.Empty() || len(s.Plan.Overrides) != 0 || s.Plan.Changes == nil {
+		t.Errorf("merged away, the plan is %+v; want an empty list of changes and no overrides", s.Plan)
+	}
+}

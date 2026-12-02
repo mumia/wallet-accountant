@@ -138,6 +138,7 @@ func handlers() []forwarding.Handler {
 		suspectedDuplicatesNotifier(),
 		membershipNotifier(),
 		budgetActuals(),
+		budgetMerge(),
 	}
 }
 

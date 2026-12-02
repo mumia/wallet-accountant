@@ -5,6 +5,9 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	householdspg "github.com/mumia/wallet-accountant/internal/households/adapters/postgres"
+	householdsapp "github.com/mumia/wallet-accountant/internal/households/app"
+	ledgerpg "github.com/mumia/wallet-accountant/internal/ledger/adapters/postgres"
 	ledgerapp "github.com/mumia/wallet-accountant/internal/ledger/app"
 	ledgerdomain "github.com/mumia/wallet-accountant/internal/ledger/domain"
 	planningpg "github.com/mumia/wallet-accountant/internal/planning/adapters/postgres"
@@ -18,6 +21,10 @@ import (
 // actuals from the Ledger's Transaction events. Renaming it replays every
 // event, which is also how its first start reads the whole history.
 const BudgetActuals = "planning.budget-actuals"
+
+// BudgetMerge is the consumer group of the handler that merges a moved
+// root's Budget into its new root's.
+const BudgetMerge = "planning.budget-merge"
 
 // planningLedger is Planning's Ledger port, served by the Ledger's
 // application services. It translates between the two contexts' terms, so
@@ -93,6 +100,36 @@ func budgetActuals() forwarding.Handler {
 
 			return actuals.Recategorised(ctx, eventstore.HandlerTx(tx, ev), planningapp.TransactionRecategorised{
 				TransactionID: set.TransactionID, CategoryID: set.CategoryID, PreviousCategoryID: set.PreviousCategoryID,
+			})
+		},
+	}
+}
+
+// budgetMerge merges a moved root's Budget into its new root's on the
+// Ledger's category.moved event (consistency map: Move Category, deferred;
+// ADR-0028). It translates between the two contexts' terms, so neither
+// imports the other. The worker has no request to scope, so the Ledger and
+// Households services are built for the handler's transaction only: they
+// read the Category tree and the Household fold, and run nothing else.
+func budgetMerge() forwarding.Handler {
+	categories := ledgerapp.NewCategories(nil, ledgerapp.NewCategoryAggregate(ledgerpg.CategoryFolds{}),
+		ledgerpg.CategoryReader{})
+	households := householdsapp.NewHouseholds(nil,
+		householdsapp.NewHouseholdAggregate(householdspg.HouseholdFolds{}),
+		householdspg.Lookups{}, householdspg.HouseholdLookups{}, categories)
+	merges := planningapp.NewBudgetMerges(planningLedger{categories: categories}, households,
+		planningapp.NewBudgetAggregate(planningpg.BudgetFolds{}))
+
+	return forwarding.Handler{
+		Name: BudgetMerge,
+		Handle: func(ctx context.Context, tx pgx.Tx, ev eventstore.CloudEvent) error {
+			moved, ok, err := ledgerapp.CategoryMovedIn(ev)
+			if err != nil || !ok {
+				return err //nolint:wrapcheck // already wrapped by the Ledger
+			}
+
+			return merges.Moved(ctx, eventstore.HandlerTx(tx, ev), planningapp.CategoryMoved{
+				CategoryID: moved.CategoryID, ParentID: moved.ParentID, At: moved.At,
 			})
 		},
 	}
