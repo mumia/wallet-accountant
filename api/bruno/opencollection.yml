@@ -59,6 +59,9 @@ request:
     - name: year
       value: "2027"
       description: The year, written YYYY
+    - name: scheduled_transaction_id
+      value: ""
+      description: The Scheduled transaction's ID
     - name: account_id
       value: ""
       description: The Account's ID

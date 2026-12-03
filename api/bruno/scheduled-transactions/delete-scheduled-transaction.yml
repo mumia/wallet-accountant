@@ -1,0 +1,29 @@
+info:
+  name: Delete a Scheduled transaction
+  type: http
+  seq: 5
+http:
+  method: DELETE
+  url: '{{baseUrl}}/households/:household_id/scheduled-transactions/:scheduled_transaction_id'
+  params:
+    - name: household_id
+      value: '{{household_id}}'
+      type: path
+      description: The Household's ID
+    - name: scheduled_transaction_id
+      value: '{{scheduled_transaction_id}}'
+      type: path
+      description: The Scheduled transaction's ID
+  headers:
+    - name: Idempotency-Key
+      value: '{{$randomUUID}}'
+      description: A key the client chooses for one request, such as a UUID.
+  auth: inherit
+docs: |-
+  Deletes a Scheduled transaction created by mistake: it is no longer
+  listed and reads as 404. Once any of its Occurrences was ever
+  Matched or Skipped, even if that was later undone, it can't be
+  deleted (409 `/problems/scheduled-transaction-settled`): set its
+  end date instead.
+
+  Operation `deleteScheduledTransaction`.

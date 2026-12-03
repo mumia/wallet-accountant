@@ -2,7 +2,10 @@ package wiring
 
 import (
 	"context"
+	"errors"
+	"fmt"
 
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
 	householdspg "github.com/mumia/wallet-accountant/internal/households/adapters/postgres"
@@ -15,6 +18,7 @@ import (
 	planningdomain "github.com/mumia/wallet-accountant/internal/planning/domain"
 	"github.com/mumia/wallet-accountant/internal/platform/eventstore"
 	"github.com/mumia/wallet-accountant/internal/platform/forwarding"
+	"github.com/mumia/wallet-accountant/internal/sharedkernel"
 )
 
 // BudgetActuals is the consumer group of the handler that collects Budget
@@ -31,9 +35,41 @@ const BudgetMerge = "planning.budget-merge"
 // neither imports the other.
 type planningLedger struct {
 	categories *ledgerapp.Categories
+	accounts   *ledgerapp.Accounts
 }
 
-var _ planningapp.Ledger = planningLedger{}
+var (
+	_ planningapp.Ledger         = planningLedger{}
+	_ planningapp.LedgerAccounts = planningLedger{}
+)
+
+// planningAccountKinds are the Ledger's Account kinds in Planning's terms.
+var planningAccountKinds = map[ledgerdomain.AccountKind]planningapp.AccountKind{
+	ledgerdomain.AccountKindBankAccount:  planningapp.AccountBank,
+	ledgerdomain.AccountKindCreditCard:   planningapp.AccountCreditCard,
+	ledgerdomain.AccountKindLoan:         planningapp.AccountLoan,
+	ledgerdomain.AccountKindCryptoWallet: planningapp.AccountCryptoWallet,
+	ledgerdomain.AccountKindCash:         planningapp.AccountCash,
+}
+
+// Account implements planningapp.LedgerAccounts.
+func (l planningLedger) Account(ctx context.Context, tx *eventstore.Tx, account uuid.UUID) (planningapp.Account, error) {
+	a, err := l.accounts.AccountForImport(ctx, tx, account)
+	if errors.Is(err, ledgerapp.ErrAccountNotFound) {
+		return planningapp.Account{}, planningapp.ErrAccountNotFound
+	}
+
+	if err != nil {
+		return planningapp.Account{}, err //nolint:wrapcheck // already wrapped by the Ledger
+	}
+
+	currency, err := sharedkernel.ParseCurrency(a.Currency)
+	if err != nil {
+		return planningapp.Account{}, fmt.Errorf("account %s: %w", account, err)
+	}
+
+	return planningapp.Account{ID: account, Kind: planningAccountKinds[a.Kind], Currency: currency}, nil
+}
 
 // planningKinds are the Ledger's Category kinds in Planning's terms.
 var planningKinds = map[ledgerdomain.Kind]planningapp.CategoryKind{

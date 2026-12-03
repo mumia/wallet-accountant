@@ -153,6 +153,19 @@ type Handler interface {
 	//
 	// PATCH /households/{household_id}/rules/{rule_id}
 	ChangeRule(ctx context.Context, req *RuleChange, params ChangeRuleParams) (ChangeRuleRes, error)
+	// ChangeScheduledTransaction implements changeScheduledTransaction operation.
+	//
+	// Gives the Scheduled transaction a whole new term from `from_date`: the amount, tolerance, Category
+	// or Counterpart Account, Party and recurrence, which is anchored at `from_date`. It replaces every
+	// term from that date on, and keeps the Occurrences before it. Changing nothing records nothing. A
+	// single Occurrence can't be changed, only Skipped.
+	//
+	// The term is checked as on create (422). `from_date` can't be before the start date
+	// (`INVALID_RECURRENCE`), nor on or before the latest Matched or Skipped Occurrence
+	// (`SETTLED_OCCURRENCE`), so a settled Occurrence never moves or changes amount.
+	//
+	// POST /households/{household_id}/scheduled-transactions/{scheduled_transaction_id}/changes
+	ChangeScheduledTransaction(ctx context.Context, req *ScheduledTransactionChange, params ChangeScheduledTransactionParams) (ChangeScheduledTransactionRes, error)
 	// ChangeTransaction implements changeTransaction operation.
 	//
 	// Sets the Category on the non-Account side of the Transaction, for example to categorise one Accepted
@@ -292,6 +305,22 @@ type Handler interface {
 	//
 	// POST /households/{household_id}/rules
 	CreateRule(ctx context.Context, req *RuleCreation, params CreateRuleParams) (CreateRuleRes, error)
+	// CreateScheduledTransaction implements createScheduledTransaction operation.
+	//
+	// Records money expected on known dates on one Account: a signed `amount` (positive is money in),
+	// within an optional `tolerance` (exact by default), for a Category, or, with
+	// `counterpart_account_id`, as a Scheduled Transfer to or from another Account. It repeats by
+	// `recurrence` from `start_date`, until `end_date`, or for a number of `occurrences`, which is turned
+	// into an end date when recorded, or for ever. Occurrences are worked out when read; only Matching or
+	// Skipping one is ever stored. Any member may create one. Names don't have to be unique.
+	//
+	// A refused Scheduled transaction gets 422: `/problems/invalid-scheduled-transaction` with a `reason`;
+	// an Account that isn't the Household's `/problems/invalid-account`; a Category that isn't the
+	// Household's `/problems/invalid-category`, and an Internal one `/problems/internal-category`. The
+	// Category's kind must agree with the amount's sign (ADR-0004).
+	//
+	// POST /households/{household_id}/scheduled-transactions
+	CreateScheduledTransaction(ctx context.Context, req *ScheduledTransactionCreation, params CreateScheduledTransactionParams) (CreateScheduledTransactionRes, error)
 	// DeleteRule implements deleteRule operation.
 	//
 	// Deletes the Rule: it suggests nothing from now on, and its name can be used again. Accepted
@@ -299,6 +328,14 @@ type Handler interface {
 	//
 	// DELETE /households/{household_id}/rules/{rule_id}
 	DeleteRule(ctx context.Context, params DeleteRuleParams) (DeleteRuleRes, error)
+	// DeleteScheduledTransaction implements deleteScheduledTransaction operation.
+	//
+	// Deletes a Scheduled transaction created by mistake: it is no longer listed and reads as 404. Once
+	// any of its Occurrences was ever Matched or Skipped, even if that was later undone, it can't be
+	// deleted (409 `/problems/scheduled-transaction-settled`): set its end date instead.
+	//
+	// DELETE /households/{household_id}/scheduled-transactions/{scheduled_transaction_id}
+	DeleteScheduledTransaction(ctx context.Context, params DeleteScheduledTransactionParams) (DeleteScheduledTransactionRes, error)
 	// DiscardImportedTransaction implements discardImportedTransaction operation.
 	//
 	// Discards a pending Imported transaction, for example one whose Transaction was reversed, or a
@@ -400,6 +437,13 @@ type Handler interface {
 	//
 	// GET /households/{household_id}/rules/{rule_id}
 	GetRule(ctx context.Context, params GetRuleParams) (GetRuleRes, error)
+	// GetScheduledTransaction implements getScheduledTransaction operation.
+	//
+	// The Scheduled transaction: its terms, by `from_date`, its end date and the date of its next
+	// Occurrence. A deleted one is 404.
+	//
+	// GET /households/{household_id}/scheduled-transactions/{scheduled_transaction_id}
+	GetScheduledTransaction(ctx context.Context, params GetScheduledTransactionParams) (GetScheduledTransactionRes, error)
 	// KeepImportedTransaction implements keepImportedTransaction operation.
 	//
 	// Keeps a Suspected duplicate as a real transaction: it becomes pending, to be Accepted or Discarded
@@ -533,6 +577,24 @@ type Handler interface {
 	//
 	// GET /households/{household_id}/rules
 	ListRules(ctx context.Context, params ListRulesParams) (ListRulesRes, error)
+	// ListScheduledTransactionOccurrences implements listScheduledTransactionOccurrences operation.
+	//
+	// Every Occurrence of the Scheduled transaction dated from `from` to `until`, both included, in every
+	// state, sorted by date: at most 24 months (400 otherwise). States are worked out when read, today
+	// being the UTC date: `MATCHED` or `SKIPPED` when that is stored for it; otherwise `UPCOMING` after
+	// today, `DUE` from today back to `matching_window_days` days ago, and `OVERDUE` before that. A
+	// `MATCHED` one names its `transaction_id`.
+	//
+	// GET /households/{household_id}/scheduled-transactions/{scheduled_transaction_id}/occurrences
+	ListScheduledTransactionOccurrences(ctx context.Context, params ListScheduledTransactionOccurrencesParams) (ListScheduledTransactionOccurrencesRes, error)
+	// ListScheduledTransactions implements listScheduledTransactions operation.
+	//
+	// Lists the Household's Scheduled transactions, sorted by name (ignoring case), then ID, paged with a
+	// cursor. With `account_id`, only those on that Account, or with it as their Counterpart Account.
+	// Deleted Scheduled transactions aren't listed.
+	//
+	// GET /households/{household_id}/scheduled-transactions
+	ListScheduledTransactions(ctx context.Context, params ListScheduledTransactionsParams) (ListScheduledTransactionsRes, error)
 	// ListStatementImports implements listStatementImports operation.
 	//
 	// Lists every Statement import of the Connection, in the order they were recorded.
@@ -747,6 +809,18 @@ type Handler interface {
 	//
 	// POST /households/{household_id}/rule-applications/{rule_application_id}/undo
 	UndoRuleApplication(ctx context.Context, params UndoRuleApplicationParams) (UndoRuleApplicationRes, error)
+	// UpdateScheduledTransaction implements updateScheduledTransaction operation.
+	//
+	// Changes what is given and keeps the rest. None of these is dated: each applies to the whole
+	// Scheduled transaction. `end_date: null` removes the end. Ending a Scheduled transaction means
+	// setting its end date. The same values again record nothing.
+	//
+	// A blank name, an end date before the start date (`END_BEFORE_START`), or one on or before the latest
+	// Matched or Skipped Occurrence (`SETTLED_OCCURRENCE`) gets 422
+	// `/problems/invalid-scheduled-transaction`.
+	//
+	// PATCH /households/{household_id}/scheduled-transactions/{scheduled_transaction_id}
+	UpdateScheduledTransaction(ctx context.Context, req *ScheduledTransactionUpdate, params UpdateScheduledTransactionParams) (UpdateScheduledTransactionRes, error)
 	// UploadStatementImport implements uploadStatementImport operation.
 	//
 	// Imports a statement file through the Connection: every row booked on or after the Account's start

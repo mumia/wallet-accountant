@@ -1,0 +1,41 @@
+info:
+  name: Rename a Scheduled transaction, or change its matching window or its end
+  type: http
+  seq: 4
+http:
+  method: PATCH
+  url: '{{baseUrl}}/households/:household_id/scheduled-transactions/:scheduled_transaction_id'
+  params:
+    - name: household_id
+      value: '{{household_id}}'
+      type: path
+      description: The Household's ID
+    - name: scheduled_transaction_id
+      value: '{{scheduled_transaction_id}}'
+      type: path
+      description: The Scheduled transaction's ID
+  headers:
+    - name: Idempotency-Key
+      value: '{{$randomUUID}}'
+      description: A key the client chooses for one request, such as a UUID.
+  body:
+    type: json
+    data: |-
+      {
+        "name": "Salary",
+        "matching_window_days": 5,
+        "end_date": "2027-12-31"
+      }
+  auth: inherit
+docs: |-
+  Changes what is given and keeps the rest. None of these is dated:
+  each applies to the whole Scheduled transaction. `end_date: null`
+  removes the end. Ending a Scheduled transaction means setting its
+  end date. The same values again record nothing.
+
+  A blank name, an end date before the start date
+  (`END_BEFORE_START`), or one on or before the latest Matched or
+  Skipped Occurrence (`SETTLED_OCCURRENCE`) gets 422
+  `/problems/invalid-scheduled-transaction`.
+
+  Operation `updateScheduledTransaction`.

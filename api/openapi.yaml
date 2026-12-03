@@ -51,6 +51,8 @@ tags:
     description: Household-level messages every member sees
   - name: Budgets
     description: Planned amounts per root Income or Expense Category, against the actuals booked (ADR-0028)
+  - name: Scheduled transactions
+    description: Money expected on known dates, and its Occurrences
 paths:
   /me:
     get:
@@ -1110,6 +1112,277 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/BudgetYear'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        default:
+          $ref: '#/components/responses/Problem'
+  /households/{household_id}/scheduled-transactions:
+    get:
+      operationId: listScheduledTransactions
+      summary: The Household's Scheduled transactions
+      description: |
+        Lists the Household's Scheduled transactions, sorted by name
+        (ignoring case), then ID, paged with a cursor. With `account_id`,
+        only those on that Account, or with it as their Counterpart
+        Account. Deleted Scheduled transactions aren't listed.
+      tags:
+        - Scheduled transactions
+      parameters:
+        - $ref: '#/components/parameters/HouseholdID'
+        - name: account_id
+          in: query
+          required: false
+          description: Only the Scheduled transactions on this Account, or with it as their Counterpart Account
+          schema:
+            type: string
+            format: uuid
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: A page of the Household's Scheduled transactions
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ScheduledTransactionPage'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        default:
+          $ref: '#/components/responses/Problem'
+    post:
+      operationId: createScheduledTransaction
+      summary: Create a Scheduled transaction
+      description: |
+        Records money expected on known dates on one Account: a signed
+        `amount` (positive is money in), within an optional `tolerance`
+        (exact by default), for a Category, or, with
+        `counterpart_account_id`, as a Scheduled Transfer to or from
+        another Account. It repeats by `recurrence` from `start_date`,
+        until `end_date`, or for a number of `occurrences`, which is turned
+        into an end date when recorded, or for ever. Occurrences are worked
+        out when read; only Matching or Skipping one is ever stored. Any
+        member may create one. Names don't have to be unique.
+
+        A refused Scheduled transaction gets 422:
+        `/problems/invalid-scheduled-transaction` with a `reason`; an
+        Account that isn't the Household's `/problems/invalid-account`; a
+        Category that isn't the Household's `/problems/invalid-category`,
+        and an Internal one `/problems/internal-category`. The Category's
+        kind must agree with the amount's sign (ADR-0004).
+      tags:
+        - Scheduled transactions
+      parameters:
+        - $ref: '#/components/parameters/HouseholdID'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ScheduledTransactionCreation'
+      responses:
+        '201':
+          description: The new Scheduled transaction
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ScheduledTransaction'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ScheduledTransactionRefused'
+        default:
+          $ref: '#/components/responses/Problem'
+  /households/{household_id}/scheduled-transactions/{scheduled_transaction_id}:
+    get:
+      operationId: getScheduledTransaction
+      summary: A Scheduled transaction
+      description: |
+        The Scheduled transaction: its terms, by `from_date`, its end date
+        and the date of its next Occurrence. A deleted one is 404.
+      tags:
+        - Scheduled transactions
+      parameters:
+        - $ref: '#/components/parameters/HouseholdID'
+        - $ref: '#/components/parameters/ScheduledTransactionID'
+      responses:
+        '200':
+          description: The Scheduled transaction
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ScheduledTransaction'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        default:
+          $ref: '#/components/responses/Problem'
+    patch:
+      operationId: updateScheduledTransaction
+      summary: Rename a Scheduled transaction, or change its matching window or its end
+      description: |
+        Changes what is given and keeps the rest. None of these is dated:
+        each applies to the whole Scheduled transaction. `end_date: null`
+        removes the end. Ending a Scheduled transaction means setting its
+        end date. The same values again record nothing.
+
+        A blank name, an end date before the start date
+        (`END_BEFORE_START`), or one on or before the latest Matched or
+        Skipped Occurrence (`SETTLED_OCCURRENCE`) gets 422
+        `/problems/invalid-scheduled-transaction`.
+      tags:
+        - Scheduled transactions
+      parameters:
+        - $ref: '#/components/parameters/HouseholdID'
+        - $ref: '#/components/parameters/ScheduledTransactionID'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ScheduledTransactionUpdate'
+      responses:
+        '200':
+          description: The Scheduled transaction as updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ScheduledTransaction'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ScheduledTransactionRefused'
+        default:
+          $ref: '#/components/responses/Problem'
+    delete:
+      operationId: deleteScheduledTransaction
+      summary: Delete a Scheduled transaction
+      description: |
+        Deletes a Scheduled transaction created by mistake: it is no longer
+        listed and reads as 404. Once any of its Occurrences was ever
+        Matched or Skipped, even if that was later undone, it can't be
+        deleted (409 `/problems/scheduled-transaction-settled`): set its
+        end date instead.
+      tags:
+        - Scheduled transactions
+      parameters:
+        - $ref: '#/components/parameters/HouseholdID'
+        - $ref: '#/components/parameters/ScheduledTransactionID'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '204':
+          description: The Scheduled transaction was deleted
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        default:
+          $ref: '#/components/responses/Problem'
+  /households/{household_id}/scheduled-transactions/{scheduled_transaction_id}/changes:
+    post:
+      operationId: changeScheduledTransaction
+      summary: Change a Scheduled transaction from a date onward
+      description: |
+        Gives the Scheduled transaction a whole new term from `from_date`:
+        the amount, tolerance, Category or Counterpart Account, Party and
+        recurrence, which is anchored at `from_date`. It replaces every
+        term from that date on, and keeps the Occurrences before it.
+        Changing nothing records nothing. A single Occurrence can't be
+        changed, only Skipped.
+
+        The term is checked as on create (422). `from_date` can't be
+        before the start date (`INVALID_RECURRENCE`), nor on or before the
+        latest Matched or Skipped Occurrence (`SETTLED_OCCURRENCE`), so a
+        settled Occurrence never moves or changes amount.
+      tags:
+        - Scheduled transactions
+      parameters:
+        - $ref: '#/components/parameters/HouseholdID'
+        - $ref: '#/components/parameters/ScheduledTransactionID'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ScheduledTransactionChange'
+      responses:
+        '200':
+          description: The Scheduled transaction as changed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ScheduledTransaction'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ScheduledTransactionRefused'
+        default:
+          $ref: '#/components/responses/Problem'
+  /households/{household_id}/scheduled-transactions/{scheduled_transaction_id}/occurrences:
+    get:
+      operationId: listScheduledTransactionOccurrences
+      summary: A Scheduled transaction's Occurrences
+      description: |
+        Every Occurrence of the Scheduled transaction dated from `from` to
+        `until`, both included, in every state, sorted by date: at most 24
+        months (400 otherwise). States are worked out when read, today
+        being the UTC date: `MATCHED` or `SKIPPED` when that is stored for
+        it; otherwise `UPCOMING` after today, `DUE` from today back to
+        `matching_window_days` days ago, and `OVERDUE` before that. A
+        `MATCHED` one names its `transaction_id`.
+      tags:
+        - Scheduled transactions
+      parameters:
+        - $ref: '#/components/parameters/HouseholdID'
+        - $ref: '#/components/parameters/ScheduledTransactionID'
+        - name: from
+          in: query
+          required: true
+          description: The first date, included
+          schema:
+            type: string
+            format: date
+            example: '2027-01-01'
+        - name: until
+          in: query
+          required: true
+          description: The last date, included; at most 24 months after `from`
+          schema:
+            type: string
+            format: date
+            example: '2027-12-31'
+      responses:
+        '200':
+          description: The Occurrences, by date
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OccurrenceList'
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -2504,6 +2777,14 @@ components:
       schema:
         type: string
         format: uuid
+    ScheduledTransactionID:
+      name: scheduled_transaction_id
+      in: path
+      required: true
+      description: The Scheduled transaction's ID
+      schema:
+        type: string
+        format: uuid
     ConnectionID:
       name: connection_id
       in: path
@@ -2744,6 +3025,16 @@ components:
         application/problem+json:
           schema:
             $ref: '#/components/schemas/BudgetProblem'
+    ScheduledTransactionRefused:
+      description: |
+        The Scheduled transaction is refused
+        (`/problems/invalid-scheduled-transaction`, with a `reason`), or its
+        Account (`/problems/invalid-account`) or Category
+        (`/problems/invalid-category`, `/problems/internal-category`)
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ScheduledTransactionProblem'
     Problem:
       description: An error
       content:
@@ -3787,7 +4078,10 @@ components:
         carries `statement_import_id`, `connection_id`, `account_id` and
         `suspected_duplicates`. A `MEMBER_JOINED`, `MEMBER_LEFT` or
         `MEMBER_REMOVED` one carries `member`, and a `MEMBER_REMOVED` one
-        also `removed_by`. Fields of other kinds are absent.
+        also `removed_by`. A `MISSING_PAYMENT` one is about an Overdue
+        Occurrence with no suggested Match, and carries
+        `scheduled_transaction_id`, `account_id`, `occurrence_date`,
+        `expected_amount` and `name`. Fields of other kinds are absent.
       required:
         - notification_id
         - kind
@@ -3806,6 +4100,7 @@ components:
             - MEMBER_JOINED
             - MEMBER_LEFT
             - MEMBER_REMOVED
+            - MISSING_PAYMENT
           example: SUSPECTED_DUPLICATES_FOUND
         statement_import_id:
           type: string
@@ -3818,7 +4113,7 @@ components:
         account_id:
           type: string
           format: uuid
-          description: The Account of the Statement import
+          description: The Account of the Statement import, or of the Overdue Occurrence
         suspected_duplicates:
           type: integer
           format: int32
@@ -3828,6 +4123,21 @@ components:
           $ref: '#/components/schemas/UserRef'
         removed_by:
           $ref: '#/components/schemas/UserRef'
+        scheduled_transaction_id:
+          type: string
+          format: uuid
+          description: The Scheduled transaction whose Occurrence is Overdue
+        occurrence_date:
+          type: string
+          format: date
+          description: The Overdue Occurrence's date
+          example: '2027-02-25'
+        expected_amount:
+          $ref: '#/components/schemas/Money'
+        name:
+          type: string
+          description: The Scheduled transaction's name when the Notification was raised
+          example: Salary
         created_at:
           type: string
           format: date-time
@@ -4099,6 +4409,8 @@ components:
         created_by_transfer:
           type: boolean
           description: Whether an Accept as Transfer recorded this cash leg automatically
+        scheduled_match:
+          $ref: '#/components/schemas/ScheduledMatch'
     CashTransactionCreation:
       type: object
       description: |
@@ -5751,3 +6063,405 @@ components:
             - NOT_FROM_JANUARY
             - NOT_MONTHLY
           example: NOT_A_ROOT_CATEGORY
+    RecurrenceKind:
+      type: string
+      description: |
+        How often a Scheduled transaction repeats: `ONCE`, on its date;
+        `WEEKLY`, every `interval` weeks on its date's weekday; `MONTHLY`,
+        every `interval` months on `day_of_month`, falling back to a
+        shorter month's last day, the first being the first such day on or
+        after its date; `YEARLY`, every year on its date's month and day,
+        29 February falling on 28 February in other years. There's no
+        shifting to business days.
+      x-extensible-enum:
+        - ONCE
+        - WEEKLY
+        - MONTHLY
+        - YEARLY
+      example: MONTHLY
+    Recurrence:
+      type: object
+      description: |
+        How a term repeats from its `from_date`. `interval` (1–99, default
+        1) is only for `WEEKLY` and `MONTHLY`, and `day_of_month` (1–31,
+        default the date's day) only for `MONTHLY`; anything else is
+        refused (`INVALID_RECURRENCE`). Read back, both are filled in for
+        the kinds that take them.
+      required:
+        - kind
+      properties:
+        kind:
+          $ref: '#/components/schemas/RecurrenceKind'
+        interval:
+          type: integer
+          format: int32
+          description: Every how many weeks or months
+          example: 1
+        day_of_month:
+          type: integer
+          format: int32
+          description: The day of the month a `MONTHLY` term falls on
+          example: 25
+    ScheduledTransactionName:
+      type: string
+      minLength: 1
+      maxLength: 100
+      description: The Scheduled transaction's name, trimmed; names don't have to be unique
+      example: Salary
+    ScheduledParty:
+      type: string
+      maxLength: 200
+      description: |
+        The Party a Category Scheduled transaction expects, trimmed: a
+        Transaction with the same Party (ignoring case) is a candidate for
+        Matching even under another Category
+      example: ACME Ltd
+    MatchingWindowDays:
+      type: integer
+      format: int32
+      minimum: 0
+      maximum: 31
+      description: |
+        N: an Occurrence is `DUE` from its date until N days after it, then
+        `OVERDUE`, and Matching looks for Transactions dated within ±N
+        days of it
+      example: 5
+    ScheduledTransactionCreation:
+      type: object
+      description: |
+        A Scheduled transaction to create: exactly one of `category_id`
+        and `counterpart_account_id`, and at most one of `end_date` and
+        `occurrences`
+      required:
+        - name
+        - account_id
+        - amount
+        - recurrence
+        - start_date
+      properties:
+        name:
+          $ref: '#/components/schemas/ScheduledTransactionName'
+        account_id:
+          type: string
+          format: uuid
+          description: The Account the money is expected on
+        category_id:
+          type: string
+          format: uuid
+          description: The Income or Expense Category expected; its kind must agree with the amount's sign
+        counterpart_account_id:
+          type: string
+          format: uuid
+          description: The other Account of a Scheduled Transfer
+        party:
+          $ref: '#/components/schemas/ScheduledParty'
+        amount:
+          $ref: '#/components/schemas/Money'
+        tolerance:
+          $ref: '#/components/schemas/Money'
+        recurrence:
+          $ref: '#/components/schemas/Recurrence'
+        start_date:
+          type: string
+          format: date
+          description: The date the first term starts from, which anchors its recurrence; past dates are fine
+          example: '2027-01-25'
+        end_date:
+          type: string
+          format: date
+          description: The last date an Occurrence can fall on, included
+          example: '2027-12-31'
+        occurrences:
+          type: integer
+          format: int32
+          minimum: 1
+          maximum: 999
+          description: How many Occurrences there are, turned into an end date when recorded
+          example: 12
+        matching_window_days:
+          $ref: '#/components/schemas/MatchingWindowDays'
+    ScheduledTransactionChange:
+      type: object
+      description: A whole new term from a date, replacing every term from that date on
+      required:
+        - from_date
+        - amount
+        - recurrence
+      properties:
+        from_date:
+          type: string
+          format: date
+          description: The date the term starts from, which anchors its recurrence
+          example: '2027-06-25'
+        category_id:
+          type: string
+          format: uuid
+          description: The Income or Expense Category expected
+        counterpart_account_id:
+          type: string
+          format: uuid
+          description: The other Account of a Scheduled Transfer
+        party:
+          $ref: '#/components/schemas/ScheduledParty'
+        amount:
+          $ref: '#/components/schemas/Money'
+        tolerance:
+          $ref: '#/components/schemas/Money'
+        recurrence:
+          $ref: '#/components/schemas/Recurrence'
+    ScheduledTransactionUpdate:
+      type: object
+      description: What to change on a Scheduled transaction; what is left out is kept
+      properties:
+        name:
+          $ref: '#/components/schemas/ScheduledTransactionName'
+        matching_window_days:
+          $ref: '#/components/schemas/MatchingWindowDays'
+        end_date:
+          type: string
+          format: date
+          nullable: true
+          description: The last date an Occurrence can fall on, included; `null` removes the end
+          example: '2027-12-31'
+    ScheduledTerm:
+      type: object
+      description: |
+        What a Scheduled transaction expects from `from_date` until the
+        next term's: a Category or a Counterpart Account, an amount within
+        a tolerance, and a recurrence anchored at `from_date`
+      required:
+        - from_date
+        - amount
+        - tolerance
+        - recurrence
+      properties:
+        from_date:
+          type: string
+          format: date
+          description: The date the term starts from
+          example: '2027-01-25'
+        category_id:
+          type: string
+          format: uuid
+          description: The Income or Expense Category expected
+        counterpart_account_id:
+          type: string
+          format: uuid
+          description: The other Account of a Scheduled Transfer
+        party:
+          $ref: '#/components/schemas/ScheduledParty'
+        amount:
+          $ref: '#/components/schemas/Money'
+        tolerance:
+          $ref: '#/components/schemas/Money'
+        recurrence:
+          $ref: '#/components/schemas/Recurrence'
+    ScheduledTransaction:
+      type: object
+      description: |
+        Money expected on known dates on one Account. Its Occurrences are
+        worked out from its terms when read. The first term's `from_date`
+        is its start date.
+      required:
+        - scheduled_transaction_id
+        - name
+        - account_id
+        - matching_window_days
+        - terms
+      properties:
+        scheduled_transaction_id:
+          type: string
+          format: uuid
+          description: The Scheduled transaction's ID (UUIDv7)
+        name:
+          $ref: '#/components/schemas/ScheduledTransactionName'
+        account_id:
+          type: string
+          format: uuid
+          description: The Account the money is expected on
+        matching_window_days:
+          $ref: '#/components/schemas/MatchingWindowDays'
+        end_date:
+          type: string
+          format: date
+          description: The last date an Occurrence can fall on, included; absent when it has no end
+          example: '2027-12-25'
+        terms:
+          type: array
+          description: Every term, by `from_date`; each applies until the next
+          items:
+            $ref: '#/components/schemas/ScheduledTerm'
+        next_occurrence:
+          type: string
+          format: date
+          description: The date of its first Occurrence on or after today (UTC), whatever its state; absent when there's none
+          example: '2027-02-25'
+    ScheduledTransactionPage:
+      type: object
+      description: A page of a Household's Scheduled transactions
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          description: The Scheduled transactions on this page
+          items:
+            $ref: '#/components/schemas/ScheduledTransaction'
+        next_cursor:
+          type: string
+          description: The cursor of the next page; absent on the last page
+    OccurrenceState:
+      type: string
+      description: |
+        Where an Occurrence stands, worked out when read, today being the
+        UTC date: `MATCHED` to a Transaction or `SKIPPED` when that is
+        stored for it; otherwise `UPCOMING` after today, `DUE` from today
+        back to `matching_window_days` days ago, `OVERDUE` before that
+      x-extensible-enum:
+        - UPCOMING
+        - DUE
+        - OVERDUE
+        - MATCHED
+        - SKIPPED
+      example: DUE
+    Occurrence:
+      type: object
+      description: |
+        One date a Scheduled transaction expects money on, identified by
+        the Scheduled transaction and the date
+      required:
+        - scheduled_transaction_id
+        - name
+        - account_id
+        - date
+        - expected_amount
+        - tolerance
+        - state
+      properties:
+        scheduled_transaction_id:
+          type: string
+          format: uuid
+          description: The Scheduled transaction it belongs to
+        name:
+          $ref: '#/components/schemas/ScheduledTransactionName'
+        account_id:
+          type: string
+          format: uuid
+          description: The Account the money is expected on
+        date:
+          type: string
+          format: date
+          description: The date the money is expected on
+          example: '2027-02-25'
+        expected_amount:
+          $ref: '#/components/schemas/Money'
+        tolerance:
+          $ref: '#/components/schemas/Money'
+        state:
+          $ref: '#/components/schemas/OccurrenceState'
+        transaction_id:
+          type: string
+          format: uuid
+          description: The Transaction a `MATCHED` Occurrence is Matched to
+        suggestion:
+          $ref: '#/components/schemas/Transaction'
+    OccurrenceList:
+      type: object
+      description: Occurrences, by date
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          description: The Occurrences
+          items:
+            $ref: '#/components/schemas/Occurrence'
+    ScheduledMatch:
+      type: object
+      description: The Occurrence of a Scheduled transaction a Transaction is Matched to
+      required:
+        - scheduled_transaction_id
+        - name
+        - occurrence_date
+      properties:
+        scheduled_transaction_id:
+          type: string
+          format: uuid
+          description: The Scheduled transaction
+        name:
+          $ref: '#/components/schemas/ScheduledTransactionName'
+        occurrence_date:
+          type: string
+          format: date
+          description: The Occurrence's date
+          example: '2027-02-25'
+    ScheduledTransactionProblem:
+      type: object
+      description: |
+        Problem details (RFC 9457) of a Scheduled transaction command that
+        is refused. A refused Scheduled transaction
+        (`/problems/invalid-scheduled-transaction`) says why in `reason`.
+      required:
+        - type
+        - title
+        - status
+      properties:
+        type:
+          type: string
+          format: uri-reference
+          description: Identifies the problem type
+          example: /problems/invalid-scheduled-transaction
+        title:
+          type: string
+          description: A short, human-readable summary of the problem type
+          example: Invalid Scheduled transaction
+        status:
+          type: integer
+          format: int32
+          minimum: 100
+          maximum: 599
+          description: The HTTP status code
+          example: 422
+        detail:
+          type: string
+          description: A human-readable explanation of this occurrence
+        reason:
+          type: string
+          description: |
+            Why the Scheduled transaction is refused. `BLANK_NAME`: the
+            name is blank once trimmed. `ZERO_AMOUNT`: an amount of zero.
+            `INVALID_AMOUNT`: an amount in another currency than the
+            Account's, or with more than its decimal places.
+            `INVALID_TOLERANCE`: a tolerance below zero, or not in the
+            Account's currency with its decimal places.
+            `NO_CATEGORY_OR_TRANSFER`: neither `category_id` nor
+            `counterpart_account_id`. `CATEGORY_AND_TRANSFER`: both.
+            `DIRECTION_MISMATCH`: an Income Category with money out, or an
+            Expense Category with money in. `INVALID_RECURRENCE`: an
+            unknown kind, an interval or a day out of range, or a change
+            from before the start date. `END_BEFORE_START`: an end date
+            before the start date. `END_AND_COUNT`: both `end_date` and
+            `occurrences`. `SETTLED_OCCURRENCE`: a change, or an end date,
+            on or before the latest Matched or Skipped Occurrence. For a
+            Scheduled Transfer, as for Transfers: `UNKNOWN_ACCOUNT`, the
+            Counterpart Account isn't the Household's; `SAME_ACCOUNT`, it is
+            the Account itself; `CURRENCY_MISMATCH`, their currencies
+            differ; `ACCOUNT_KIND_NOT_SUPPORTED`, either is a loan or a
+            crypto wallet.
+          x-extensible-enum:
+            - BLANK_NAME
+            - ZERO_AMOUNT
+            - INVALID_AMOUNT
+            - INVALID_TOLERANCE
+            - NO_CATEGORY_OR_TRANSFER
+            - CATEGORY_AND_TRANSFER
+            - DIRECTION_MISMATCH
+            - INVALID_RECURRENCE
+            - END_BEFORE_START
+            - END_AND_COUNT
+            - SETTLED_OCCURRENCE
+            - UNKNOWN_ACCOUNT
+            - SAME_ACCOUNT
+            - CURRENCY_MISMATCH
+            - ACCOUNT_KIND_NOT_SUPPORTED
+          example: DIRECTION_MISMATCH

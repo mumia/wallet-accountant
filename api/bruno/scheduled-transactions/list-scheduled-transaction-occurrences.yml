@@ -1,0 +1,35 @@
+info:
+  name: A Scheduled transaction's Occurrences
+  type: http
+  seq: 7
+http:
+  method: GET
+  url: '{{baseUrl}}/households/:household_id/scheduled-transactions/:scheduled_transaction_id/occurrences'
+  params:
+    - name: household_id
+      value: '{{household_id}}'
+      type: path
+      description: The Household's ID
+    - name: scheduled_transaction_id
+      value: '{{scheduled_transaction_id}}'
+      type: path
+      description: The Scheduled transaction's ID
+    - name: from
+      value: "2027-01-01"
+      type: query
+      description: The first date, included
+    - name: until
+      value: "2027-12-31"
+      type: query
+      description: The last date, included; at most 24 months after `from`
+  auth: inherit
+docs: |-
+  Every Occurrence of the Scheduled transaction dated from `from` to
+  `until`, both included, in every state, sorted by date: at most 24
+  months (400 otherwise). States are worked out when read, today
+  being the UTC date: `MATCHED` or `SKIPPED` when that is stored for
+  it; otherwise `UPCOMING` after today, `DUE` from today back to
+  `matching_window_days` days ago, and `OVERDUE` before that. A
+  `MATCHED` one names its `transaction_id`.
+
+  Operation `listScheduledTransactionOccurrences`.

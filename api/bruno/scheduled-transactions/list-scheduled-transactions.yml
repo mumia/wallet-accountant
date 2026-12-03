@@ -1,0 +1,35 @@
+info:
+  name: The Household's Scheduled transactions
+  type: http
+  seq: 1
+http:
+  method: GET
+  url: '{{baseUrl}}/households/:household_id/scheduled-transactions'
+  params:
+    - name: household_id
+      value: '{{household_id}}'
+      type: path
+      description: The Household's ID
+    - name: account_id
+      value: ""
+      type: query
+      description: Only the Scheduled transactions on this Account, or with it as their Counterpart Account
+      disabled: true
+    - name: cursor
+      value: ""
+      type: query
+      description: Where the page starts, the `next_cursor` of the previous page; absent for the first page
+      disabled: true
+    - name: limit
+      value: "50"
+      type: query
+      description: The most items a page holds
+      disabled: true
+  auth: inherit
+docs: |-
+  Lists the Household's Scheduled transactions, sorted by name
+  (ignoring case), then ID, paged with a cursor. With `account_id`,
+  only those on that Account, or with it as their Counterpart
+  Account. Deleted Scheduled transactions aren't listed.
+
+  Operation `listScheduledTransactions`.

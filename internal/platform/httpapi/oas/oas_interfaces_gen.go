@@ -33,6 +33,10 @@ type ChangeRuleRes interface {
 	changeRuleRes()
 }
 
+type ChangeScheduledTransactionRes interface {
+	changeScheduledTransactionRes()
+}
+
 type ChangeTransactionRes interface {
 	changeTransactionRes()
 }
@@ -73,8 +77,16 @@ type CreateRuleRes interface {
 	createRuleRes()
 }
 
+type CreateScheduledTransactionRes interface {
+	createScheduledTransactionRes()
+}
+
 type DeleteRuleRes interface {
 	deleteRuleRes()
+}
+
+type DeleteScheduledTransactionRes interface {
+	deleteScheduledTransactionRes()
 }
 
 type DiscardImportedTransactionRes interface {
@@ -115,6 +127,10 @@ type GetMeRes interface {
 
 type GetRuleRes interface {
 	getRuleRes()
+}
+
+type GetScheduledTransactionRes interface {
+	getScheduledTransactionRes()
 }
 
 type KeepImportedTransactionRes interface {
@@ -181,6 +197,14 @@ type ListRulesRes interface {
 	listRulesRes()
 }
 
+type ListScheduledTransactionOccurrencesRes interface {
+	listScheduledTransactionOccurrencesRes()
+}
+
+type ListScheduledTransactionsRes interface {
+	listScheduledTransactionsRes()
+}
+
 type ListStatementImportsRes interface {
 	listStatementImportsRes()
 }
@@ -239,6 +263,10 @@ type TestCsvMappingRes interface {
 
 type UndoRuleApplicationRes interface {
 	undoRuleApplicationRes()
+}
+
+type UpdateScheduledTransactionRes interface {
+	updateScheduledTransactionRes()
 }
 
 type UploadStatementImportRes interface {
