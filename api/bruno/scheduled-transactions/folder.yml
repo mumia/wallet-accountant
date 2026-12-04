@@ -1,0 +1,9 @@
+info:
+  name: Scheduled transactions
+  type: folder
+  seq: 16
+request:
+  auth: inherit
+docs:
+  content: Money expected on known dates, and its Occurrences
+  type: text/markdown

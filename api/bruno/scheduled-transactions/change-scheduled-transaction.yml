@@ -1,0 +1,57 @@
+info:
+  name: Change a Scheduled transaction from a date onward
+  type: http
+  seq: 6
+http:
+  method: POST
+  url: '{{baseUrl}}/households/:household_id/scheduled-transactions/:scheduled_transaction_id/changes'
+  params:
+    - name: household_id
+      value: '{{household_id}}'
+      type: path
+      description: The Household's ID
+    - name: scheduled_transaction_id
+      value: '{{scheduled_transaction_id}}'
+      type: path
+      description: The Scheduled transaction's ID
+  headers:
+    - name: Idempotency-Key
+      value: '{{$randomUUID}}'
+      description: A key the client chooses for one request, such as a UUID.
+  body:
+    type: json
+    data: |-
+      {
+        "from_date": "2027-06-25",
+        "category_id": "00000000-0000-0000-0000-000000000000",
+        "counterpart_account_id": "00000000-0000-0000-0000-000000000000",
+        "party": "ACME Ltd",
+        "amount": {
+          "amount": 1234.56,
+          "currency": "EUR"
+        },
+        "tolerance": {
+          "amount": 1234.56,
+          "currency": "EUR"
+        },
+        "recurrence": {
+          "kind": "MONTHLY",
+          "interval": 1,
+          "day_of_month": 25
+        }
+      }
+  auth: inherit
+docs: |-
+  Gives the Scheduled transaction a whole new term from `from_date`:
+  the amount, tolerance, Category or Counterpart Account, Party and
+  recurrence, which is anchored at `from_date`. It replaces every
+  term from that date on, and keeps the Occurrences before it.
+  Changing nothing records nothing. A single Occurrence can't be
+  changed, only Skipped.
+
+  The term is checked as on create (422). `from_date` can't be
+  before the start date (`INVALID_RECURRENCE`), nor on or before the
+  latest Matched or Skipped Occurrence (`SETTLED_OCCURRENCE`), so a
+  settled Occurrence never moves or changes amount.
+
+  Operation `changeScheduledTransaction`.

@@ -1,0 +1,70 @@
+info:
+  name: Create a Scheduled transaction
+  type: http
+  seq: 2
+http:
+  method: POST
+  url: '{{baseUrl}}/households/:household_id/scheduled-transactions'
+  params:
+    - name: household_id
+      value: '{{household_id}}'
+      type: path
+      description: The Household's ID
+  headers:
+    - name: Idempotency-Key
+      value: '{{$randomUUID}}'
+      description: A key the client chooses for one request, such as a UUID.
+  body:
+    type: json
+    data: |-
+      {
+        "name": "Salary",
+        "account_id": "00000000-0000-0000-0000-000000000000",
+        "category_id": "00000000-0000-0000-0000-000000000000",
+        "counterpart_account_id": "00000000-0000-0000-0000-000000000000",
+        "party": "ACME Ltd",
+        "amount": {
+          "amount": 1234.56,
+          "currency": "EUR"
+        },
+        "tolerance": {
+          "amount": 1234.56,
+          "currency": "EUR"
+        },
+        "recurrence": {
+          "kind": "MONTHLY",
+          "interval": 1,
+          "day_of_month": 25
+        },
+        "start_date": "2027-01-25",
+        "end_date": "2027-12-31",
+        "occurrences": 12,
+        "matching_window_days": 5
+      }
+  auth: inherit
+runtime:
+  scripts:
+    - type: after-response
+      code: |-
+        if (res.status === 201) {
+          bru.setVar("scheduled_transaction_id", res.body.scheduled_transaction_id);
+        }
+docs: |-
+  Records money expected on known dates on one Account: a signed
+  `amount` (positive is money in), within an optional `tolerance`
+  (exact by default), for a Category, or, with
+  `counterpart_account_id`, as a Scheduled Transfer to or from
+  another Account. It repeats by `recurrence` from `start_date`,
+  until `end_date`, or for a number of `occurrences`, which is turned
+  into an end date when recorded, or for ever. Occurrences are worked
+  out when read; only Matching or Skipping one is ever stored. Any
+  member may create one. Names don't have to be unique.
+
+  A refused Scheduled transaction gets 422:
+  `/problems/invalid-scheduled-transaction` with a `reason`; an
+  Account that isn't the Household's `/problems/invalid-account`; a
+  Category that isn't the Household's `/problems/invalid-category`,
+  and an Internal one `/problems/internal-category`. The Category's
+  kind must agree with the amount's sign (ADR-0004).
+
+  Operation `createScheduledTransaction`.

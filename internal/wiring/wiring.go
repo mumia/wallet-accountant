@@ -141,8 +141,9 @@ func runAPI(ctx context.Context, cfg config.Config, tel *telemetry.Telemetry, op
 		MonthHandler:        ledgerhttp.NewMonthHandler(contexts.Months),
 		StatementImportHandler: ingestionhttp.NewStatementImportHandler(contexts.StatementImports,
 			contexts.ImportedTransactions),
-		BudgetHandler: planninghttp.NewBudgetHandler(contexts.Budgets),
-		Errors:        httpapi.Errors{Logger: tel.Logger},
+		BudgetHandler:    planninghttp.NewBudgetHandler(contexts.Budgets),
+		ScheduledHandler: planninghttp.NewScheduledHandler(contexts.ScheduledTransactions),
+		Errors:           httpapi.Errors{Logger: tel.Logger},
 	}, auth, pool, tel)
 	if err != nil {
 		return err //nolint:wrapcheck // already wrapped by httpapi
@@ -317,6 +318,7 @@ type apiHandler struct {
 	*ledgerhttp.MonthHandler
 	*ingestionhttp.StatementImportHandler
 	*planninghttp.BudgetHandler
+	*planninghttp.ScheduledHandler
 	httpapi.CurrencyHandler
 	httpapi.Errors
 }

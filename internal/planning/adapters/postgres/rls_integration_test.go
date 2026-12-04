@@ -47,3 +47,19 @@ func TestBudgetActualsAreIsolatedByRowLevelSecurity(t *testing.T) {
 		},
 	})
 }
+
+func TestScheduledTransactionsAreIsolatedByRowLevelSecurity(t *testing.T) {
+	t.Parallel()
+	urls := databasetest.New(t)
+
+	databasetest.AssertHouseholdIsolation(t, urls, databasetest.HouseholdTable{
+		Name: "scheduled_transactions",
+		Insert: func(ctx context.Context, tx pgx.Tx, household uuid.UUID) error {
+			_, err := tx.Exec(ctx, `INSERT INTO scheduled_transactions (household_id, stream_id, account_id, name,
+				currency, schedule, matching_window_days, version, schema_version)
+				VALUES ($1, $2, $3, 'Salary', 'EUR', '{"terms": []}', 5, 1, 1)`, household, uuid.New(), uuid.New())
+
+			return err
+		},
+	})
+}

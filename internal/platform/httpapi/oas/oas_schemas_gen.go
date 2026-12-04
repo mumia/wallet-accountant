@@ -1805,6 +1805,18 @@ type ChangeRuleUnauthorized Problem
 
 func (*ChangeRuleUnauthorized) changeRuleRes() {}
 
+type ChangeScheduledTransactionBadRequest Problem
+
+func (*ChangeScheduledTransactionBadRequest) changeScheduledTransactionRes() {}
+
+type ChangeScheduledTransactionNotFound Problem
+
+func (*ChangeScheduledTransactionNotFound) changeScheduledTransactionRes() {}
+
+type ChangeScheduledTransactionUnauthorized Problem
+
+func (*ChangeScheduledTransactionUnauthorized) changeScheduledTransactionRes() {}
+
 type ChangeTransactionConflict Problem
 
 func (*ChangeTransactionConflict) changeTransactionRes() {}
@@ -2089,6 +2101,18 @@ func (*CreateRuleNotFound) createRuleRes() {}
 type CreateRuleUnauthorized Problem
 
 func (*CreateRuleUnauthorized) createRuleRes() {}
+
+type CreateScheduledTransactionBadRequest Problem
+
+func (*CreateScheduledTransactionBadRequest) createScheduledTransactionRes() {}
+
+type CreateScheduledTransactionNotFound Problem
+
+func (*CreateScheduledTransactionNotFound) createScheduledTransactionRes() {}
+
+type CreateScheduledTransactionUnauthorized Problem
+
+func (*CreateScheduledTransactionUnauthorized) createScheduledTransactionRes() {}
 
 // A column, by its name in the header row or by its position counted from 1; exactly one of the two.
 // Ref: #/components/schemas/CsvColumn
@@ -2584,6 +2608,23 @@ type DeleteRuleUnauthorized Problem
 
 func (*DeleteRuleUnauthorized) deleteRuleRes() {}
 
+type DeleteScheduledTransactionConflict Problem
+
+func (*DeleteScheduledTransactionConflict) deleteScheduledTransactionRes() {}
+
+// DeleteScheduledTransactionNoContent is response for DeleteScheduledTransaction operation.
+type DeleteScheduledTransactionNoContent struct{}
+
+func (*DeleteScheduledTransactionNoContent) deleteScheduledTransactionRes() {}
+
+type DeleteScheduledTransactionNotFound Problem
+
+func (*DeleteScheduledTransactionNotFound) deleteScheduledTransactionRes() {}
+
+type DeleteScheduledTransactionUnauthorized Problem
+
+func (*DeleteScheduledTransactionUnauthorized) deleteScheduledTransactionRes() {}
+
 type DiscardImportedTransactionNotFound Problem
 
 func (*DiscardImportedTransactionNotFound) discardImportedTransactionRes() {}
@@ -2710,6 +2751,14 @@ func (*GetRuleNotFound) getRuleRes() {}
 type GetRuleUnauthorized Problem
 
 func (*GetRuleUnauthorized) getRuleRes() {}
+
+type GetScheduledTransactionNotFound Problem
+
+func (*GetScheduledTransactionNotFound) getScheduledTransactionRes() {}
+
+type GetScheduledTransactionUnauthorized Problem
+
+func (*GetScheduledTransactionUnauthorized) getScheduledTransactionRes() {}
 
 // A Household.
 // Ref: #/components/schemas/Household
@@ -3365,6 +3414,30 @@ type ListRulesUnauthorized Problem
 
 func (*ListRulesUnauthorized) listRulesRes() {}
 
+type ListScheduledTransactionOccurrencesBadRequest Problem
+
+func (*ListScheduledTransactionOccurrencesBadRequest) listScheduledTransactionOccurrencesRes() {}
+
+type ListScheduledTransactionOccurrencesNotFound Problem
+
+func (*ListScheduledTransactionOccurrencesNotFound) listScheduledTransactionOccurrencesRes() {}
+
+type ListScheduledTransactionOccurrencesUnauthorized Problem
+
+func (*ListScheduledTransactionOccurrencesUnauthorized) listScheduledTransactionOccurrencesRes() {}
+
+type ListScheduledTransactionsBadRequest Problem
+
+func (*ListScheduledTransactionsBadRequest) listScheduledTransactionsRes() {}
+
+type ListScheduledTransactionsNotFound Problem
+
+func (*ListScheduledTransactionsNotFound) listScheduledTransactionsRes() {}
+
+type ListScheduledTransactionsUnauthorized Problem
+
+func (*ListScheduledTransactionsUnauthorized) listScheduledTransactionsRes() {}
+
 type ListStatementImportsNotFound Problem
 
 func (*ListStatementImportsNotFound) listStatementImportsRes() {}
@@ -3488,6 +3561,8 @@ func (s *MatchLeg) SetTransactionID(val uuid.UUID) {
 func (s *MatchLeg) SetAccountID(val uuid.UUID) {
 	s.AccountID = val
 }
+
+type MatchingWindowDays int32
 
 // The signed-in User.
 // Ref: #/components/schemas/Me
@@ -4156,7 +4231,9 @@ func (s *NotConverted) SetMoneyOut(val Money) {
 // `SUSPECTED_DUPLICATES_FOUND` one links to the Statement import whose Suspected duplicates wait to be
 // kept or Discarded, and carries `statement_import_id`, `connection_id`, `account_id` and
 // `suspected_duplicates`. A `MEMBER_JOINED`, `MEMBER_LEFT` or `MEMBER_REMOVED` one carries `member`,
-// and a `MEMBER_REMOVED` one also `removed_by`. Fields of other kinds are absent.
+// and a `MEMBER_REMOVED` one also `removed_by`. A `MISSING_PAYMENT` one is about an Overdue Occurrence
+// with no suggested Match, and carries `scheduled_transaction_id`, `account_id`, `occurrence_date`,
+// `expected_amount` and `name`. Fields of other kinds are absent.
 // Ref: #/components/schemas/Notification
 type Notification struct {
 	// The Notification's ID (UUIDv7).
@@ -4167,12 +4244,19 @@ type Notification struct {
 	StatementImportID OptUUID `json:"statement_import_id"`
 	// The Connection the Statement import came through.
 	ConnectionID OptUUID `json:"connection_id"`
-	// The Account of the Statement import.
+	// The Account of the Statement import, or of the Overdue Occurrence.
 	AccountID OptUUID `json:"account_id"`
 	// The Suspected duplicates the Statement import brought.
 	SuspectedDuplicates OptInt32   `json:"suspected_duplicates"`
 	Member              OptUserRef `json:"member"`
 	RemovedBy           OptUserRef `json:"removed_by"`
+	// The Scheduled transaction whose Occurrence is Overdue.
+	ScheduledTransactionID OptUUID `json:"scheduled_transaction_id"`
+	// The Overdue Occurrence's date.
+	OccurrenceDate OptDate  `json:"occurrence_date"`
+	ExpectedAmount OptMoney `json:"expected_amount"`
+	// The Scheduled transaction's name when the Notification was raised.
+	Name OptString `json:"name"`
 	// When the Notification was raised.
 	CreatedAt time.Time `json:"created_at"`
 	// Whether the caller has marked it read.
@@ -4217,6 +4301,26 @@ func (s *Notification) GetMember() OptUserRef {
 // GetRemovedBy returns the value of RemovedBy.
 func (s *Notification) GetRemovedBy() OptUserRef {
 	return s.RemovedBy
+}
+
+// GetScheduledTransactionID returns the value of ScheduledTransactionID.
+func (s *Notification) GetScheduledTransactionID() OptUUID {
+	return s.ScheduledTransactionID
+}
+
+// GetOccurrenceDate returns the value of OccurrenceDate.
+func (s *Notification) GetOccurrenceDate() OptDate {
+	return s.OccurrenceDate
+}
+
+// GetExpectedAmount returns the value of ExpectedAmount.
+func (s *Notification) GetExpectedAmount() OptMoney {
+	return s.ExpectedAmount
+}
+
+// GetName returns the value of Name.
+func (s *Notification) GetName() OptString {
+	return s.Name
 }
 
 // GetCreatedAt returns the value of CreatedAt.
@@ -4269,6 +4373,26 @@ func (s *Notification) SetRemovedBy(val OptUserRef) {
 	s.RemovedBy = val
 }
 
+// SetScheduledTransactionID sets the value of ScheduledTransactionID.
+func (s *Notification) SetScheduledTransactionID(val OptUUID) {
+	s.ScheduledTransactionID = val
+}
+
+// SetOccurrenceDate sets the value of OccurrenceDate.
+func (s *Notification) SetOccurrenceDate(val OptDate) {
+	s.OccurrenceDate = val
+}
+
+// SetExpectedAmount sets the value of ExpectedAmount.
+func (s *Notification) SetExpectedAmount(val OptMoney) {
+	s.ExpectedAmount = val
+}
+
+// SetName sets the value of Name.
+func (s *Notification) SetName(val OptString) {
+	s.Name = val
+}
+
 // SetCreatedAt sets the value of CreatedAt.
 func (s *Notification) SetCreatedAt(val time.Time) {
 	s.CreatedAt = val
@@ -4299,6 +4423,136 @@ func (s *NotificationList) SetItems(val []Notification) {
 }
 
 func (*NotificationList) listNotificationsRes() {}
+
+// One date a Scheduled transaction expects money on, identified by the Scheduled transaction and the
+// date.
+// Ref: #/components/schemas/Occurrence
+type Occurrence struct {
+	// The Scheduled transaction it belongs to.
+	ScheduledTransactionID uuid.UUID                `json:"scheduled_transaction_id"`
+	Name                   ScheduledTransactionName `json:"name"`
+	// The Account the money is expected on.
+	AccountID uuid.UUID `json:"account_id"`
+	// The date the money is expected on.
+	Date           time.Time       `json:"date"`
+	ExpectedAmount Money           `json:"expected_amount"`
+	Tolerance      Money           `json:"tolerance"`
+	State          OccurrenceState `json:"state"`
+	// The Transaction a `MATCHED` Occurrence is Matched to.
+	TransactionID OptUUID        `json:"transaction_id"`
+	Suggestion    OptTransaction `json:"suggestion"`
+}
+
+// GetScheduledTransactionID returns the value of ScheduledTransactionID.
+func (s *Occurrence) GetScheduledTransactionID() uuid.UUID {
+	return s.ScheduledTransactionID
+}
+
+// GetName returns the value of Name.
+func (s *Occurrence) GetName() ScheduledTransactionName {
+	return s.Name
+}
+
+// GetAccountID returns the value of AccountID.
+func (s *Occurrence) GetAccountID() uuid.UUID {
+	return s.AccountID
+}
+
+// GetDate returns the value of Date.
+func (s *Occurrence) GetDate() time.Time {
+	return s.Date
+}
+
+// GetExpectedAmount returns the value of ExpectedAmount.
+func (s *Occurrence) GetExpectedAmount() Money {
+	return s.ExpectedAmount
+}
+
+// GetTolerance returns the value of Tolerance.
+func (s *Occurrence) GetTolerance() Money {
+	return s.Tolerance
+}
+
+// GetState returns the value of State.
+func (s *Occurrence) GetState() OccurrenceState {
+	return s.State
+}
+
+// GetTransactionID returns the value of TransactionID.
+func (s *Occurrence) GetTransactionID() OptUUID {
+	return s.TransactionID
+}
+
+// GetSuggestion returns the value of Suggestion.
+func (s *Occurrence) GetSuggestion() OptTransaction {
+	return s.Suggestion
+}
+
+// SetScheduledTransactionID sets the value of ScheduledTransactionID.
+func (s *Occurrence) SetScheduledTransactionID(val uuid.UUID) {
+	s.ScheduledTransactionID = val
+}
+
+// SetName sets the value of Name.
+func (s *Occurrence) SetName(val ScheduledTransactionName) {
+	s.Name = val
+}
+
+// SetAccountID sets the value of AccountID.
+func (s *Occurrence) SetAccountID(val uuid.UUID) {
+	s.AccountID = val
+}
+
+// SetDate sets the value of Date.
+func (s *Occurrence) SetDate(val time.Time) {
+	s.Date = val
+}
+
+// SetExpectedAmount sets the value of ExpectedAmount.
+func (s *Occurrence) SetExpectedAmount(val Money) {
+	s.ExpectedAmount = val
+}
+
+// SetTolerance sets the value of Tolerance.
+func (s *Occurrence) SetTolerance(val Money) {
+	s.Tolerance = val
+}
+
+// SetState sets the value of State.
+func (s *Occurrence) SetState(val OccurrenceState) {
+	s.State = val
+}
+
+// SetTransactionID sets the value of TransactionID.
+func (s *Occurrence) SetTransactionID(val OptUUID) {
+	s.TransactionID = val
+}
+
+// SetSuggestion sets the value of Suggestion.
+func (s *Occurrence) SetSuggestion(val OptTransaction) {
+	s.Suggestion = val
+}
+
+// Occurrences, by date.
+// Ref: #/components/schemas/OccurrenceList
+type OccurrenceList struct {
+	// The Occurrences.
+	Items []Occurrence `json:"items"`
+}
+
+// GetItems returns the value of Items.
+func (s *OccurrenceList) GetItems() []Occurrence {
+	return s.Items
+}
+
+// SetItems sets the value of Items.
+func (s *OccurrenceList) SetItems(val []Occurrence) {
+	s.Items = val
+}
+
+func (*OccurrenceList) listScheduledTransactionOccurrencesRes() {}
+
+type OccurrenceState string
 
 // A cash Account's new Opening count, typed twice.
 // Ref: #/components/schemas/OpeningRecount
@@ -4925,6 +5179,52 @@ func (o OptInt32) Or(d int32) int32 {
 	return d
 }
 
+// NewOptMatchingWindowDays returns new OptMatchingWindowDays with value set to v.
+func NewOptMatchingWindowDays(v MatchingWindowDays) OptMatchingWindowDays {
+	return OptMatchingWindowDays{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptMatchingWindowDays is optional MatchingWindowDays.
+type OptMatchingWindowDays struct {
+	Value MatchingWindowDays
+	Set   bool
+}
+
+// IsSet returns true if OptMatchingWindowDays was set.
+func (o OptMatchingWindowDays) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptMatchingWindowDays) Reset() {
+	var v MatchingWindowDays
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptMatchingWindowDays) SetTo(v MatchingWindowDays) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptMatchingWindowDays) Get() (v MatchingWindowDays, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptMatchingWindowDays) Or(d MatchingWindowDays) MatchingWindowDays {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptMoney returns new OptMoney with value set to v.
 func NewOptMoney(v Money) OptMoney {
 	return OptMoney{
@@ -4965,6 +5265,74 @@ func (o OptMoney) Get() (v Money, ok bool) {
 
 // Or returns value if set, or given parameter if does not.
 func (o OptMoney) Or(d Money) Money {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptNilDate returns new OptNilDate with value set to v.
+func NewOptNilDate(v time.Time) OptNilDate {
+	return OptNilDate{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptNilDate is optional nullable time.Time.
+type OptNilDate struct {
+	Value time.Time
+	Set   bool
+	Null  bool
+}
+
+// IsSet returns true if OptNilDate was set.
+func (o OptNilDate) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptNilDate) Reset() {
+	var v time.Time
+	o.Value = v
+	o.Set = false
+	o.Null = false
+}
+
+// SetTo sets value to v.
+func (o *OptNilDate) SetTo(v time.Time) {
+	o.Set = true
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o OptNilDate) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *OptNilDate) SetToNull() {
+	o.Set = true
+	o.Null = true
+	var v time.Time
+	o.Value = v
+}
+
+// IsEmpty returns true if the field was omitted from the payload (not Set and not Null).
+func (o OptNilDate) IsEmpty() bool {
+	return !o.Set && !o.Null
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptNilDate) Get() (v time.Time, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptNilDate) Or(d time.Time) time.Time {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -5177,6 +5545,144 @@ func (o OptRuleName) Or(d RuleName) RuleName {
 	return d
 }
 
+// NewOptScheduledMatch returns new OptScheduledMatch with value set to v.
+func NewOptScheduledMatch(v ScheduledMatch) OptScheduledMatch {
+	return OptScheduledMatch{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptScheduledMatch is optional ScheduledMatch.
+type OptScheduledMatch struct {
+	Value ScheduledMatch
+	Set   bool
+}
+
+// IsSet returns true if OptScheduledMatch was set.
+func (o OptScheduledMatch) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptScheduledMatch) Reset() {
+	var v ScheduledMatch
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptScheduledMatch) SetTo(v ScheduledMatch) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptScheduledMatch) Get() (v ScheduledMatch, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptScheduledMatch) Or(d ScheduledMatch) ScheduledMatch {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptScheduledParty returns new OptScheduledParty with value set to v.
+func NewOptScheduledParty(v ScheduledParty) OptScheduledParty {
+	return OptScheduledParty{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptScheduledParty is optional ScheduledParty.
+type OptScheduledParty struct {
+	Value ScheduledParty
+	Set   bool
+}
+
+// IsSet returns true if OptScheduledParty was set.
+func (o OptScheduledParty) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptScheduledParty) Reset() {
+	var v ScheduledParty
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptScheduledParty) SetTo(v ScheduledParty) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptScheduledParty) Get() (v ScheduledParty, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptScheduledParty) Or(d ScheduledParty) ScheduledParty {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptScheduledTransactionName returns new OptScheduledTransactionName with value set to v.
+func NewOptScheduledTransactionName(v ScheduledTransactionName) OptScheduledTransactionName {
+	return OptScheduledTransactionName{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptScheduledTransactionName is optional ScheduledTransactionName.
+type OptScheduledTransactionName struct {
+	Value ScheduledTransactionName
+	Set   bool
+}
+
+// IsSet returns true if OptScheduledTransactionName was set.
+func (o OptScheduledTransactionName) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptScheduledTransactionName) Reset() {
+	var v ScheduledTransactionName
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptScheduledTransactionName) SetTo(v ScheduledTransactionName) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptScheduledTransactionName) Get() (v ScheduledTransactionName, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptScheduledTransactionName) Or(d ScheduledTransactionName) ScheduledTransactionName {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptString returns new OptString with value set to v.
 func NewOptString(v string) OptString {
 	return OptString{
@@ -5263,6 +5769,52 @@ func (o OptTextCondition) Get() (v TextCondition, ok bool) {
 
 // Or returns value if set, or given parameter if does not.
 func (o OptTextCondition) Or(d TextCondition) TextCondition {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptTransaction returns new OptTransaction with value set to v.
+func NewOptTransaction(v Transaction) OptTransaction {
+	return OptTransaction{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptTransaction is optional Transaction.
+type OptTransaction struct {
+	Value Transaction
+	Set   bool
+}
+
+// IsSet returns true if OptTransaction was set.
+func (o OptTransaction) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptTransaction) Reset() {
+	var v Transaction
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptTransaction) SetTo(v Transaction) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptTransaction) Get() (v Transaction, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptTransaction) Or(d Transaction) Transaction {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -5621,6 +6173,53 @@ func (*RecountOpeningUnauthorized) recountOpeningRes() {}
 type RecountOpeningUnprocessableEntity Problem
 
 func (*RecountOpeningUnprocessableEntity) recountOpeningRes() {}
+
+// How a term repeats from its `from_date`. `interval` (1–99, default
+//
+//  1. is only for `WEEKLY` and `MONTHLY`, and `day_of_month` (1–31, default the date's day) only for
+//     `MONTHLY`; anything else is refused (`INVALID_RECURRENCE`). Read back, both are filled in for the
+//     kinds that take them.
+//
+// Ref: #/components/schemas/Recurrence
+type Recurrence struct {
+	Kind RecurrenceKind `json:"kind"`
+	// Every how many weeks or months.
+	Interval OptInt32 `json:"interval"`
+	// The day of the month a `MONTHLY` term falls on.
+	DayOfMonth OptInt32 `json:"day_of_month"`
+}
+
+// GetKind returns the value of Kind.
+func (s *Recurrence) GetKind() RecurrenceKind {
+	return s.Kind
+}
+
+// GetInterval returns the value of Interval.
+func (s *Recurrence) GetInterval() OptInt32 {
+	return s.Interval
+}
+
+// GetDayOfMonth returns the value of DayOfMonth.
+func (s *Recurrence) GetDayOfMonth() OptInt32 {
+	return s.DayOfMonth
+}
+
+// SetKind sets the value of Kind.
+func (s *Recurrence) SetKind(val RecurrenceKind) {
+	s.Kind = val
+}
+
+// SetInterval sets the value of Interval.
+func (s *Recurrence) SetInterval(val OptInt32) {
+	s.Interval = val
+}
+
+// SetDayOfMonth sets the value of DayOfMonth.
+func (s *Recurrence) SetDayOfMonth(val OptInt32) {
+	s.DayOfMonth = val
+}
+
+type RecurrenceKind string
 
 // An Invitation code to redeem, and the new User's display name.
 // Ref: #/components/schemas/Registration
@@ -6839,6 +7438,610 @@ type SaveCsvMappingUnprocessableEntity Problem
 
 func (*SaveCsvMappingUnprocessableEntity) saveCsvMappingRes() {}
 
+// The Occurrence of a Scheduled transaction a Transaction is Matched to.
+// Ref: #/components/schemas/ScheduledMatch
+type ScheduledMatch struct {
+	// The Scheduled transaction.
+	ScheduledTransactionID uuid.UUID                `json:"scheduled_transaction_id"`
+	Name                   ScheduledTransactionName `json:"name"`
+	// The Occurrence's date.
+	OccurrenceDate time.Time `json:"occurrence_date"`
+}
+
+// GetScheduledTransactionID returns the value of ScheduledTransactionID.
+func (s *ScheduledMatch) GetScheduledTransactionID() uuid.UUID {
+	return s.ScheduledTransactionID
+}
+
+// GetName returns the value of Name.
+func (s *ScheduledMatch) GetName() ScheduledTransactionName {
+	return s.Name
+}
+
+// GetOccurrenceDate returns the value of OccurrenceDate.
+func (s *ScheduledMatch) GetOccurrenceDate() time.Time {
+	return s.OccurrenceDate
+}
+
+// SetScheduledTransactionID sets the value of ScheduledTransactionID.
+func (s *ScheduledMatch) SetScheduledTransactionID(val uuid.UUID) {
+	s.ScheduledTransactionID = val
+}
+
+// SetName sets the value of Name.
+func (s *ScheduledMatch) SetName(val ScheduledTransactionName) {
+	s.Name = val
+}
+
+// SetOccurrenceDate sets the value of OccurrenceDate.
+func (s *ScheduledMatch) SetOccurrenceDate(val time.Time) {
+	s.OccurrenceDate = val
+}
+
+type ScheduledParty string
+
+// What a Scheduled transaction expects from `from_date` until the next term's: a Category or a
+// Counterpart Account, an amount within a tolerance, and a recurrence anchored at `from_date`.
+// Ref: #/components/schemas/ScheduledTerm
+type ScheduledTerm struct {
+	// The date the term starts from.
+	FromDate time.Time `json:"from_date"`
+	// The Income or Expense Category expected.
+	CategoryID OptUUID `json:"category_id"`
+	// The other Account of a Scheduled Transfer.
+	CounterpartAccountID OptUUID           `json:"counterpart_account_id"`
+	Party                OptScheduledParty `json:"party"`
+	Amount               Money             `json:"amount"`
+	Tolerance            Money             `json:"tolerance"`
+	Recurrence           Recurrence        `json:"recurrence"`
+}
+
+// GetFromDate returns the value of FromDate.
+func (s *ScheduledTerm) GetFromDate() time.Time {
+	return s.FromDate
+}
+
+// GetCategoryID returns the value of CategoryID.
+func (s *ScheduledTerm) GetCategoryID() OptUUID {
+	return s.CategoryID
+}
+
+// GetCounterpartAccountID returns the value of CounterpartAccountID.
+func (s *ScheduledTerm) GetCounterpartAccountID() OptUUID {
+	return s.CounterpartAccountID
+}
+
+// GetParty returns the value of Party.
+func (s *ScheduledTerm) GetParty() OptScheduledParty {
+	return s.Party
+}
+
+// GetAmount returns the value of Amount.
+func (s *ScheduledTerm) GetAmount() Money {
+	return s.Amount
+}
+
+// GetTolerance returns the value of Tolerance.
+func (s *ScheduledTerm) GetTolerance() Money {
+	return s.Tolerance
+}
+
+// GetRecurrence returns the value of Recurrence.
+func (s *ScheduledTerm) GetRecurrence() Recurrence {
+	return s.Recurrence
+}
+
+// SetFromDate sets the value of FromDate.
+func (s *ScheduledTerm) SetFromDate(val time.Time) {
+	s.FromDate = val
+}
+
+// SetCategoryID sets the value of CategoryID.
+func (s *ScheduledTerm) SetCategoryID(val OptUUID) {
+	s.CategoryID = val
+}
+
+// SetCounterpartAccountID sets the value of CounterpartAccountID.
+func (s *ScheduledTerm) SetCounterpartAccountID(val OptUUID) {
+	s.CounterpartAccountID = val
+}
+
+// SetParty sets the value of Party.
+func (s *ScheduledTerm) SetParty(val OptScheduledParty) {
+	s.Party = val
+}
+
+// SetAmount sets the value of Amount.
+func (s *ScheduledTerm) SetAmount(val Money) {
+	s.Amount = val
+}
+
+// SetTolerance sets the value of Tolerance.
+func (s *ScheduledTerm) SetTolerance(val Money) {
+	s.Tolerance = val
+}
+
+// SetRecurrence sets the value of Recurrence.
+func (s *ScheduledTerm) SetRecurrence(val Recurrence) {
+	s.Recurrence = val
+}
+
+// Money expected on known dates on one Account. Its Occurrences are worked out from its terms when
+// read. The first term's `from_date` is its start date.
+// Ref: #/components/schemas/ScheduledTransaction
+type ScheduledTransaction struct {
+	// The Scheduled transaction's ID (UUIDv7).
+	ScheduledTransactionID uuid.UUID                `json:"scheduled_transaction_id"`
+	Name                   ScheduledTransactionName `json:"name"`
+	// The Account the money is expected on.
+	AccountID          uuid.UUID          `json:"account_id"`
+	MatchingWindowDays MatchingWindowDays `json:"matching_window_days"`
+	// The last date an Occurrence can fall on, included; absent when it has no end.
+	EndDate OptDate `json:"end_date"`
+	// Every term, by `from_date`; each applies until the next.
+	Terms []ScheduledTerm `json:"terms"`
+	// The date of its first Occurrence on or after today (UTC), whatever its state; absent when there's
+	// none.
+	NextOccurrence OptDate `json:"next_occurrence"`
+}
+
+// GetScheduledTransactionID returns the value of ScheduledTransactionID.
+func (s *ScheduledTransaction) GetScheduledTransactionID() uuid.UUID {
+	return s.ScheduledTransactionID
+}
+
+// GetName returns the value of Name.
+func (s *ScheduledTransaction) GetName() ScheduledTransactionName {
+	return s.Name
+}
+
+// GetAccountID returns the value of AccountID.
+func (s *ScheduledTransaction) GetAccountID() uuid.UUID {
+	return s.AccountID
+}
+
+// GetMatchingWindowDays returns the value of MatchingWindowDays.
+func (s *ScheduledTransaction) GetMatchingWindowDays() MatchingWindowDays {
+	return s.MatchingWindowDays
+}
+
+// GetEndDate returns the value of EndDate.
+func (s *ScheduledTransaction) GetEndDate() OptDate {
+	return s.EndDate
+}
+
+// GetTerms returns the value of Terms.
+func (s *ScheduledTransaction) GetTerms() []ScheduledTerm {
+	return s.Terms
+}
+
+// GetNextOccurrence returns the value of NextOccurrence.
+func (s *ScheduledTransaction) GetNextOccurrence() OptDate {
+	return s.NextOccurrence
+}
+
+// SetScheduledTransactionID sets the value of ScheduledTransactionID.
+func (s *ScheduledTransaction) SetScheduledTransactionID(val uuid.UUID) {
+	s.ScheduledTransactionID = val
+}
+
+// SetName sets the value of Name.
+func (s *ScheduledTransaction) SetName(val ScheduledTransactionName) {
+	s.Name = val
+}
+
+// SetAccountID sets the value of AccountID.
+func (s *ScheduledTransaction) SetAccountID(val uuid.UUID) {
+	s.AccountID = val
+}
+
+// SetMatchingWindowDays sets the value of MatchingWindowDays.
+func (s *ScheduledTransaction) SetMatchingWindowDays(val MatchingWindowDays) {
+	s.MatchingWindowDays = val
+}
+
+// SetEndDate sets the value of EndDate.
+func (s *ScheduledTransaction) SetEndDate(val OptDate) {
+	s.EndDate = val
+}
+
+// SetTerms sets the value of Terms.
+func (s *ScheduledTransaction) SetTerms(val []ScheduledTerm) {
+	s.Terms = val
+}
+
+// SetNextOccurrence sets the value of NextOccurrence.
+func (s *ScheduledTransaction) SetNextOccurrence(val OptDate) {
+	s.NextOccurrence = val
+}
+
+func (*ScheduledTransaction) changeScheduledTransactionRes() {}
+func (*ScheduledTransaction) createScheduledTransactionRes() {}
+func (*ScheduledTransaction) getScheduledTransactionRes()    {}
+func (*ScheduledTransaction) updateScheduledTransactionRes() {}
+
+// A whole new term from a date, replacing every term from that date on.
+// Ref: #/components/schemas/ScheduledTransactionChange
+type ScheduledTransactionChange struct {
+	// The date the term starts from, which anchors its recurrence.
+	FromDate time.Time `json:"from_date"`
+	// The Income or Expense Category expected.
+	CategoryID OptUUID `json:"category_id"`
+	// The other Account of a Scheduled Transfer.
+	CounterpartAccountID OptUUID           `json:"counterpart_account_id"`
+	Party                OptScheduledParty `json:"party"`
+	Amount               Money             `json:"amount"`
+	Tolerance            OptMoney          `json:"tolerance"`
+	Recurrence           Recurrence        `json:"recurrence"`
+}
+
+// GetFromDate returns the value of FromDate.
+func (s *ScheduledTransactionChange) GetFromDate() time.Time {
+	return s.FromDate
+}
+
+// GetCategoryID returns the value of CategoryID.
+func (s *ScheduledTransactionChange) GetCategoryID() OptUUID {
+	return s.CategoryID
+}
+
+// GetCounterpartAccountID returns the value of CounterpartAccountID.
+func (s *ScheduledTransactionChange) GetCounterpartAccountID() OptUUID {
+	return s.CounterpartAccountID
+}
+
+// GetParty returns the value of Party.
+func (s *ScheduledTransactionChange) GetParty() OptScheduledParty {
+	return s.Party
+}
+
+// GetAmount returns the value of Amount.
+func (s *ScheduledTransactionChange) GetAmount() Money {
+	return s.Amount
+}
+
+// GetTolerance returns the value of Tolerance.
+func (s *ScheduledTransactionChange) GetTolerance() OptMoney {
+	return s.Tolerance
+}
+
+// GetRecurrence returns the value of Recurrence.
+func (s *ScheduledTransactionChange) GetRecurrence() Recurrence {
+	return s.Recurrence
+}
+
+// SetFromDate sets the value of FromDate.
+func (s *ScheduledTransactionChange) SetFromDate(val time.Time) {
+	s.FromDate = val
+}
+
+// SetCategoryID sets the value of CategoryID.
+func (s *ScheduledTransactionChange) SetCategoryID(val OptUUID) {
+	s.CategoryID = val
+}
+
+// SetCounterpartAccountID sets the value of CounterpartAccountID.
+func (s *ScheduledTransactionChange) SetCounterpartAccountID(val OptUUID) {
+	s.CounterpartAccountID = val
+}
+
+// SetParty sets the value of Party.
+func (s *ScheduledTransactionChange) SetParty(val OptScheduledParty) {
+	s.Party = val
+}
+
+// SetAmount sets the value of Amount.
+func (s *ScheduledTransactionChange) SetAmount(val Money) {
+	s.Amount = val
+}
+
+// SetTolerance sets the value of Tolerance.
+func (s *ScheduledTransactionChange) SetTolerance(val OptMoney) {
+	s.Tolerance = val
+}
+
+// SetRecurrence sets the value of Recurrence.
+func (s *ScheduledTransactionChange) SetRecurrence(val Recurrence) {
+	s.Recurrence = val
+}
+
+// A Scheduled transaction to create: exactly one of `category_id` and `counterpart_account_id`, and at
+// most one of `end_date` and `occurrences`.
+// Ref: #/components/schemas/ScheduledTransactionCreation
+type ScheduledTransactionCreation struct {
+	Name ScheduledTransactionName `json:"name"`
+	// The Account the money is expected on.
+	AccountID uuid.UUID `json:"account_id"`
+	// The Income or Expense Category expected; its kind must agree with the amount's sign.
+	CategoryID OptUUID `json:"category_id"`
+	// The other Account of a Scheduled Transfer.
+	CounterpartAccountID OptUUID           `json:"counterpart_account_id"`
+	Party                OptScheduledParty `json:"party"`
+	Amount               Money             `json:"amount"`
+	Tolerance            OptMoney          `json:"tolerance"`
+	Recurrence           Recurrence        `json:"recurrence"`
+	// The date the first term starts from, which anchors its recurrence; past dates are fine.
+	StartDate time.Time `json:"start_date"`
+	// The last date an Occurrence can fall on, included.
+	EndDate OptDate `json:"end_date"`
+	// How many Occurrences there are, turned into an end date when recorded.
+	Occurrences        OptInt32              `json:"occurrences"`
+	MatchingWindowDays OptMatchingWindowDays `json:"matching_window_days"`
+}
+
+// GetName returns the value of Name.
+func (s *ScheduledTransactionCreation) GetName() ScheduledTransactionName {
+	return s.Name
+}
+
+// GetAccountID returns the value of AccountID.
+func (s *ScheduledTransactionCreation) GetAccountID() uuid.UUID {
+	return s.AccountID
+}
+
+// GetCategoryID returns the value of CategoryID.
+func (s *ScheduledTransactionCreation) GetCategoryID() OptUUID {
+	return s.CategoryID
+}
+
+// GetCounterpartAccountID returns the value of CounterpartAccountID.
+func (s *ScheduledTransactionCreation) GetCounterpartAccountID() OptUUID {
+	return s.CounterpartAccountID
+}
+
+// GetParty returns the value of Party.
+func (s *ScheduledTransactionCreation) GetParty() OptScheduledParty {
+	return s.Party
+}
+
+// GetAmount returns the value of Amount.
+func (s *ScheduledTransactionCreation) GetAmount() Money {
+	return s.Amount
+}
+
+// GetTolerance returns the value of Tolerance.
+func (s *ScheduledTransactionCreation) GetTolerance() OptMoney {
+	return s.Tolerance
+}
+
+// GetRecurrence returns the value of Recurrence.
+func (s *ScheduledTransactionCreation) GetRecurrence() Recurrence {
+	return s.Recurrence
+}
+
+// GetStartDate returns the value of StartDate.
+func (s *ScheduledTransactionCreation) GetStartDate() time.Time {
+	return s.StartDate
+}
+
+// GetEndDate returns the value of EndDate.
+func (s *ScheduledTransactionCreation) GetEndDate() OptDate {
+	return s.EndDate
+}
+
+// GetOccurrences returns the value of Occurrences.
+func (s *ScheduledTransactionCreation) GetOccurrences() OptInt32 {
+	return s.Occurrences
+}
+
+// GetMatchingWindowDays returns the value of MatchingWindowDays.
+func (s *ScheduledTransactionCreation) GetMatchingWindowDays() OptMatchingWindowDays {
+	return s.MatchingWindowDays
+}
+
+// SetName sets the value of Name.
+func (s *ScheduledTransactionCreation) SetName(val ScheduledTransactionName) {
+	s.Name = val
+}
+
+// SetAccountID sets the value of AccountID.
+func (s *ScheduledTransactionCreation) SetAccountID(val uuid.UUID) {
+	s.AccountID = val
+}
+
+// SetCategoryID sets the value of CategoryID.
+func (s *ScheduledTransactionCreation) SetCategoryID(val OptUUID) {
+	s.CategoryID = val
+}
+
+// SetCounterpartAccountID sets the value of CounterpartAccountID.
+func (s *ScheduledTransactionCreation) SetCounterpartAccountID(val OptUUID) {
+	s.CounterpartAccountID = val
+}
+
+// SetParty sets the value of Party.
+func (s *ScheduledTransactionCreation) SetParty(val OptScheduledParty) {
+	s.Party = val
+}
+
+// SetAmount sets the value of Amount.
+func (s *ScheduledTransactionCreation) SetAmount(val Money) {
+	s.Amount = val
+}
+
+// SetTolerance sets the value of Tolerance.
+func (s *ScheduledTransactionCreation) SetTolerance(val OptMoney) {
+	s.Tolerance = val
+}
+
+// SetRecurrence sets the value of Recurrence.
+func (s *ScheduledTransactionCreation) SetRecurrence(val Recurrence) {
+	s.Recurrence = val
+}
+
+// SetStartDate sets the value of StartDate.
+func (s *ScheduledTransactionCreation) SetStartDate(val time.Time) {
+	s.StartDate = val
+}
+
+// SetEndDate sets the value of EndDate.
+func (s *ScheduledTransactionCreation) SetEndDate(val OptDate) {
+	s.EndDate = val
+}
+
+// SetOccurrences sets the value of Occurrences.
+func (s *ScheduledTransactionCreation) SetOccurrences(val OptInt32) {
+	s.Occurrences = val
+}
+
+// SetMatchingWindowDays sets the value of MatchingWindowDays.
+func (s *ScheduledTransactionCreation) SetMatchingWindowDays(val OptMatchingWindowDays) {
+	s.MatchingWindowDays = val
+}
+
+type ScheduledTransactionName string
+
+// A page of a Household's Scheduled transactions.
+// Ref: #/components/schemas/ScheduledTransactionPage
+type ScheduledTransactionPage struct {
+	// The Scheduled transactions on this page.
+	Items []ScheduledTransaction `json:"items"`
+	// The cursor of the next page; absent on the last page.
+	NextCursor OptString `json:"next_cursor"`
+}
+
+// GetItems returns the value of Items.
+func (s *ScheduledTransactionPage) GetItems() []ScheduledTransaction {
+	return s.Items
+}
+
+// GetNextCursor returns the value of NextCursor.
+func (s *ScheduledTransactionPage) GetNextCursor() OptString {
+	return s.NextCursor
+}
+
+// SetItems sets the value of Items.
+func (s *ScheduledTransactionPage) SetItems(val []ScheduledTransaction) {
+	s.Items = val
+}
+
+// SetNextCursor sets the value of NextCursor.
+func (s *ScheduledTransactionPage) SetNextCursor(val OptString) {
+	s.NextCursor = val
+}
+
+func (*ScheduledTransactionPage) listScheduledTransactionsRes() {}
+
+// Problem details (RFC 9457) of a Scheduled transaction command that is refused. A refused Scheduled
+// transaction (`/problems/invalid-scheduled-transaction`) says why in `reason`.
+// Ref: #/components/schemas/ScheduledTransactionProblem
+type ScheduledTransactionProblem struct {
+	// Identifies the problem type.
+	Type string `json:"type"`
+	// A short, human-readable summary of the problem type.
+	Title string `json:"title"`
+	// The HTTP status code.
+	Status int32 `json:"status"`
+	// A human-readable explanation of this occurrence.
+	Detail OptString `json:"detail"`
+	// Why the Scheduled transaction is refused. `BLANK_NAME`: the name is blank once trimmed.
+	// `ZERO_AMOUNT`: an amount of zero. `INVALID_AMOUNT`: an amount in another currency than the
+	// Account's, or with more than its decimal places. `INVALID_TOLERANCE`: a tolerance below zero, or not
+	// in the Account's currency with its decimal places. `NO_CATEGORY_OR_TRANSFER`: neither `category_id`
+	// nor `counterpart_account_id`. `CATEGORY_AND_TRANSFER`: both. `DIRECTION_MISMATCH`: an Income
+	// Category with money out, or an Expense Category with money in. `INVALID_RECURRENCE`: an unknown
+	// kind, an interval or a day out of range, or a change from before the start date. `END_BEFORE_START`:
+	// an end date before the start date. `END_AND_COUNT`: both `end_date` and `occurrences`.
+	// `SETTLED_OCCURRENCE`: a change, or an end date, on or before the latest Matched or Skipped
+	// Occurrence. For a Scheduled Transfer, as for Transfers: `UNKNOWN_ACCOUNT`, the Counterpart Account
+	// isn't the Household's; `SAME_ACCOUNT`, it is the Account itself; `CURRENCY_MISMATCH`, their
+	// currencies differ; `ACCOUNT_KIND_NOT_SUPPORTED`, either is a loan or a crypto wallet.
+	Reason OptString `json:"reason"`
+}
+
+// GetType returns the value of Type.
+func (s *ScheduledTransactionProblem) GetType() string {
+	return s.Type
+}
+
+// GetTitle returns the value of Title.
+func (s *ScheduledTransactionProblem) GetTitle() string {
+	return s.Title
+}
+
+// GetStatus returns the value of Status.
+func (s *ScheduledTransactionProblem) GetStatus() int32 {
+	return s.Status
+}
+
+// GetDetail returns the value of Detail.
+func (s *ScheduledTransactionProblem) GetDetail() OptString {
+	return s.Detail
+}
+
+// GetReason returns the value of Reason.
+func (s *ScheduledTransactionProblem) GetReason() OptString {
+	return s.Reason
+}
+
+// SetType sets the value of Type.
+func (s *ScheduledTransactionProblem) SetType(val string) {
+	s.Type = val
+}
+
+// SetTitle sets the value of Title.
+func (s *ScheduledTransactionProblem) SetTitle(val string) {
+	s.Title = val
+}
+
+// SetStatus sets the value of Status.
+func (s *ScheduledTransactionProblem) SetStatus(val int32) {
+	s.Status = val
+}
+
+// SetDetail sets the value of Detail.
+func (s *ScheduledTransactionProblem) SetDetail(val OptString) {
+	s.Detail = val
+}
+
+// SetReason sets the value of Reason.
+func (s *ScheduledTransactionProblem) SetReason(val OptString) {
+	s.Reason = val
+}
+
+func (*ScheduledTransactionProblem) changeScheduledTransactionRes() {}
+func (*ScheduledTransactionProblem) createScheduledTransactionRes() {}
+func (*ScheduledTransactionProblem) updateScheduledTransactionRes() {}
+
+// What to change on a Scheduled transaction; what is left out is kept.
+// Ref: #/components/schemas/ScheduledTransactionUpdate
+type ScheduledTransactionUpdate struct {
+	Name               OptScheduledTransactionName `json:"name"`
+	MatchingWindowDays OptMatchingWindowDays       `json:"matching_window_days"`
+	// The last date an Occurrence can fall on, included; `null` removes the end.
+	EndDate OptNilDate `json:"end_date"`
+}
+
+// GetName returns the value of Name.
+func (s *ScheduledTransactionUpdate) GetName() OptScheduledTransactionName {
+	return s.Name
+}
+
+// GetMatchingWindowDays returns the value of MatchingWindowDays.
+func (s *ScheduledTransactionUpdate) GetMatchingWindowDays() OptMatchingWindowDays {
+	return s.MatchingWindowDays
+}
+
+// GetEndDate returns the value of EndDate.
+func (s *ScheduledTransactionUpdate) GetEndDate() OptNilDate {
+	return s.EndDate
+}
+
+// SetName sets the value of Name.
+func (s *ScheduledTransactionUpdate) SetName(val OptScheduledTransactionName) {
+	s.Name = val
+}
+
+// SetMatchingWindowDays sets the value of MatchingWindowDays.
+func (s *ScheduledTransactionUpdate) SetMatchingWindowDays(val OptMatchingWindowDays) {
+	s.MatchingWindowDays = val
+}
+
+// SetEndDate sets the value of EndDate.
+func (s *ScheduledTransactionUpdate) SetEndDate(val OptNilDate) {
+	s.EndDate = val
+}
+
 type SetBudgetOverrideBadRequest Problem
 
 func (*SetBudgetOverrideBadRequest) setBudgetOverrideRes() {}
@@ -7531,7 +8734,8 @@ type Transaction struct {
 	// The Match linking this Transfer leg to the other one; absent while it is In transit.
 	MatchID OptUUID `json:"match_id"`
 	// Whether an Accept as Transfer recorded this cash leg automatically.
-	CreatedByTransfer OptBool `json:"created_by_transfer"`
+	CreatedByTransfer OptBool           `json:"created_by_transfer"`
+	ScheduledMatch    OptScheduledMatch `json:"scheduled_match"`
 }
 
 // GetTransactionID returns the value of TransactionID.
@@ -7614,6 +8818,11 @@ func (s *Transaction) GetCreatedByTransfer() OptBool {
 	return s.CreatedByTransfer
 }
 
+// GetScheduledMatch returns the value of ScheduledMatch.
+func (s *Transaction) GetScheduledMatch() OptScheduledMatch {
+	return s.ScheduledMatch
+}
+
 // SetTransactionID sets the value of TransactionID.
 func (s *Transaction) SetTransactionID(val uuid.UUID) {
 	s.TransactionID = val
@@ -7692,6 +8901,11 @@ func (s *Transaction) SetMatchID(val OptUUID) {
 // SetCreatedByTransfer sets the value of CreatedByTransfer.
 func (s *Transaction) SetCreatedByTransfer(val OptBool) {
 	s.CreatedByTransfer = val
+}
+
+// SetScheduledMatch sets the value of ScheduledMatch.
+func (s *Transaction) SetScheduledMatch(val OptScheduledMatch) {
+	s.ScheduledMatch = val
 }
 
 func (*Transaction) changeTransactionRes()     {}
@@ -7909,6 +9123,18 @@ func (*UndoRuleApplicationNotFound) undoRuleApplicationRes() {}
 type UndoRuleApplicationUnauthorized Problem
 
 func (*UndoRuleApplicationUnauthorized) undoRuleApplicationRes() {}
+
+type UpdateScheduledTransactionBadRequest Problem
+
+func (*UpdateScheduledTransactionBadRequest) updateScheduledTransactionRes() {}
+
+type UpdateScheduledTransactionNotFound Problem
+
+func (*UpdateScheduledTransactionNotFound) updateScheduledTransactionRes() {}
+
+type UpdateScheduledTransactionUnauthorized Problem
+
+func (*UpdateScheduledTransactionUnauthorized) updateScheduledTransactionRes() {}
 
 type UploadStatementImportNotFound Problem
 

@@ -61,6 +61,9 @@ type Contexts struct {
 	// Budgets reads the Category tree through the Ledger and the Base
 	// currency through Households.
 	Budgets *planningapp.Budgets
+	// ScheduledTransactions reads Accounts and the Category tree through
+	// the Ledger.
+	ScheduledTransactions *planningapp.ScheduledTransactions
 }
 
 // NewContexts builds every bounded context's application services on pool,
@@ -104,6 +107,7 @@ func NewContexts(pool *pgxpool.Pool, now func() time.Time) Contexts {
 		ingestionpg.ImportedTransactionReader{}, ingestionpg.RuleReader{}, statementImports,
 		ingestionpg.StatementImportReader{})
 	ruleApplications := ingestionapp.NewRuleApplicationAggregate(ingestionpg.RuleApplicationFolds{})
+	planning := planningLedger{categories: categories, accounts: accounts}
 
 	return Contexts{
 		Users:        NewUsers(pool, now),
@@ -126,8 +130,11 @@ func NewContexts(pool *pgxpool.Pool, now func() time.Time) Contexts {
 			householdsapp.NewNotificationAggregate(householdspg.NotificationFolds{}), householdspg.NotificationReader{}),
 		Invitations: householdsapp.NewInvitations(households,
 			householdsapp.NewInvitationAggregate(householdspg.InvitationFolds{}), householdspg.InvitationReader{}),
-		Budgets: planningapp.NewBudgets(households, planningLedger{categories: categories}, households,
+		Budgets: planningapp.NewBudgets(households, planning, households,
 			planningapp.NewBudgetAggregate(planningpg.BudgetFolds{}), planningpg.BudgetReader{}, planningpg.Actuals{}),
+		ScheduledTransactions: planningapp.NewScheduledTransactions(households, planning, planning,
+			planningapp.NewScheduledTransactionAggregate(planningpg.ScheduledTransactionFolds{}),
+			planningpg.ScheduledTransactionReader{}),
 	}
 }
 
@@ -160,6 +167,7 @@ func rebuildTargets() []eventstore.RebuildTarget {
 		ingestionapp.NewRuleApplicationAggregate(ingestionpg.RuleApplicationFolds{}).RebuildTarget(),
 		householdsapp.NewNotificationAggregate(householdspg.NotificationFolds{}).RebuildTarget(),
 		planningapp.NewBudgetAggregate(planningpg.BudgetFolds{}).RebuildTarget(),
+		planningapp.NewScheduledTransactionAggregate(planningpg.ScheduledTransactionFolds{}).RebuildTarget(),
 	}
 }
 
