@@ -17,5 +17,5 @@ A published daily exchange rate for the transaction date, recorded alongside the
 _Avoid_: Market rate, official rate
 
 **Match**:
-A confirmed link between two records of the same money movement: a manually entered transaction and the matching Imported transaction, a Scheduled transaction occurrence and the real transaction, the two Transfer legs of a Transfer, or the two sides of a Household transfer. The system suggests a Match and a User confirms it.
+A confirmed link between two records of the same money movement: a manually entered transaction and the matching Imported transaction, an Occurrence of a Scheduled transaction and the booked Transaction that paid it, the two Transfer legs of a Transfer, or the two sides of a Household transfer. The system suggests a Match and a User confirms it. Each Match belongs to the context that owns what it links: the Ledger owns Transfer Matches (ADR-0026), and Planning owns Occurrence Matches, kept with the Occurrence; the Ledger shows them on its Transactions only through its own port. Matches between a manually entered transaction and an Imported transaction, and between the sides of a Household transfer, aren't built yet.
 _Avoid_: Duplicate, merge, reconciliation
