@@ -421,6 +421,10 @@ func occurrenceOut(o app.OccurrenceView) oas.Occurrence {
 		Tolerance: moneyIn(o.Tolerance, c), State: oas.OccurrenceState(o.State),
 	}
 
+	if o.CounterpartAccountID != nil {
+		out.CounterpartAccountID = oas.NewOptUUID(*o.CounterpartAccountID)
+	}
+
 	if o.TransactionID != nil {
 		out.TransactionID = oas.NewOptUUID(*o.TransactionID)
 	}

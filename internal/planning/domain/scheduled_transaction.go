@@ -30,7 +30,7 @@ const (
 	// Account.
 	ScheduledNoCategoryOrTransfer ScheduledRefusal = "NO_CATEGORY_OR_TRANSFER"
 	// ScheduledCategoryAndTransfer: both a Category and a Counterpart
-	// Account. Until Scheduled Transfers, any Counterpart Account.
+	// Account.
 	ScheduledCategoryAndTransfer ScheduledRefusal = "CATEGORY_AND_TRANSFER"
 	// ScheduledDirectionMismatch: an Income Category with money out, or an
 	// Expense Category with money in (ADR-0004).
@@ -178,11 +178,13 @@ func (s ScheduledTransactionState) StateOf(date, today time.Time) OccurrenceStat
 	return DateState(date, today, s.MatchingWindowDays)
 }
 
-// AccountFacts is what the Decider needs of the Account, read by the
-// application service.
+// AccountFacts is what the Decider needs of an Account, read by the
+// application service. CanTransfer is false for the kinds that can't be in
+// a Transfer yet: loans and crypto wallets.
 type AccountFacts struct {
-	ID       sharedkernel.ID
-	Currency sharedkernel.Currency
+	ID          sharedkernel.ID
+	Currency    sharedkernel.Currency
+	CanTransfer bool
 }
 
 // CategoryFacts is what the Decider needs of the Category, read by the
@@ -192,15 +194,16 @@ type CategoryFacts struct {
 	Income bool
 }
 
-// TermRequest is a term as a command gives it. A nil Tolerance is exact.
+// TermRequest is a term as a command gives it: a Category, or a
+// Counterpart Account for a Scheduled Transfer. A nil Tolerance is exact.
 type TermRequest struct {
-	From                 time.Time
-	Amount               Money
-	Tolerance            *Money
-	Category             *CategoryFacts
-	CounterpartAccountID *sharedkernel.ID
-	Party                string
-	Recurrence           Recurrence
+	From        time.Time
+	Amount      Money
+	Tolerance   *Money
+	Category    *CategoryFacts
+	Counterpart *AccountFacts
+	Party       string
+	Recurrence  Recurrence
 }
 
 type (
@@ -331,7 +334,7 @@ func createScheduled(s ScheduledTransactionState, c CreateScheduledTransaction,
 		return nil, refusedScheduled(ScheduledBlankName)
 	}
 
-	term, err := checkTerm(c.Term, c.Account.Currency)
+	term, err := checkTerm(c.Term, c.Account)
 	if err != nil {
 		return nil, err
 	}
@@ -372,7 +375,7 @@ func createScheduled(s ScheduledTransactionState, c CreateScheduledTransaction,
 // latest settled Occurrence.
 func changeScheduled(s ScheduledTransactionState, c ChangeScheduledTransaction,
 ) ([]ScheduledTransactionEvent, error) {
-	term, err := checkTerm(c.Term, c.Account.Currency)
+	term, err := checkTerm(c.Term, c.Account)
 	if err != nil {
 		return nil, err
 	}
@@ -468,41 +471,49 @@ func matchingWindow(given *int, fallback int) (int, error) {
 	return *given, nil
 }
 
-// checkTerm checks a term and returns it as recorded: its dates at
-// midnight UTC, its tolerance 0 when none is given, its Party trimmed and
-// its recurrence normalised from its anchor.
-func checkTerm(r TermRequest, currency sharedkernel.Currency) (Term, error) {
+// checkTerm checks a term on the Account and returns it as recorded: its
+// dates at midnight UTC, its tolerance 0 when none is given, its Party
+// trimmed and its recurrence normalised from its anchor.
+func checkTerm(r TermRequest, account AccountFacts) (Term, error) {
 	if r.From.IsZero() {
 		return Term{}, ErrDateRequired
 	}
 
 	switch {
-	case r.Category == nil && r.CounterpartAccountID == nil:
+	case r.Category == nil && r.Counterpart == nil:
 		return Term{}, refusedScheduled(ScheduledNoCategoryOrTransfer)
-	case r.CounterpartAccountID != nil:
-		// Scheduled Transfers come with ticket 02 of scheduled-transactions.
+	case r.Category != nil && r.Counterpart != nil:
 		return Term{}, refusedScheduled(ScheduledCategoryAndTransfer)
 	case r.Amount.Amount.IsZero():
 		return Term{}, refusedScheduled(ScheduledZeroAmount)
-	case !inCurrency(r.Amount, currency):
+	case !inCurrency(r.Amount, account.Currency):
 		return Term{}, refusedScheduled(ScheduledInvalidAmount)
 	}
 
-	term := Term{
-		From: DateOf(r.From), Amount: r.Amount.Amount, Party: strings.TrimSpace(r.Party),
-		CategoryID: new(r.Category.ID),
-	}
+	term := Term{From: DateOf(r.From), Amount: r.Amount.Amount, Party: strings.TrimSpace(r.Party)}
 
 	if r.Tolerance != nil {
-		if r.Tolerance.Amount.IsNegative() || !inCurrency(*r.Tolerance, currency) {
+		if r.Tolerance.Amount.IsNegative() || !inCurrency(*r.Tolerance, account.Currency) {
 			return Term{}, refusedScheduled(ScheduledInvalidTolerance)
 		}
 
 		term.Tolerance = r.Tolerance.Amount
 	}
 
-	if r.Category.Income != r.Amount.Amount.IsPositive() {
-		return Term{}, refusedScheduled(ScheduledDirectionMismatch)
+	if r.Counterpart != nil {
+		if err := checkCounterpart(account, *r.Counterpart); err != nil {
+			return Term{}, err
+		}
+
+		term.CounterpartAccountID = new(r.Counterpart.ID)
+	} else {
+		// ADR-0004. A Scheduled Transfer has no direction check: the
+		// amount's sign is the Account's side, as for a Transfer leg.
+		if r.Category.Income != r.Amount.Amount.IsPositive() {
+			return Term{}, refusedScheduled(ScheduledDirectionMismatch)
+		}
+
+		term.CategoryID = new(r.Category.ID)
 	}
 
 	recurrence, ok := r.Recurrence.Normalised(term.From)
@@ -513,6 +524,22 @@ func checkTerm(r TermRequest, currency sharedkernel.Currency) (Term, error) {
 	term.Recurrence = recurrence
 
 	return term, nil
+}
+
+// checkCounterpart checks a Scheduled Transfer's Counterpart Account as a
+// Transfer's is checked: not the Account itself, in the same currency, and
+// neither a loan nor a crypto wallet on either side.
+func checkCounterpart(account, counterpart AccountFacts) error {
+	switch {
+	case counterpart.ID == account.ID:
+		return refusedScheduled(ScheduledSameAccount)
+	case counterpart.Currency.Code() != account.Currency.Code():
+		return refusedScheduled(ScheduledCurrencyMismatch)
+	case !account.CanTransfer || !counterpart.CanTransfer:
+		return refusedScheduled(ScheduledAccountKindNotSupported)
+	default:
+		return nil
+	}
 }
 
 // inCurrency reports whether the money is in the currency, with no more

@@ -18,7 +18,13 @@ var (
 
 func euros(value string) domain.Money { return domain.Money{Amount: *amount(value), Currency: "EUR"} }
 
-func account() domain.AccountFacts { return domain.AccountFacts{ID: mainAccount, Currency: eur()} }
+func account() domain.AccountFacts {
+	return domain.AccountFacts{ID: mainAccount, Currency: eur(), CanTransfer: true}
+}
+
+func savingsAccount() domain.AccountFacts {
+	return domain.AccountFacts{ID: savings, Currency: eur(), CanTransfer: true}
+}
 
 // salaryTerm is 3000.00 in for Salary every month on the 25th from the date.
 func salaryTerm(from string) domain.TermRequest {
@@ -95,7 +101,7 @@ func TestScheduledTransactionValidation(t *testing.T) {
 		}, domain.ScheduledInvalidTolerance},
 		"a too precise tolerance":  {func(c *domain.CreateScheduledTransaction) { c.Term.Tolerance = new(euros("0.001")) }, domain.ScheduledInvalidTolerance},
 		"no Category or Transfer":  {func(c *domain.CreateScheduledTransaction) { c.Term.Category = nil }, domain.ScheduledNoCategoryOrTransfer},
-		"a Category and Transfer":  {func(c *domain.CreateScheduledTransaction) { c.Term.CounterpartAccountID = new(savings) }, domain.ScheduledCategoryAndTransfer},
+		"a Category and Transfer":  {func(c *domain.CreateScheduledTransaction) { c.Term.Counterpart = new(savingsAccount()) }, domain.ScheduledCategoryAndTransfer},
 		"money out for Income":     {func(c *domain.CreateScheduledTransaction) { c.Term.Amount = euros("-3000.00") }, domain.ScheduledDirectionMismatch},
 		"money in for Expense":     {func(c *domain.CreateScheduledTransaction) { c.Term.Category = &domain.CategoryFacts{ID: rent} }, domain.ScheduledDirectionMismatch},
 		"an interval out of range": {func(c *domain.CreateScheduledTransaction) { c.Term.Recurrence.Interval = 100 }, domain.ScheduledInvalidRecurrence},
@@ -275,6 +281,120 @@ func TestScheduledTransactionFold(t *testing.T) {
 		if got := s.StateOf(date(d), today); got != want {
 			t.Errorf("%s = %s, want %s", d, got, want)
 		}
+	}
+}
+
+// toSavings is 500.00 out to the savings Account every month on the 1st
+// from the date.
+func toSavings(from string) domain.TermRequest {
+	return domain.TermRequest{
+		From: date(from), Amount: euros("-500.00"), Counterpart: new(savingsAccount()),
+		Recurrence: recurrence(domain.MonthlyRecurrence, 0, 0),
+	}
+}
+
+func recordedToSavings(from string) domain.Term {
+	return domain.Term{
+		From: date(from), Amount: *amount("-500.00"), CounterpartAccountID: new(savings),
+		Recurrence: recurrence(domain.MonthlyRecurrence, 1, date(from).Day()),
+	}
+}
+
+func TestCreatingAScheduledTransfer(t *testing.T) {
+	t.Parallel()
+
+	create := domain.CreateScheduledTransaction{Name: "Savings", Account: account(), Term: toSavings("2027-02-01")}
+
+	decidertest.Given(t, domain.ScheduledTransaction).When(create).Then(domain.ScheduledTransactionCreated{
+		Name: "Savings", AccountID: mainAccount, Currency: "EUR", Term: recordedToSavings("2027-02-01"),
+		MatchingWindowDays: domain.DefaultMatchingWindowDays,
+	})
+
+	// The sign is the Account's side, with no direction check: money in
+	// from the savings Account is fine too.
+	in := create
+	in.Term.Amount = euros("500.00")
+
+	if _, err := domain.ScheduledTransaction.Decide(domain.ScheduledTransactionState{}, in); err != nil {
+		t.Errorf("money in from the Counterpart Account = %v, want recorded", err)
+	}
+}
+
+func TestScheduledTransferValidation(t *testing.T) {
+	t.Parallel()
+
+	usd, err := sharedkernel.ParseCurrency("USD")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	refused := map[string]struct {
+		change func(*domain.CreateScheduledTransaction)
+		want   domain.ScheduledRefusal
+	}{
+		"the same Account": {func(c *domain.CreateScheduledTransaction) {
+			c.Term.Counterpart = new(account())
+		}, domain.ScheduledSameAccount},
+		"another currency": {func(c *domain.CreateScheduledTransaction) {
+			c.Term.Counterpart.Currency = usd
+		}, domain.ScheduledCurrencyMismatch},
+		"a loan Counterpart Account": {func(c *domain.CreateScheduledTransaction) {
+			c.Term.Counterpart.CanTransfer = false
+		}, domain.ScheduledAccountKindNotSupported},
+		"on a loan Account": {func(c *domain.CreateScheduledTransaction) {
+			c.Account.CanTransfer = false
+		}, domain.ScheduledAccountKindNotSupported},
+		"a Category too": {func(c *domain.CreateScheduledTransaction) {
+			c.Term.Category = &domain.CategoryFacts{ID: rent}
+		}, domain.ScheduledCategoryAndTransfer},
+	}
+
+	for name, tt := range refused {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			c := domain.CreateScheduledTransaction{Name: "Savings", Account: account(), Term: toSavings("2027-02-01")}
+			c.Term.Counterpart = new(*c.Term.Counterpart)
+			tt.change(&c)
+
+			_, err := domain.ScheduledTransaction.Decide(domain.ScheduledTransactionState{}, c)
+			if invalid, ok := errors.AsType[*domain.InvalidScheduledTransactionError](err); !ok || invalid.Reason != tt.want {
+				t.Errorf("error = %v, want %s", err, tt.want)
+			}
+		})
+	}
+
+	// A Category Scheduled transaction on a loan Account is fine.
+	onLoan := createSalary()
+	onLoan.Account.CanTransfer = false
+
+	if _, err := domain.ScheduledTransaction.Decide(domain.ScheduledTransactionState{}, onLoan); err != nil {
+		t.Errorf("a Category on a loan Account = %v, want recorded", err)
+	}
+}
+
+func TestChangingFromACategoryToATransfer(t *testing.T) {
+	t.Parallel()
+
+	change := domain.ChangeScheduledTransaction{Account: account(), Term: toSavings("2027-06-25")}
+
+	decidertest.Given(t, domain.ScheduledTransaction, ev(salaryCreated())).When(change).
+		Then(domain.ScheduledTransactionChanged{Term: recordedToSavings("2027-06-25")})
+
+	s := decidertest.Given(t, domain.ScheduledTransaction, ev(salaryCreated()),
+		ev(domain.ScheduledTransactionChanged{Term: recordedToSavings("2027-06-25")})).State()
+
+	if first, second := s.Schedule.Terms[0], s.Schedule.Terms[1]; first.CategoryID == nil || second.CategoryID != nil ||
+		second.CounterpartAccountID == nil || *second.CounterpartAccountID != savings {
+		t.Errorf("terms = %+v, want the Category kept before the Transfer", s.Schedule.Terms)
+	}
+
+	// And back to a Category.
+	back := domain.ChangeScheduledTransaction{Account: account(), Term: salaryTerm("2027-09-25")}
+	back.Term.Amount = euros("3100.00")
+
+	if events, err := domain.ScheduledTransaction.Decide(s, back); err != nil || len(events) != 1 {
+		t.Errorf("back to a Category = %v, %v, want recorded", events, err)
 	}
 }
 

@@ -15715,6 +15715,12 @@ func (s *Occurrence) encodeFields(e *jx.Encoder) {
 		json.EncodeUUID(e, s.AccountID)
 	}
 	{
+		if s.CounterpartAccountID.Set {
+			e.FieldStart("counterpart_account_id")
+			s.CounterpartAccountID.Encode(e)
+		}
+	}
+	{
 		e.FieldStart("date")
 		json.EncodeDate(e, s.Date)
 	}
@@ -15744,16 +15750,17 @@ func (s *Occurrence) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfOccurrence = [9]string{
+var jsonFieldsNameOfOccurrence = [10]string{
 	0: "scheduled_transaction_id",
 	1: "name",
 	2: "account_id",
-	3: "date",
-	4: "expected_amount",
-	5: "tolerance",
-	6: "state",
-	7: "transaction_id",
-	8: "suggestion",
+	3: "counterpart_account_id",
+	4: "date",
+	5: "expected_amount",
+	6: "tolerance",
+	7: "state",
+	8: "transaction_id",
+	9: "suggestion",
 }
 
 // Decode decodes Occurrence from json.
@@ -15799,8 +15806,18 @@ func (s *Occurrence) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"account_id\"")
 			}
+		case "counterpart_account_id":
+			if err := func() error {
+				s.CounterpartAccountID.Reset()
+				if err := s.CounterpartAccountID.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"counterpart_account_id\"")
+			}
 		case "date":
-			requiredBitSet[0] |= 1 << 3
+			requiredBitSet[0] |= 1 << 4
 			if err := func() error {
 				v, err := json.DecodeDate(d)
 				s.Date = v
@@ -15812,7 +15829,7 @@ func (s *Occurrence) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"date\"")
 			}
 		case "expected_amount":
-			requiredBitSet[0] |= 1 << 4
+			requiredBitSet[0] |= 1 << 5
 			if err := func() error {
 				if err := s.ExpectedAmount.Decode(d); err != nil {
 					return err
@@ -15822,7 +15839,7 @@ func (s *Occurrence) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"expected_amount\"")
 			}
 		case "tolerance":
-			requiredBitSet[0] |= 1 << 5
+			requiredBitSet[0] |= 1 << 6
 			if err := func() error {
 				if err := s.Tolerance.Decode(d); err != nil {
 					return err
@@ -15832,7 +15849,7 @@ func (s *Occurrence) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"tolerance\"")
 			}
 		case "state":
-			requiredBitSet[0] |= 1 << 6
+			requiredBitSet[0] |= 1 << 7
 			if err := func() error {
 				if err := s.State.Decode(d); err != nil {
 					return err
@@ -15871,7 +15888,7 @@ func (s *Occurrence) Decode(d *jx.Decoder) error {
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [2]uint8{
-		0b01111111,
+		0b11110111,
 		0b00000000,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {

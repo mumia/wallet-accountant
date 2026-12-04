@@ -4433,6 +4433,8 @@ type Occurrence struct {
 	Name                   ScheduledTransactionName `json:"name"`
 	// The Account the money is expected on.
 	AccountID uuid.UUID `json:"account_id"`
+	// For an Occurrence of a Scheduled Transfer, the Counterpart Account the money moves to or from.
+	CounterpartAccountID OptUUID `json:"counterpart_account_id"`
 	// The date the money is expected on.
 	Date           time.Time       `json:"date"`
 	ExpectedAmount Money           `json:"expected_amount"`
@@ -4456,6 +4458,11 @@ func (s *Occurrence) GetName() ScheduledTransactionName {
 // GetAccountID returns the value of AccountID.
 func (s *Occurrence) GetAccountID() uuid.UUID {
 	return s.AccountID
+}
+
+// GetCounterpartAccountID returns the value of CounterpartAccountID.
+func (s *Occurrence) GetCounterpartAccountID() OptUUID {
+	return s.CounterpartAccountID
 }
 
 // GetDate returns the value of Date.
@@ -4501,6 +4508,11 @@ func (s *Occurrence) SetName(val ScheduledTransactionName) {
 // SetAccountID sets the value of AccountID.
 func (s *Occurrence) SetAccountID(val uuid.UUID) {
 	s.AccountID = val
+}
+
+// SetCounterpartAccountID sets the value of CounterpartAccountID.
+func (s *Occurrence) SetCounterpartAccountID(val OptUUID) {
+	s.CounterpartAccountID = val
 }
 
 // SetDate sets the value of Date.
