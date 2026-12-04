@@ -349,3 +349,8 @@ Ticket 06:
   - **`expected_amount` is the term's signed amount** (negative is money out), in the Account's currency, and `name` is the Scheduled transaction's name when the Notification was raised, so renaming it later doesn't change the Notification.
   - **A suggested Match is judged at the sweep**: an Overdue Occurrence that has a suggestion then raises nothing, and raises its Notification at a later sweep if the suggestion goes away (for example, the Transaction is Matched to another Occurrence).
   - **The test harness's worker runs no sweep** unless a test asks for it (`apitest.WithSweepInterval`); tests sweep when they choose (`App.SweepMissingPayments`), so the counts they assert are deterministic.
+
+### 2026-12-04, ticket 06
+
+- **"A Matched pair of legs is reversed together"** (Matching, "Reversal") doesn't hold for every Transfer. The Ledger reverses the other leg too only when it is the cash leg an Accept as Transfer recorded, or for cash ↔ cash (ADR-0026). Between two statement Accounts, the other leg is unmatched and stays In transit. So an Occurrence Matched to that other leg stays Matched to a leg that is now In transit. The code does what "reversing either leg removes the Match only when it is the Matched leg" says; only the closing sentence is wrong. `docs/architecture/consistency.md` now says so. Whether such an Occurrence should be Unmatched too is a question for a later spec.
+- **Matches in the shared kernel:** only Transfer Matches (Ledger) and Occurrence Matches (Planning) are built. The glossary now says who owns each, and that the Imported ↔ manually entered and Household-transfer Matches aren't built yet.
