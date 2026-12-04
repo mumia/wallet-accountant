@@ -1,0 +1,33 @@
+info:
+  name: The Household's 12-month Forecast
+  type: http
+  seq: 1
+http:
+  method: GET
+  url: '{{baseUrl}}/households/:household_id/forecast'
+  params:
+    - name: household_id
+      value: '{{household_id}}'
+      type: path
+      description: The Household's ID
+  auth: inherit
+docs: |-
+  Each Account's balance at the end of every day from today (UTC) to
+  the same day 12 months later, worked out when read. It starts from
+  the Account's booked `balance` today, and every unsettled Occurrence
+  with no suggested Match adds its expected amount on its date: an
+  `OVERDUE` or `DUE` one today. A Scheduled Transfer subtracts it on
+  its Account and adds it on its Counterpart Account. The tolerance
+  never widens it, and Matched, Skipped and suggested Occurrences
+  don't count: their money is already in the booked balance, or never
+  comes.
+
+  An Account awaiting its first Statement import has no `balance`, an
+  empty `series` and no `lowest`. `total` adds up, day by day, the
+  series of every Account in the Base currency, whatever its kind;
+  `not_converted` names the Accounts in other currencies, left out of
+  it. `lowest` is the first day with the lowest balance. `pending`
+  is the note on what the Forecast leaves out: the Account's pending
+  Imported transactions, not yet booked.
+
+  Operation `getForecast`.

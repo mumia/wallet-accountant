@@ -11,6 +11,7 @@ import (
 
 	householdspg "github.com/mumia/wallet-accountant/internal/households/adapters/postgres"
 	householdsapp "github.com/mumia/wallet-accountant/internal/households/app"
+	ingestionapp "github.com/mumia/wallet-accountant/internal/ingestion/app"
 	ledgerpg "github.com/mumia/wallet-accountant/internal/ledger/adapters/postgres"
 	ledgerapp "github.com/mumia/wallet-accountant/internal/ledger/app"
 	ledgerdomain "github.com/mumia/wallet-accountant/internal/ledger/domain"
@@ -121,12 +122,65 @@ func (l planningLedger) Account(ctx context.Context, tx *eventstore.Tx, account 
 		return planningapp.Account{}, err //nolint:wrapcheck // already wrapped by the Ledger
 	}
 
-	currency, err := sharedkernel.ParseCurrency(a.Currency)
+	return planningAccount(a)
+}
+
+// Accounts implements planningapp.LedgerAccounts.
+func (l planningLedger) Accounts(ctx context.Context, tx *eventstore.Tx) ([]planningapp.Account, error) {
+	list, err := l.accounts.ListIn(ctx, tx)
 	if err != nil {
-		return planningapp.Account{}, fmt.Errorf("account %s: %w", account, err)
+		return nil, err //nolint:wrapcheck // already wrapped by the Ledger
 	}
 
-	return planningapp.Account{ID: account, Kind: planningAccountKinds[a.Kind], Currency: currency}, nil
+	out := make([]planningapp.Account, 0, len(list))
+
+	for _, a := range list {
+		account, err := planningAccount(a)
+		if err != nil {
+			return nil, err
+		}
+
+		out = append(out, account)
+	}
+
+	return out, nil
+}
+
+// planningAccount is the Ledger's Account in Planning's terms.
+func planningAccount(a ledgerapp.Account) (planningapp.Account, error) {
+	currency, err := sharedkernel.ParseCurrency(a.Currency)
+	if err != nil {
+		return planningapp.Account{}, fmt.Errorf("account %s: %w", a.ID, err)
+	}
+
+	return planningapp.Account{
+		ID: a.ID, Kind: planningAccountKinds[a.Kind], Currency: currency, Balance: a.Balance,
+	}, nil
+}
+
+// planningIngestion is Planning's Ingestion port, served by Ingestion's
+// application services: the Forecast's pending note. It translates between
+// the two contexts' terms, so neither imports the other.
+type planningIngestion struct {
+	imported *ingestionapp.ImportedTransactions
+}
+
+var _ planningapp.Ingestion = planningIngestion{}
+
+// PendingRows implements planningapp.Ingestion.
+func (i planningIngestion) PendingRows(ctx context.Context, tx *eventstore.Tx,
+) (map[uuid.UUID]planningapp.PendingRows, error) {
+	totals, err := i.imported.PendingTotals(ctx, tx)
+	if err != nil {
+		return nil, err //nolint:wrapcheck // already wrapped by Ingestion
+	}
+
+	out := make(map[uuid.UUID]planningapp.PendingRows, len(totals))
+	for id, t := range totals {
+		out[id] = planningapp.PendingRows{Count: t.Count, MoneyIn: t.MoneyIn, MoneyOut: t.MoneyOut}
+	}
+
+	return out, nil
 }
 
 // planningKinds are the Ledger's Category kinds in Planning's terms.

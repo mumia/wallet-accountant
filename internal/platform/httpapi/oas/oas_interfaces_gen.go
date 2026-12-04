@@ -117,6 +117,10 @@ type GetBudgetYearRes interface {
 	getBudgetYearRes()
 }
 
+type GetForecastRes interface {
+	getForecastRes()
+}
+
 type GetHouseholdRes interface {
 	getHouseholdRes()
 }

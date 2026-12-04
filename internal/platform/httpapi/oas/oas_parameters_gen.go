@@ -4564,6 +4564,72 @@ func decodeGetBudgetYearParams(args [2]string, argsEscaped bool, r *http.Request
 	return params, nil
 }
 
+// GetForecastParams is parameters of getForecast operation.
+type GetForecastParams struct {
+	// The Household's ID.
+	HouseholdID uuid.UUID
+}
+
+func unpackGetForecastParams(packed middleware.Parameters) (params GetForecastParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "household_id",
+			In:   "path",
+		}
+		params.HouseholdID = packed[key].(uuid.UUID)
+	}
+	return params
+}
+
+func decodeGetForecastParams(args [1]string, argsEscaped bool, r *http.Request) (params GetForecastParams, _ error) {
+	// Decode path: household_id.
+	if err := func() error {
+		param := args[0]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[0])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "household_id",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				val, err := d.DecodeValue()
+				if err != nil {
+					return err
+				}
+
+				c, err := conv.ToUUID(val)
+				if err != nil {
+					return err
+				}
+
+				params.HouseholdID = c
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "household_id",
+			In:   "path",
+			Err:  err,
+		}
+	}
+	return params, nil
+}
+
 // GetHouseholdParams is parameters of getHousehold operation.
 type GetHouseholdParams struct {
 	// The Household's ID.

@@ -255,6 +255,18 @@ func (a *Accounts) List(ctx context.Context, household uuid.UUID) ([]Account, er
 	return list, nil
 }
 
+// ListIn returns every Account of the Household the transaction is set to,
+// in the order they were added, without their Imported transaction counts.
+// Planning's Forecast reads it inside its request transaction.
+func (a *Accounts) ListIn(ctx context.Context, tx *eventstore.Tx) ([]Account, error) {
+	list, err := a.reader.Accounts(ctx, tx)
+	if err != nil {
+		return nil, err //nolint:wrapcheck // already wrapped by the adapter
+	}
+
+	return list, nil
+}
+
 // Get returns one Account of the Household, read from its fold.
 func (a *Accounts) Get(ctx context.Context, household, account uuid.UUID) (Account, error) {
 	var got Account

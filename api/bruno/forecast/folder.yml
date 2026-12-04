@@ -1,0 +1,9 @@
+info:
+  name: Forecast
+  type: folder
+  seq: 17
+request:
+  auth: inherit
+docs:
+  content: Where each Account's balance is heading over the next 12 months
+  type: text/markdown

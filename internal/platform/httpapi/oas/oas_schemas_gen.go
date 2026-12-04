@@ -242,6 +242,80 @@ func (s *AccountCreation) SetOpeningCountConfirmation(val OptMoney) {
 	s.OpeningCountConfirmation = val
 }
 
+// One Account's Forecast, in its Account currency. An Account awaiting its first Statement import has
+// no `balance`, an empty `series` and no `lowest`.
+// Ref: #/components/schemas/AccountForecast
+type AccountForecast struct {
+	// The Account.
+	AccountID uuid.UUID    `json:"account_id"`
+	Currency  CurrencyCode `json:"currency"`
+	Balance   OptMoney     `json:"balance"`
+	// One point per day, from `from` to `until`.
+	Series  []ForecastPoint  `json:"series"`
+	Lowest  OptForecastPoint `json:"lowest"`
+	Pending ForecastPending  `json:"pending"`
+}
+
+// GetAccountID returns the value of AccountID.
+func (s *AccountForecast) GetAccountID() uuid.UUID {
+	return s.AccountID
+}
+
+// GetCurrency returns the value of Currency.
+func (s *AccountForecast) GetCurrency() CurrencyCode {
+	return s.Currency
+}
+
+// GetBalance returns the value of Balance.
+func (s *AccountForecast) GetBalance() OptMoney {
+	return s.Balance
+}
+
+// GetSeries returns the value of Series.
+func (s *AccountForecast) GetSeries() []ForecastPoint {
+	return s.Series
+}
+
+// GetLowest returns the value of Lowest.
+func (s *AccountForecast) GetLowest() OptForecastPoint {
+	return s.Lowest
+}
+
+// GetPending returns the value of Pending.
+func (s *AccountForecast) GetPending() ForecastPending {
+	return s.Pending
+}
+
+// SetAccountID sets the value of AccountID.
+func (s *AccountForecast) SetAccountID(val uuid.UUID) {
+	s.AccountID = val
+}
+
+// SetCurrency sets the value of Currency.
+func (s *AccountForecast) SetCurrency(val CurrencyCode) {
+	s.Currency = val
+}
+
+// SetBalance sets the value of Balance.
+func (s *AccountForecast) SetBalance(val OptMoney) {
+	s.Balance = val
+}
+
+// SetSeries sets the value of Series.
+func (s *AccountForecast) SetSeries(val []ForecastPoint) {
+	s.Series = val
+}
+
+// SetLowest sets the value of Lowest.
+func (s *AccountForecast) SetLowest(val OptForecastPoint) {
+	s.Lowest = val
+}
+
+// SetPending sets the value of Pending.
+func (s *AccountForecast) SetPending(val ForecastPending) {
+	s.Pending = val
+}
+
 type AccountKind string
 
 // A Household's Accounts.
@@ -2691,6 +2765,180 @@ func (s *FileBalance) SetLine(val int32) {
 	s.Line = val
 }
 
+// The Household's Forecast from `from` to `until`, both included: each Account's, and the total over
+// the Base-currency Accounts.
+// Ref: #/components/schemas/Forecast
+type Forecast struct {
+	// The first day, today (UTC).
+	From time.Time `json:"from"`
+	// The last day, the same day 12 months later.
+	Until    time.Time     `json:"until"`
+	Currency CurrencyCode  `json:"currency"`
+	Total    ForecastTotal `json:"total"`
+	// Every Account of the Household, in the order they were added.
+	Accounts []AccountForecast `json:"accounts"`
+	// The Accounts in another currency than the Base currency, left out of `total`.
+	NotConverted []uuid.UUID `json:"not_converted"`
+}
+
+// GetFrom returns the value of From.
+func (s *Forecast) GetFrom() time.Time {
+	return s.From
+}
+
+// GetUntil returns the value of Until.
+func (s *Forecast) GetUntil() time.Time {
+	return s.Until
+}
+
+// GetCurrency returns the value of Currency.
+func (s *Forecast) GetCurrency() CurrencyCode {
+	return s.Currency
+}
+
+// GetTotal returns the value of Total.
+func (s *Forecast) GetTotal() ForecastTotal {
+	return s.Total
+}
+
+// GetAccounts returns the value of Accounts.
+func (s *Forecast) GetAccounts() []AccountForecast {
+	return s.Accounts
+}
+
+// GetNotConverted returns the value of NotConverted.
+func (s *Forecast) GetNotConverted() []uuid.UUID {
+	return s.NotConverted
+}
+
+// SetFrom sets the value of From.
+func (s *Forecast) SetFrom(val time.Time) {
+	s.From = val
+}
+
+// SetUntil sets the value of Until.
+func (s *Forecast) SetUntil(val time.Time) {
+	s.Until = val
+}
+
+// SetCurrency sets the value of Currency.
+func (s *Forecast) SetCurrency(val CurrencyCode) {
+	s.Currency = val
+}
+
+// SetTotal sets the value of Total.
+func (s *Forecast) SetTotal(val ForecastTotal) {
+	s.Total = val
+}
+
+// SetAccounts sets the value of Accounts.
+func (s *Forecast) SetAccounts(val []AccountForecast) {
+	s.Accounts = val
+}
+
+// SetNotConverted sets the value of NotConverted.
+func (s *Forecast) SetNotConverted(val []uuid.UUID) {
+	s.NotConverted = val
+}
+
+func (*Forecast) getForecastRes() {}
+
+// The Account's pending Imported transactions, which the Forecast leaves out until they are booked:
+// how many, and their money in and money out, both as positive amounts.
+// Ref: #/components/schemas/ForecastPending
+type ForecastPending struct {
+	// How many.
+	Count    int32 `json:"count"`
+	MoneyIn  Money `json:"money_in"`
+	MoneyOut Money `json:"money_out"`
+}
+
+// GetCount returns the value of Count.
+func (s *ForecastPending) GetCount() int32 {
+	return s.Count
+}
+
+// GetMoneyIn returns the value of MoneyIn.
+func (s *ForecastPending) GetMoneyIn() Money {
+	return s.MoneyIn
+}
+
+// GetMoneyOut returns the value of MoneyOut.
+func (s *ForecastPending) GetMoneyOut() Money {
+	return s.MoneyOut
+}
+
+// SetCount sets the value of Count.
+func (s *ForecastPending) SetCount(val int32) {
+	s.Count = val
+}
+
+// SetMoneyIn sets the value of MoneyIn.
+func (s *ForecastPending) SetMoneyIn(val Money) {
+	s.MoneyIn = val
+}
+
+// SetMoneyOut sets the value of MoneyOut.
+func (s *ForecastPending) SetMoneyOut(val Money) {
+	s.MoneyOut = val
+}
+
+// A balance at the end of a day.
+// Ref: #/components/schemas/ForecastPoint
+type ForecastPoint struct {
+	// The day.
+	Date    time.Time `json:"date"`
+	Balance Money     `json:"balance"`
+}
+
+// GetDate returns the value of Date.
+func (s *ForecastPoint) GetDate() time.Time {
+	return s.Date
+}
+
+// GetBalance returns the value of Balance.
+func (s *ForecastPoint) GetBalance() Money {
+	return s.Balance
+}
+
+// SetDate sets the value of Date.
+func (s *ForecastPoint) SetDate(val time.Time) {
+	s.Date = val
+}
+
+// SetBalance sets the value of Balance.
+func (s *ForecastPoint) SetBalance(val Money) {
+	s.Balance = val
+}
+
+// The Base-currency Accounts' balances added up day by day, in the Base currency.
+// Ref: #/components/schemas/ForecastTotal
+type ForecastTotal struct {
+	// One point per day, from `from` to `until`.
+	Series []ForecastPoint `json:"series"`
+	Lowest ForecastPoint   `json:"lowest"`
+}
+
+// GetSeries returns the value of Series.
+func (s *ForecastTotal) GetSeries() []ForecastPoint {
+	return s.Series
+}
+
+// GetLowest returns the value of Lowest.
+func (s *ForecastTotal) GetLowest() ForecastPoint {
+	return s.Lowest
+}
+
+// SetSeries sets the value of Series.
+func (s *ForecastTotal) SetSeries(val []ForecastPoint) {
+	s.Series = val
+}
+
+// SetLowest sets the value of Lowest.
+func (s *ForecastTotal) SetLowest(val ForecastPoint) {
+	s.Lowest = val
+}
+
 type GetAccountMonthBadRequest Problem
 
 func (*GetAccountMonthBadRequest) getAccountMonthRes() {}
@@ -2742,6 +2990,14 @@ func (*GetBudgetYearNotFound) getBudgetYearRes() {}
 type GetBudgetYearUnauthorized Problem
 
 func (*GetBudgetYearUnauthorized) getBudgetYearRes() {}
+
+type GetForecastNotFound Problem
+
+func (*GetForecastNotFound) getForecastRes() {}
+
+type GetForecastUnauthorized Problem
+
+func (*GetForecastUnauthorized) getForecastRes() {}
 
 type GetHouseholdNotFound Problem
 
@@ -5372,6 +5628,52 @@ func (o OptFileBalance) Get() (v FileBalance, ok bool) {
 
 // Or returns value if set, or given parameter if does not.
 func (o OptFileBalance) Or(d FileBalance) FileBalance {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptForecastPoint returns new OptForecastPoint with value set to v.
+func NewOptForecastPoint(v ForecastPoint) OptForecastPoint {
+	return OptForecastPoint{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptForecastPoint is optional ForecastPoint.
+type OptForecastPoint struct {
+	Value ForecastPoint
+	Set   bool
+}
+
+// IsSet returns true if OptForecastPoint was set.
+func (o OptForecastPoint) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptForecastPoint) Reset() {
+	var v ForecastPoint
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptForecastPoint) SetTo(v ForecastPoint) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptForecastPoint) Get() (v ForecastPoint, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptForecastPoint) Or(d ForecastPoint) ForecastPoint {
 	if v, ok := o.Get(); ok {
 		return v
 	}

@@ -505,6 +505,50 @@ func (StatementImportReader) UnresolvedRows(ctx context.Context, tx *eventstore.
 	return out, nil
 }
 
+// PendingTotals implements app.StatementImportReader. Only pending rows
+// are read.
+func (StatementImportReader) PendingTotals(ctx context.Context, tx *eventstore.Tx,
+) (map[uuid.UUID]app.PendingTotals, error) {
+	rows, err := tx.Query(ctx, `SELECT account_id, count(*),
+			COALESCE(sum(amount) FILTER (WHERE amount > 0), 0)::text,
+			COALESCE(-sum(amount) FILTER (WHERE amount < 0), 0)::text
+		FROM imported_transactions
+		WHERE household_id = $1 AND state = 'pending'
+		GROUP BY account_id`, tx.HouseholdID())
+	if err != nil {
+		return nil, fmt.Errorf("add up pending imported transactions: %w", err)
+	}
+
+	out := map[uuid.UUID]app.PendingTotals{}
+
+	var (
+		id                uuid.UUID
+		count             int
+		moneyIn, moneyOut string
+	)
+
+	if _, err := pgx.ForEachRow(rows, []any{&id, &count, &moneyIn, &moneyOut}, func() error {
+		t := app.PendingTotals{Count: count}
+
+		var err error
+		if t.MoneyIn, err = sharedkernel.ParseDecimal(moneyIn); err != nil {
+			return err //nolint:wrapcheck // wrapped below
+		}
+
+		if t.MoneyOut, err = sharedkernel.ParseDecimal(moneyOut); err != nil {
+			return err //nolint:wrapcheck // wrapped below
+		}
+
+		out[id] = t
+
+		return nil
+	}); err != nil {
+		return nil, fmt.Errorf("add up pending imported transactions: %w", err)
+	}
+
+	return out, nil
+}
+
 // MonthImports implements app.StatementImportReader. A voided import's rows
 // are all Discarded, and its Balance check, even a waiting one, never
 // counts. An import is relevant to the month when any of its rows, in any

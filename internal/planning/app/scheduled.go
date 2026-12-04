@@ -56,10 +56,13 @@ const (
 )
 
 // Account is one of the Household's Accounts, as Planning needs it.
+// Balance is its booked balance today; nil while it awaits its first
+// Statement import.
 type Account struct {
 	ID       uuid.UUID
 	Kind     AccountKind
 	Currency sharedkernel.Currency
+	Balance  *sharedkernel.Decimal
 }
 
 // LedgerAccounts is the Ledger port Planning reads Accounts through.
@@ -67,6 +70,9 @@ type LedgerAccounts interface {
 	// Account returns the Account of the Household the transaction is set
 	// to; ErrAccountNotFound when it isn't the Household's.
 	Account(ctx context.Context, tx *eventstore.Tx, account uuid.UUID) (Account, error)
+	// Accounts returns every Account of the Household the transaction is
+	// set to, in the order they were added.
+	Accounts(ctx context.Context, tx *eventstore.Tx) ([]Account, error)
 }
 
 // ScheduledTransactionAggregate is the ScheduledTransaction Decider wired
