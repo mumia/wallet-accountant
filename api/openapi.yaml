@@ -4388,7 +4388,10 @@ components:
         notification_id:
           type: string
           format: uuid
-          description: The Notification's ID (UUIDv7)
+          description: |
+            The Notification's ID: a UUIDv7, except for a `MISSING_PAYMENT`
+            one, whose ID is name-based (UUIDv5) on its Occurrence, so an
+            Occurrence raises one at most
         kind:
           type: string
           description: What the Notification is about

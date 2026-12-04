@@ -2,6 +2,7 @@ package domain_test
 
 import (
 	"testing"
+	"time"
 
 	"github.com/mumia/wallet-accountant/internal/households/domain"
 	"github.com/mumia/wallet-accountant/internal/sharedkernel"
@@ -161,4 +162,41 @@ func TestAMemberRemovedNotificationKeepsTheMemberAndTheRemover(t *testing.T) {
 	if !s.Raised || s.Kind != domain.MemberRemoved || s.MemberID != member || s.RemovedBy != creator {
 		t.Errorf("state = %+v, want %s removed by %s", s, member, creator)
 	}
+}
+
+// An Overdue Occurrence tells the Household what was expected, once
+// (scheduled-transactions spec "Missing-payment Notifications").
+
+func missingOccurrence() domain.MissingOccurrence {
+	return domain.MissingOccurrence{
+		ScheduledTransactionID: sharedkernel.MustParseID("019a8b2c-0000-7000-8000-0000000000d1"),
+		OccurrenceDate:         time.Date(2027, 2, 25, 0, 0, 0, 0, time.UTC),
+		ExpectedAmount:         sharedkernel.DecimalFromInt(-850),
+		Currency:               "EUR",
+		Name:                   "Rent",
+	}
+}
+
+func TestAnOverdueOccurrenceRaisesAMissingPaymentNotification(t *testing.T) {
+	t.Parallel()
+
+	missing := missingOccurrence()
+
+	decidertest.Given(t, domain.Notification).
+		When(domain.RaiseMissingPayment{AccountID: account, Occurrence: missing}).
+		Then(domain.NotificationRaised{Kind: domain.MissingPayment, AccountID: account, Missing: &missing})
+}
+
+func TestAMissingPaymentNotificationIsRaisedOnce(t *testing.T) {
+	t.Parallel()
+
+	missing := missingOccurrence()
+
+	var raised domain.NotificationEvent = domain.NotificationRaised{
+		Kind: domain.MissingPayment, AccountID: account, Missing: &missing,
+	}
+
+	decidertest.Given(t, domain.Notification, raised).
+		When(domain.RaiseMissingPayment{AccountID: account, Occurrence: missing}).
+		ThenError(domain.ErrNotificationAlreadyRaised)
 }

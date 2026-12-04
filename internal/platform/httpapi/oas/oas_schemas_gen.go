@@ -4547,7 +4547,8 @@ func (s *NotConverted) SetMoneyOut(val Money) {
 // `expected_amount` and `name`. Fields of other kinds are absent.
 // Ref: #/components/schemas/Notification
 type Notification struct {
-	// The Notification's ID (UUIDv7).
+	// The Notification's ID: a UUIDv7, except for a `MISSING_PAYMENT` one, whose ID is name-based (UUIDv5)
+	// on its Occurrence, so an Occurrence raises one at most.
 	NotificationID uuid.UUID `json:"notification_id"`
 	// What the Notification is about.
 	Kind string `json:"kind"`

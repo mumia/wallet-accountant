@@ -68,6 +68,11 @@ type Contexts struct {
 	// Forecasts reads Accounts and their balances through the Ledger, the
 	// Base currency through Households and pending rows through Ingestion.
 	Forecasts *planningapp.Forecasts
+	// MissingPayments is the worker's planning.missing-payments sweep: it
+	// runs in each Household through Households, reads Scheduled
+	// transactions as ScheduledTransactions does, and raises Households
+	// Notifications.
+	MissingPayments *planningapp.MissingPayments
 }
 
 // NewContexts builds every bounded context's application services on pool,
@@ -142,6 +147,10 @@ func NewContexts(pool *pgxpool.Pool, now func() time.Time) Contexts {
 			planningapp.NewBudgetAggregate(planningpg.BudgetFolds{}), planningpg.BudgetReader{}, planningpg.Actuals{}),
 		ScheduledTransactions: scheduled,
 		Forecasts:             planningapp.NewForecasts(scheduled, households, planningIngestion{imported: imported}),
+		MissingPayments: planningapp.NewMissingPayments(households, scheduled, planningNotifier{
+			raiser: householdsapp.NewNotificationRaiser(
+				householdsapp.NewNotificationAggregate(householdspg.NotificationFolds{})),
+		}),
 	}
 }
 

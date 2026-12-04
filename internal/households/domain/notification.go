@@ -40,10 +40,16 @@ const (
 	MemberRemoved NotificationKind = "member_removed"
 )
 
+// MissingPayment is an Overdue Occurrence of a Scheduled transaction with no
+// suggested Match (scheduled-transactions spec "Missing-payment
+// Notifications").
+const MissingPayment NotificationKind = "missing_payment"
+
 // NotificationState is a Notification's fold: a Household-level message
 // every member sees, with read state per User. A "suspected duplicates
 // found" one links to the Statement import; one about a member names the
-// member and, for removal, the remover.
+// member and, for removal, the remover; a "missing payment" one names the
+// Overdue Occurrence and what was expected on it.
 type NotificationState struct {
 	Raised              bool
 	Kind                NotificationKind
@@ -53,8 +59,21 @@ type NotificationState struct {
 	SuspectedDuplicates int
 	MemberID            sharedkernel.ID
 	RemovedBy           sharedkernel.ID
+	Missing             *MissingOccurrence
 	RaisedAt            time.Time
 	ReadBy              []sharedkernel.ID
+}
+
+// MissingOccurrence is the Overdue Occurrence a "missing payment"
+// Notification is about: its Scheduled transaction and date, the amount
+// expected on it in the Account's currency, and the Scheduled transaction's
+// name when it was raised. The Notification's AccountID is the Account.
+type MissingOccurrence struct {
+	ScheduledTransactionID sharedkernel.ID      `json:"scheduledtransactionid"`
+	OccurrenceDate         time.Time            `json:"occurrencedate"`
+	ExpectedAmount         sharedkernel.Decimal `json:"expectedamount"`
+	Currency               string               `json:"currency"`
+	Name                   string               `json:"name"`
 }
 
 // IsReadBy reports whether the User has marked the Notification read.
@@ -92,6 +111,13 @@ type (
 		RemovedBy sharedkernel.ID
 	}
 
+	// RaiseMissingPayment tells the Household that an Occurrence of a
+	// Scheduled transaction on the Account is Overdue.
+	RaiseMissingPayment struct {
+		AccountID  sharedkernel.ID
+		Occurrence MissingOccurrence
+	}
+
 	// MarkNotificationRead marks the Notification read for one User.
 	MarkNotificationRead struct {
 		UserID sharedkernel.ID
@@ -102,6 +128,7 @@ func (RaiseSuspectedDuplicatesFound) isNotificationCommand() {}
 func (RaiseMemberJoined) isNotificationCommand()             {}
 func (RaiseMemberLeft) isNotificationCommand()               {}
 func (RaiseMemberRemoved) isNotificationCommand()            {}
+func (RaiseMissingPayment) isNotificationCommand()           {}
 func (MarkNotificationRead) isNotificationCommand()          {}
 
 type (
@@ -111,13 +138,14 @@ type (
 	// NotificationRaised is recorded when a Notification is raised. Fields
 	// of other kinds are absent.
 	NotificationRaised struct {
-		Kind                NotificationKind `json:"kind"`
-		StatementImportID   sharedkernel.ID  `json:"statementimportid,omitzero"`
-		ConnectionID        sharedkernel.ID  `json:"connectionid,omitzero"`
-		AccountID           sharedkernel.ID  `json:"accountid,omitzero"`
-		SuspectedDuplicates int              `json:"suspectedduplicates,omitzero"`
-		MemberID            sharedkernel.ID  `json:"memberid,omitzero"`
-		RemovedBy           sharedkernel.ID  `json:"removedby,omitzero"`
+		Kind                NotificationKind   `json:"kind"`
+		StatementImportID   sharedkernel.ID    `json:"statementimportid,omitzero"`
+		ConnectionID        sharedkernel.ID    `json:"connectionid,omitzero"`
+		AccountID           sharedkernel.ID    `json:"accountid,omitzero"`
+		SuspectedDuplicates int                `json:"suspectedduplicates,omitzero"`
+		MemberID            sharedkernel.ID    `json:"memberid,omitzero"`
+		RemovedBy           sharedkernel.ID    `json:"removedby,omitzero"`
+		Missing             *MissingOccurrence `json:"missing,omitempty"`
 	}
 
 	// NotificationRead is recorded when a User marks a Notification read.
@@ -159,6 +187,10 @@ func decideNotification(s NotificationState, c NotificationCommand) ([]Notificat
 		return raise(s, NotificationRaised{Kind: MemberLeft, MemberID: c.MemberID})
 	case RaiseMemberRemoved:
 		return raise(s, NotificationRaised{Kind: MemberRemoved, MemberID: c.MemberID, RemovedBy: c.RemovedBy})
+	case RaiseMissingPayment:
+		missing := c.Occurrence
+
+		return raise(s, NotificationRaised{Kind: MissingPayment, AccountID: c.AccountID, Missing: &missing})
 	case MarkNotificationRead:
 		if !s.Raised {
 			return nil, ErrNotificationNotRaised
@@ -190,6 +222,7 @@ func evolveNotification(s NotificationState, e decider.Envelope[NotificationEven
 		s.StatementImportID, s.ConnectionID, s.AccountID = ev.StatementImportID, ev.ConnectionID, ev.AccountID
 		s.SuspectedDuplicates = ev.SuspectedDuplicates
 		s.MemberID, s.RemovedBy = ev.MemberID, ev.RemovedBy
+		s.Missing = ev.Missing
 		s.RaisedAt = e.Time
 	case NotificationRead:
 		if !s.IsReadBy(ev.UserID) {

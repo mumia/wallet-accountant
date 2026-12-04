@@ -41,6 +41,8 @@ type App struct {
 	client  *http.Client
 	auth    *authntest.Authenticator
 	reader  *pgxpool.Pool
+	appPool *pgxpool.Pool
+	now     func() time.Time
 	users   *householdsapp.Users
 	cfg     config.Config
 	tel     *telemetry.Telemetry
@@ -66,6 +68,14 @@ type Option func(*wiring.Options)
 // depending on today's.
 func WithClock(now func() time.Time) Option {
 	return func(o *wiring.Options) { o.Now = now }
+}
+
+// WithSweepInterval makes the worker run its sweeps, such as
+// planning.missing-payments, at start and then every interval. Without it
+// the worker runs none, and a test sweeps when it chooses
+// (SweepMissingPayments).
+func WithSweepInterval(interval time.Duration) Option {
+	return func(o *wiring.Options) { o.SweepInterval = interval }
 }
 
 // Start runs the application for the duration of the test.
@@ -116,10 +126,12 @@ func Start(t testing.TB, opts ...Option) *App {
 		t.Fatalf("reader pool: %v", err)
 	}
 
-	appPool, err := pgxpool.New(ctx, urls.App)
+	app.appPool, err = pgxpool.New(ctx, urls.App)
 	if err != nil {
 		t.Fatalf("app pool: %v", err)
 	}
+
+	appPool := app.appPool
 
 	app.users = wiring.NewUsers(appPool, time.Now)
 
@@ -129,9 +141,15 @@ func Start(t testing.TB, opts ...Option) *App {
 		Authenticator: app.auth,
 		Listener:      ln,
 		PollInterval:  10 * time.Millisecond,
+		SweepInterval: -1,
 	}
 	for _, o := range opts {
 		o(&runOpts)
+	}
+
+	app.now = runOpts.Now
+	if app.now == nil {
+		app.now = time.Now
 	}
 
 	go func() {
@@ -168,6 +186,21 @@ func (a *App) Drain(t testing.TB) {
 	if err := forwarding.Drain(ctx, a.reader, wiring.ConsumerGroups()...); err != nil {
 		t.Fatalf("drain events: %v", err)
 	}
+}
+
+// SweepMissingPayments runs the worker's planning.missing-payments sweep
+// once, on the application's clock, and returns how many Notifications it
+// raised. The harness's worker runs no sweep unless WithSweepInterval says
+// so, so a test sweeps when it chooses.
+func (a *App) SweepMissingPayments(t testing.TB) int {
+	t.Helper()
+
+	raised, err := wiring.SweepMissingPayments(t.Context(), a.appPool, a.now)
+	if err != nil {
+		t.Fatalf("sweep missing payments: %v", err)
+	}
+
+	return raised
 }
 
 // TokenFor returns a bearer token that authenticates as the OIDC identity.

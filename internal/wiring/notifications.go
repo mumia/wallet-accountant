@@ -8,6 +8,7 @@ import (
 	householdspg "github.com/mumia/wallet-accountant/internal/households/adapters/postgres"
 	householdsapp "github.com/mumia/wallet-accountant/internal/households/app"
 	ingestionapp "github.com/mumia/wallet-accountant/internal/ingestion/app"
+	planningapp "github.com/mumia/wallet-accountant/internal/planning/app"
 	"github.com/mumia/wallet-accountant/internal/platform/eventstore"
 	"github.com/mumia/wallet-accountant/internal/platform/forwarding"
 )
@@ -61,4 +62,24 @@ func suspectedDuplicatesNotifier() forwarding.Handler {
 				})
 		},
 	}
+}
+
+// planningNotifier is Planning's Notifier port, served by the Households
+// NotificationRaiser: the "missing payment" Notification of the
+// planning.missing-payments sweep. It translates between the two contexts'
+// terms, so neither imports the other.
+type planningNotifier struct {
+	raiser householdsapp.NotificationRaiser
+}
+
+var _ planningapp.Notifier = planningNotifier{}
+
+// RaiseMissingPayment implements planningapp.Notifier.
+func (n planningNotifier) RaiseMissingPayment(ctx context.Context, tx *eventstore.Tx,
+	missing planningapp.MissingPayment,
+) (bool, error) {
+	return n.raiser.RaiseMissingPayment(ctx, tx, householdsapp.MissingPayment{ //nolint:wrapcheck // already wrapped by Households
+		ScheduledTransactionID: missing.ScheduledTransactionID, OccurrenceDate: missing.Date,
+		AccountID: missing.AccountID, ExpectedAmount: missing.Expected, Currency: missing.Currency, Name: missing.Name,
+	})
 }

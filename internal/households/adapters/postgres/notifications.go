@@ -12,11 +12,13 @@ import (
 	"github.com/mumia/wallet-accountant/internal/households/app"
 	"github.com/mumia/wallet-accountant/internal/households/domain"
 	"github.com/mumia/wallet-accountant/internal/platform/eventstore"
+	"github.com/mumia/wallet-accountant/internal/sharedkernel"
 )
 
 // notificationColumns are the columns notificationRow scans.
 const notificationColumns = `n.kind, n.statement_import_id, n.connection_id, n.account_id, n.suspected_duplicates,
-	n.member_id, n.removed_by, n.raised_at`
+	n.member_id, n.removed_by, n.scheduled_transaction_id, n.occurrence_date, n.expected_amount::text,
+	n.expected_currency, n.name, n.raised_at`
 
 // notificationRow scans a notifications row, whose columns of other kinds
 // are NULL.
@@ -25,17 +27,43 @@ type notificationRow struct {
 	statementImport, connection, account, member *uuid.UUID
 	removedBy                                    *uuid.UUID
 	suspectedDuplicates                          *int
+	scheduledTransaction                         *uuid.UUID
+	occurrenceDate                               *time.Time
+	expectedAmount, expectedCurrency, name       *string
 	raisedAt                                     time.Time
 }
 
 func (r *notificationRow) targets() []any {
 	return []any{
 		&r.kind, &r.statementImport, &r.connection, &r.account, &r.suspectedDuplicates, &r.member, &r.removedBy,
-		&r.raisedAt,
+		&r.scheduledTransaction, &r.occurrenceDate, &r.expectedAmount, &r.expectedCurrency, &r.name, &r.raisedAt,
 	}
 }
 
-func (r *notificationRow) state() domain.NotificationState {
+func (r *notificationRow) state() (domain.NotificationState, error) {
+	var missing *domain.MissingOccurrence
+
+	if r.scheduledTransaction != nil {
+		expected, err := sharedkernel.ParseDecimal(derefString(r.expectedAmount))
+		if err != nil {
+			return domain.NotificationState{}, fmt.Errorf("read expected amount: %w", err)
+		}
+
+		var date time.Time
+		if r.occurrenceDate != nil {
+			date = time.Date(r.occurrenceDate.Year(), r.occurrenceDate.Month(), r.occurrenceDate.Day(), 0, 0, 0, 0,
+				time.UTC)
+		}
+
+		missing = &domain.MissingOccurrence{
+			ScheduledTransactionID: *r.scheduledTransaction,
+			OccurrenceDate:         date,
+			ExpectedAmount:         expected,
+			Currency:               derefString(r.expectedCurrency),
+			Name:                   derefString(r.name),
+		}
+	}
+
 	return domain.NotificationState{
 		Raised:              true,
 		Kind:                r.kind,
@@ -45,8 +73,9 @@ func (r *notificationRow) state() domain.NotificationState {
 		SuspectedDuplicates: derefInt(r.suspectedDuplicates),
 		MemberID:            derefID(r.member),
 		RemovedBy:           derefID(r.removedBy),
+		Missing:             missing,
 		RaisedAt:            r.raisedAt.UTC(),
-	}
+	}, nil
 }
 
 // NotificationFolds stores Notification folds with their lookup rows: one
@@ -74,7 +103,10 @@ func (NotificationFolds) Load(ctx context.Context, tx *eventstore.Tx, id uuid.UU
 		return eventstore.Fold[domain.NotificationState]{}, false, fmt.Errorf("load notification: %w", err)
 	}
 
-	f.State = row.state()
+	f.State, err = row.state()
+	if err != nil {
+		return eventstore.Fold[domain.NotificationState]{}, false, fmt.Errorf("load notification: %w", err)
+	}
 
 	rows, err := tx.Query(ctx, `SELECT user_id FROM notification_reads
 		WHERE household_id = $1 AND notification_id = $2 ORDER BY user_id`, tx.HouseholdID(), id)
@@ -95,20 +127,36 @@ func (NotificationFolds) Save(ctx context.Context, tx *eventstore.Tx, id uuid.UU
 	s := f.State
 	household := tx.HouseholdID()
 
+	var (
+		scheduled                              *uuid.UUID
+		occurrenceDate                         *time.Time
+		expectedAmount, expectedCurrency, name *string
+	)
+
+	if m := s.Missing; m != nil {
+		amount := m.ExpectedAmount.String()
+		scheduled, occurrenceDate = &m.ScheduledTransactionID, &m.OccurrenceDate
+		expectedAmount, expectedCurrency, name = &amount, &m.Currency, &m.Name
+	}
+
 	args := []any{
 		household, id, string(s.Kind), nullID(s.StatementImportID), nullID(s.ConnectionID), nullID(s.AccountID),
 		nullInt(s.SuspectedDuplicates), nullID(s.MemberID), nullID(s.RemovedBy), s.RaisedAt, f.Version, f.SchemaVersion,
+		scheduled, occurrenceDate, expectedAmount, expectedCurrency, name,
 	}
 	q := `INSERT INTO notifications (household_id, notification_id, kind, statement_import_id, connection_id, account_id,
-	          suspected_duplicates, member_id, removed_by, raised_at, version, schema_version)
-	      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12) ON CONFLICT (notification_id) DO NOTHING`
+	          suspected_duplicates, member_id, removed_by, raised_at, version, schema_version,
+	          scheduled_transaction_id, occurrence_date, expected_amount, expected_currency, name)
+	      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15::numeric, $16, $17)
+	      ON CONFLICT (notification_id) DO NOTHING`
 
 	if expected != 0 {
 		args = append(args, expected)
 		q = `UPDATE notifications SET kind = $3, statement_import_id = $4, connection_id = $5, account_id = $6,
 		         suspected_duplicates = $7, member_id = $8, removed_by = $9, raised_at = $10, version = $11,
-		         schema_version = $12
-		     WHERE household_id = $1 AND notification_id = $2 AND version = $13`
+		         schema_version = $12, scheduled_transaction_id = $13, occurrence_date = $14,
+		         expected_amount = $15::numeric, expected_currency = $16, name = $17
+		     WHERE household_id = $1 AND notification_id = $2 AND version = $18`
 	}
 
 	tag, err := tx.Exec(ctx, q, args...)
@@ -143,10 +191,11 @@ type NotificationReader struct{}
 
 var _ app.NotificationReader = NotificationReader{}
 
-// NotificationsFor implements app.NotificationReader. Notification IDs are
-// UUIDv7, so ordering by them is ordering by when they were raised.
+// NotificationsFor implements app.NotificationReader. Most Notification IDs
+// are UUIDv7, but a "missing payment" one's is name-based, so they're
+// ordered by when they were raised, then by ID.
 func (NotificationReader) NotificationsFor(ctx context.Context, tx *eventstore.Tx, user uuid.UUID) ([]app.Notification, error) {
-	return notifications(ctx, tx, user, `ORDER BY n.notification_id DESC`)
+	return notifications(ctx, tx, user, `ORDER BY n.raised_at DESC, n.notification_id DESC`)
 }
 
 // NotificationFor implements app.NotificationReader.
@@ -179,8 +228,11 @@ func notifications(ctx context.Context, tx *eventstore.Tx, user uuid.UUID, tail 
 			read bool
 		)
 
-		err := r.Scan(append(append([]any{&id}, row.targets()...), &read)...)
-		s := row.state()
+		if err := r.Scan(append(append([]any{&id}, row.targets()...), &read)...); err != nil {
+			return app.Notification{}, err //nolint:wrapcheck // wrapped below
+		}
+
+		s, err := row.state()
 
 		return app.Notification{
 			ID:                  id,
@@ -191,9 +243,10 @@ func notifications(ctx context.Context, tx *eventstore.Tx, user uuid.UUID, tail 
 			SuspectedDuplicates: s.SuspectedDuplicates,
 			Member:              app.UserRef{ID: s.MemberID},
 			RemovedBy:           app.UserRef{ID: s.RemovedBy},
+			Missing:             s.Missing,
 			RaisedAt:            s.RaisedAt,
 			Read:                read,
-		}, err //nolint:wrapcheck // wrapped below
+		}, err
 	})
 	if err != nil {
 		return nil, fmt.Errorf("list notifications: %w", err)
@@ -265,6 +318,14 @@ func nullInt(n int) *int {
 	}
 
 	return &n
+}
+
+func derefString(s *string) string {
+	if s == nil {
+		return ""
+	}
+
+	return *s
 }
 
 func derefInt(n *int) int {

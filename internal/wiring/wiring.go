@@ -28,6 +28,7 @@ import (
 	"github.com/mumia/wallet-accountant/internal/platform/eventstore"
 	"github.com/mumia/wallet-accountant/internal/platform/forwarding"
 	"github.com/mumia/wallet-accountant/internal/platform/httpapi"
+	"github.com/mumia/wallet-accountant/internal/platform/periodic"
 	"github.com/mumia/wallet-accountant/internal/platform/telemetry"
 )
 
@@ -77,9 +78,15 @@ type Options struct {
 	// Stdout replaces os.Stdout, where the bootstrap run mode prints the
 	// Invitation code.
 	Stdout io.Writer
-	// Now replaces time.Now as the clock the API's transactions read, such
-	// as whether a month has ended (ADR-0024).
+	// Now replaces time.Now as the clock the API's and the worker's sweeps'
+	// transactions read, such as whether a month has ended (ADR-0024) or an
+	// Occurrence is Overdue.
 	Now func() time.Time
+	// SweepInterval replaces how often the worker runs its sweeps, such as
+	// planning.missing-payments, after running them at start (default 1h,
+	// ADR-0029). A negative interval turns them off, for tests that sweep
+	// when they choose.
+	SweepInterval time.Duration
 }
 
 // Run runs the binary in mode until ctx is cancelled or the mode finishes.
@@ -188,7 +195,8 @@ func runAPI(ctx context.Context, cfg config.Config, tel *telemetry.Telemetry, op
 	return nil
 }
 
-// runWorker forwards events to every deferred handler until it is stopped.
+// runWorker forwards events to every deferred handler, and runs every
+// sweep at start and then every hour (ADR-0029), until it is stopped.
 func runWorker(ctx context.Context, cfg config.Config, tel *telemetry.Telemetry, opts Options) error {
 	if cfg.ReaderDatabaseURL == "" {
 		return fmt.Errorf("%w: WA_READER_DATABASE_URL (worker)", ErrMissingDatabaseURL)
@@ -204,18 +212,46 @@ func runWorker(ctx context.Context, cfg config.Config, tel *telemetry.Telemetry,
 	}
 	defer reader.Close()
 
-	tel.Logger.InfoContext(ctx, "worker started", "handlers", len(handlers()))
-
-	err = forwarding.Run(ctx, forwarding.Config{
-		Reader:         reader,
-		Handlers:       handlers(),
-		Logger:         tel.Logger,
-		TracerProvider: tel.TracerProvider,
-		PollInterval:   opts.PollInterval,
-		ResendInterval: opts.PollInterval,
-		CloseTimeout:   cfg.ShutdownTimeout,
-	})
+	// The sweeps run as wa_app, like the API: they have no event whose
+	// Household forwarding would scope them to.
+	pool, err := database.Open(ctx, cfg.DatabaseURL)
 	if err != nil {
+		if ctx.Err() != nil {
+			return nil // stopped while starting
+		}
+
+		return err //nolint:wrapcheck // already wrapped by database
+	}
+	defer pool.Close()
+
+	now := opts.Now
+	if now == nil {
+		now = time.Now
+	}
+
+	tasks := sweeps(NewContexts(pool, now), tel, opts.SweepInterval)
+
+	tel.Logger.InfoContext(ctx, "worker started", "handlers", len(handlers()), "sweeps", len(tasks))
+
+	g, gctx := errgroup.WithContext(ctx)
+	g.Go(func() error {
+		return forwarding.Run(gctx, forwarding.Config{
+			Reader:         reader,
+			Handlers:       handlers(),
+			Logger:         tel.Logger,
+			TracerProvider: tel.TracerProvider,
+			PollInterval:   opts.PollInterval,
+			ResendInterval: opts.PollInterval,
+			CloseTimeout:   cfg.ShutdownTimeout,
+		})
+	})
+	g.Go(func() error {
+		return periodic.Run(gctx, periodic.Config{
+			Logger: tel.Logger, TracerProvider: tel.TracerProvider,
+		}, tasks...)
+	})
+
+	if err := g.Wait(); err != nil {
 		return err //nolint:wrapcheck // already wrapped by forwarding
 	}
 

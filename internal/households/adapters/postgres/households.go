@@ -170,6 +170,22 @@ func (HouseholdLookups) HouseholdsOf(ctx context.Context, tx *eventstore.Tx, use
 	return ids, nil
 }
 
+// AllHouseholds implements app.HouseholdLookups. Household IDs are UUIDv7,
+// so ordering by them is ordering by creation.
+func (HouseholdLookups) AllHouseholds(ctx context.Context, tx *eventstore.Tx) ([]uuid.UUID, error) {
+	rows, err := tx.Query(ctx, `SELECT DISTINCT household_id FROM user_households ORDER BY household_id`)
+	if err != nil {
+		return nil, fmt.Errorf("list households: %w", err)
+	}
+
+	ids, err := pgx.CollectRows(rows, pgx.RowTo[uuid.UUID])
+	if err != nil {
+		return nil, fmt.Errorf("list households: %w", err)
+	}
+
+	return ids, nil
+}
+
 // IsMember implements app.HouseholdLookups.
 func (HouseholdLookups) IsMember(ctx context.Context, tx *eventstore.Tx, user uuid.UUID) (bool, error) {
 	var member bool
