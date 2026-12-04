@@ -35,6 +35,9 @@ type TransactionDetail struct {
 	CounterpartAccountID  uuid.UUID
 	MatchID               uuid.UUID
 	CreatedByTransfer     bool
+	// ScheduledMatch is the Occurrence of a Scheduled transaction it is
+	// Matched to; nil while it is Matched to none.
+	ScheduledMatch *ScheduledMatch
 }
 
 // chooseCategory returns the Category a User chose for the non-Account
@@ -471,6 +474,15 @@ func (t *Transactions) detail(ctx context.Context, tx *eventstore.Tx, id uuid.UU
 		if found {
 			d.CategoryName = fold.State.Name
 		}
+	}
+
+	matched, err := t.annotations.ScheduledMatches(ctx, tx, []uuid.UUID{id})
+	if err != nil {
+		return TransactionDetail{}, err //nolint:wrapcheck // the port's error
+	}
+
+	if m, ok := matched[id]; ok {
+		d.ScheduledMatch = &m
 	}
 
 	return d, nil

@@ -372,12 +372,13 @@ func (a *App) EventCount(t testing.TB) int {
 }
 
 // EventActors returns the actor of each event of the type, oldest first,
-// so a test can check who recorded it.
+// so a test can check who recorded it; empty for an event a deferred
+// handler recorded, which has no actor.
 func (a *App) EventActors(t testing.TB, eventType string) []string {
 	t.Helper()
 
 	rows, err := a.reader.Query(t.Context(),
-		"SELECT actorid::text FROM event_store WHERE type = $1 ORDER BY time, id", eventType)
+		"SELECT COALESCE(actorid::text, '') FROM event_store WHERE type = $1 ORDER BY time, id", eventType)
 	if err != nil {
 		t.Fatalf("read event actors: %v", err)
 	}

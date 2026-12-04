@@ -24,6 +24,10 @@ const (
 	ScheduledTransactionChangedType = "io.walletaccountant.planning.scheduledtransaction.changed.v1"
 	ScheduledTransactionUpdatedType = "io.walletaccountant.planning.scheduledtransaction.updated.v1"
 	ScheduledTransactionDeletedType = "io.walletaccountant.planning.scheduledtransaction.deleted.v1"
+	OccurrenceMatchedType           = "io.walletaccountant.planning.occurrence.matched.v1"
+	OccurrenceUnmatchedType         = "io.walletaccountant.planning.occurrence.unmatched.v1"
+	OccurrenceSkippedType           = "io.walletaccountant.planning.occurrence.skipped.v1"
+	OccurrenceUnskippedType         = "io.walletaccountant.planning.occurrence.unskipped.v1"
 )
 
 // MaxOccurrenceRangeMonths is the longest range one Scheduled
@@ -83,6 +87,10 @@ func NewScheduledTransactionAggregate(folds eventstore.FoldStore[domain.Schedule
 		ScheduledTransactionUpdatedType)
 	eventstore.Register[domain.ScheduledTransactionEvent, domain.ScheduledTransactionDeleted](codec,
 		ScheduledTransactionDeletedType)
+	eventstore.Register[domain.ScheduledTransactionEvent, domain.OccurrenceMatched](codec, OccurrenceMatchedType)
+	eventstore.Register[domain.ScheduledTransactionEvent, domain.OccurrenceUnmatched](codec, OccurrenceUnmatchedType)
+	eventstore.Register[domain.ScheduledTransactionEvent, domain.OccurrenceSkipped](codec, OccurrenceSkippedType)
+	eventstore.Register[domain.ScheduledTransactionEvent, domain.OccurrenceUnskipped](codec, OccurrenceUnskippedType)
 
 	return ScheduledTransactionAggregate{
 		StreamType:        ScheduledTransactionStreamType,
@@ -109,6 +117,17 @@ type ScheduledTransactionReader interface {
 	// that aren't deleted, in any order: only those on the Account, or with
 	// it as their Counterpart Account, when account isn't nil.
 	ScheduledTransactions(ctx context.Context, tx *eventstore.Tx, account *uuid.UUID) ([]ScheduledTransaction, error)
+	// MatchesOf returns the Occurrence each of the Transactions is Matched
+	// to; a Transaction Matched to none is absent.
+	MatchesOf(ctx context.Context, tx *eventstore.Tx, transactions []uuid.UUID) (map[uuid.UUID]OccurrenceMatch, error)
+}
+
+// OccurrenceMatch is the Occurrence a Transaction is Matched to: its
+// Scheduled transaction, that one's name, and its date.
+type OccurrenceMatch struct {
+	ScheduledTransactionID uuid.UUID
+	Name                   string
+	Date                   time.Time
 }
 
 // TermInput is a term as a request gives it.
@@ -159,7 +178,8 @@ type ScheduledPage struct {
 // OccurrenceView is one Occurrence of a Scheduled transaction, as the API
 // lists it. Currency is the Account's; CounterpartAccountID is its term's,
 // for a Scheduled Transfer; TransactionID names the Transaction a MATCHED
-// one is Matched to.
+// one is Matched to, and Suggestion the Transaction suggested for an
+// unsettled one, when there is one.
 type OccurrenceView struct {
 	ScheduledTransactionID uuid.UUID
 	Name                   string
@@ -171,23 +191,28 @@ type OccurrenceView struct {
 	Tolerance              sharedkernel.Decimal
 	State                  domain.OccurrenceState
 	TransactionID          *uuid.UUID
+	Suggestion             *BookedTransaction
 }
 
 // ScheduledTransactions manages a Household's Scheduled transactions and
 // works out their Occurrences (scheduled-transactions spec).
 type ScheduledTransactions struct {
-	scope     HouseholdScope
-	ledger    Ledger
-	accounts  LedgerAccounts
-	aggregate ScheduledTransactionAggregate
-	reader    ScheduledTransactionReader
+	scope        HouseholdScope
+	ledger       Ledger
+	accounts     LedgerAccounts
+	transactions LedgerTransactions
+	aggregate    ScheduledTransactionAggregate
+	reader       ScheduledTransactionReader
 }
 
 // NewScheduledTransactions returns the Scheduled transactions service.
 func NewScheduledTransactions(scope HouseholdScope, ledger Ledger, accounts LedgerAccounts,
-	aggregate ScheduledTransactionAggregate, reader ScheduledTransactionReader,
+	transactions LedgerTransactions, aggregate ScheduledTransactionAggregate, reader ScheduledTransactionReader,
 ) *ScheduledTransactions {
-	return &ScheduledTransactions{scope: scope, ledger: ledger, accounts: accounts, aggregate: aggregate, reader: reader}
+	return &ScheduledTransactions{
+		scope: scope, ledger: ledger, accounts: accounts, transactions: transactions, aggregate: aggregate,
+		reader: reader,
+	}
 }
 
 // Create creates a Scheduled transaction (consistency map: Create Scheduled
@@ -379,8 +404,13 @@ func (s *ScheduledTransactions) Occurrences(ctx context.Context, household, id u
 			return err
 		}
 
+		suggested, err := s.suggestions(ctx, tx, tx.Now())
+		if err != nil {
+			return err
+		}
+
 		out = occurrenceViews(ScheduledTransaction{ID: id, ScheduledTransactionState: state},
-			state.Schedule.OccurrencesBetween(from, until), tx.Now())
+			state.Schedule.OccurrencesBetween(from, until), tx.Now(), suggested)
 
 		return nil
 	})
@@ -392,8 +422,10 @@ func (s *ScheduledTransactions) Occurrences(ctx context.Context, household, id u
 }
 
 // occurrenceViews shows the Occurrences of the Scheduled transaction with
-// their states on today.
-func occurrenceViews(st ScheduledTransaction, occurrences []domain.Occurrence, today time.Time) []OccurrenceView {
+// their states on today, and their suggested Matches.
+func occurrenceViews(st ScheduledTransaction, occurrences []domain.Occurrence, today time.Time,
+	suggested map[domain.OccurrenceKey]BookedTransaction,
+) []OccurrenceView {
 	out := make([]OccurrenceView, 0, len(occurrences))
 
 	for _, o := range occurrences {
@@ -405,6 +437,10 @@ func occurrenceViews(st ScheduledTransaction, occurrences []domain.Occurrence, t
 
 		if settled, ok := st.Settlement(o.Date); ok && settled.Kind == domain.SettlementMatched {
 			v.TransactionID = settled.TransactionID
+		}
+
+		if b, ok := suggested[domain.OccurrenceKey{ScheduledTransactionID: st.ID, Date: o.Date}]; ok {
+			v.Suggestion = &b
 		}
 
 		out = append(out, v)

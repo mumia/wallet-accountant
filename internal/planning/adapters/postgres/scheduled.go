@@ -8,6 +8,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 
 	"github.com/mumia/wallet-accountant/internal/planning/app"
 	"github.com/mumia/wallet-accountant/internal/planning/domain"
@@ -120,6 +121,43 @@ func (ScheduledTransactionFolds) Save(ctx context.Context, tx *eventstore.Tx, st
 		return eventstore.ErrVersionConflict
 	}
 
+	return saveSettlements(ctx, tx, stream, s.Settlements)
+}
+
+// settlementsTransactionKey is the unique index that keeps a Transaction
+// from Matching two Occurrences.
+const settlementsTransactionKey = "occurrence_settlements_transaction_key"
+
+// uniqueViolation is PostgreSQL's SQLSTATE for a unique violation.
+const uniqueViolation = "23505"
+
+// saveSettlements replaces the Scheduled transaction's rows in the
+// occurrence_settlements read model. A Transaction already Matched to
+// another Occurrence, by a confirm that committed meanwhile, is refused as
+// TRANSACTION_ALREADY_MATCHED.
+func saveSettlements(ctx context.Context, tx *eventstore.Tx, stream uuid.UUID, settlements []domain.Settlement) error {
+	if _, err := tx.Exec(ctx, `DELETE FROM occurrence_settlements WHERE household_id = $1 AND scheduled_transaction_id = $2`,
+		tx.HouseholdID(), stream); err != nil {
+		return fmt.Errorf("save occurrence settlements: %w", err)
+	}
+
+	for _, st := range settlements {
+		_, err := tx.Exec(ctx, `INSERT INTO occurrence_settlements (household_id, scheduled_transaction_id, date, kind,
+				transaction_id)
+			VALUES ($1, $2, $3, $4, $5)`, tx.HouseholdID(), stream, st.Date, string(st.Kind), st.TransactionID)
+
+		var pgErr *pgconn.PgError
+		if errors.As(err, &pgErr) && pgErr.Code == uniqueViolation &&
+			pgErr.ConstraintName == settlementsTransactionKey {
+			return fmt.Errorf("save occurrence settlements: %w",
+				&domain.InvalidOccurrenceMatchError{Reason: domain.MatchTransactionAlreadyMatched})
+		}
+
+		if err != nil {
+			return fmt.Errorf("save occurrence settlements: %w", err)
+		}
+	}
+
 	return nil
 }
 
@@ -148,4 +186,38 @@ func (ScheduledTransactionReader) ScheduledTransactions(ctx context.Context, tx 
 	}
 
 	return list, nil
+}
+
+// MatchesOf implements app.ScheduledTransactionReader.
+func (ScheduledTransactionReader) MatchesOf(ctx context.Context, tx *eventstore.Tx, transactions []uuid.UUID,
+) (map[uuid.UUID]app.OccurrenceMatch, error) {
+	out := map[uuid.UUID]app.OccurrenceMatch{}
+	if len(transactions) == 0 {
+		return out, nil
+	}
+
+	rows, err := tx.Query(ctx, `SELECT o.transaction_id, o.scheduled_transaction_id, s.name, o.date
+		FROM occurrence_settlements o
+		JOIN scheduled_transactions s ON s.household_id = o.household_id AND s.stream_id = o.scheduled_transaction_id
+		WHERE o.household_id = $1 AND o.kind = 'MATCHED' AND o.transaction_id = ANY($2::uuid[])`,
+		tx.HouseholdID(), transactions)
+	if err != nil {
+		return nil, fmt.Errorf("read occurrence matches: %w", err)
+	}
+
+	var (
+		transaction uuid.UUID
+		m           app.OccurrenceMatch
+	)
+
+	_, err = pgx.ForEachRow(rows, []any{&transaction, &m.ScheduledTransactionID, &m.Name, &m.Date}, func() error {
+		out[transaction] = m
+
+		return nil
+	})
+	if err != nil {
+		return nil, fmt.Errorf("read occurrence matches: %w", err)
+	}
+
+	return out, nil
 }

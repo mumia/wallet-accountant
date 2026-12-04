@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -30,18 +31,75 @@ const BudgetActuals = "planning.budget-actuals"
 // root's Budget into its new root's.
 const BudgetMerge = "planning.budget-merge"
 
+// OccurrenceUnmatch is the consumer group of the handler that Unmatches the
+// Occurrence a reversed Transaction was Matched to.
+const OccurrenceUnmatch = "planning.occurrence-unmatch"
+
 // planningLedger is Planning's Ledger port, served by the Ledger's
 // application services. It translates between the two contexts' terms, so
 // neither imports the other.
 type planningLedger struct {
-	categories *ledgerapp.Categories
-	accounts   *ledgerapp.Accounts
+	categories   *ledgerapp.Categories
+	accounts     *ledgerapp.Accounts
+	transactions *ledgerapp.Transactions
 }
 
 var (
-	_ planningapp.Ledger         = planningLedger{}
-	_ planningapp.LedgerAccounts = planningLedger{}
+	_ planningapp.Ledger             = planningLedger{}
+	_ planningapp.LedgerAccounts     = planningLedger{}
+	_ planningapp.LedgerTransactions = planningLedger{}
 )
+
+// BookedTransactions implements planningapp.LedgerTransactions.
+func (l planningLedger) BookedTransactions(ctx context.Context, tx *eventstore.Tx, accounts []uuid.UUID,
+	from, to time.Time,
+) ([]planningapp.BookedTransaction, error) {
+	list, err := l.transactions.Booked(ctx, tx, accounts, from, to)
+	if err != nil {
+		return nil, err //nolint:wrapcheck // already wrapped by the Ledger
+	}
+
+	out := make([]planningapp.BookedTransaction, 0, len(list))
+
+	for _, d := range list {
+		out = append(out, planningapp.BookedTransaction{
+			ID: d.ID, AccountID: d.AccountID, Amount: d.Amount, Currency: d.Currency, BookingDate: d.BookingDate,
+			TransactionDate: d.TransactionDate, ValueDate: d.ValueDate, Description: d.Description, Party: d.Party,
+			CategoryID: d.CategoryID, CategoryName: d.CategoryName, ImportedTransactionID: d.ImportedTransactionID,
+			CounterpartAccountID: d.CounterpartAccountID, MatchID: d.MatchID, CreatedByTransfer: d.CreatedByTransfer,
+		})
+	}
+
+	return out, nil
+}
+
+// ledgerPlanning is the Ledger's TransactionAnnotations port, served by
+// Planning's occurrence_settlements: the Match badge on the Ledger's
+// Transaction reads. It translates between the two contexts' terms, so
+// neither imports the other.
+type ledgerPlanning struct {
+	matches *planningapp.OccurrenceMatches
+}
+
+var _ ledgerapp.TransactionAnnotations = ledgerPlanning{}
+
+// ScheduledMatches implements ledgerapp.TransactionAnnotations.
+func (p ledgerPlanning) ScheduledMatches(ctx context.Context, tx *eventstore.Tx, transactions []uuid.UUID,
+) (map[uuid.UUID]ledgerapp.ScheduledMatch, error) {
+	matches, err := p.matches.Of(ctx, tx, transactions)
+	if err != nil {
+		return nil, err //nolint:wrapcheck // already wrapped by Planning
+	}
+
+	out := make(map[uuid.UUID]ledgerapp.ScheduledMatch, len(matches))
+	for id, m := range matches {
+		out[id] = ledgerapp.ScheduledMatch{
+			ScheduledTransactionID: m.ScheduledTransactionID, Name: m.Name, OccurrenceDate: m.Date,
+		}
+	}
+
+	return out, nil
+}
 
 // planningAccountKinds are the Ledger's Account kinds in Planning's terms.
 var planningAccountKinds = map[ledgerdomain.AccountKind]planningapp.AccountKind{
@@ -167,6 +225,29 @@ func budgetMerge() forwarding.Handler {
 			return merges.Moved(ctx, eventstore.HandlerTx(tx, ev), planningapp.CategoryMoved{
 				CategoryID: moved.CategoryID, ParentID: moved.ParentID, At: moved.At,
 			})
+		},
+	}
+}
+
+// occurrenceUnmatch Unmatches the Occurrence Matched to a Transaction the
+// Ledger reversed, on its transaction.reversed event (consistency map:
+// Reverse Transaction, deferred). For a Transfer, reversing either leg
+// Unmatches only when it is the Matched leg. It translates between the two
+// contexts' terms, so neither imports the other.
+func occurrenceUnmatch() forwarding.Handler {
+	reversals := planningapp.NewOccurrenceReversals(
+		planningapp.NewScheduledTransactionAggregate(planningpg.ScheduledTransactionFolds{}),
+		planningpg.ScheduledTransactionReader{})
+
+	return forwarding.Handler{
+		Name: OccurrenceUnmatch,
+		Handle: func(ctx context.Context, tx pgx.Tx, ev eventstore.CloudEvent) error {
+			reversed, ok, err := ledgerapp.TransactionReversedIn(ev)
+			if err != nil || !ok {
+				return err //nolint:wrapcheck // already wrapped by the Ledger
+			}
+
+			return reversals.Reversed(ctx, eventstore.HandlerTx(tx, ev), reversed.TransactionID)
 		},
 	}
 }

@@ -114,3 +114,26 @@ func CategoryMovedIn(ev eventstore.CloudEvent) (CategoryMoved, bool, error) {
 
 	return CategoryMoved{CategoryID: ev.Subject, ParentID: moved.ParentID, At: ev.Time}, true, nil
 }
+
+// TransactionReversed is what the Ledger tells other contexts when it
+// reverses a Transaction: TransactionID is the reversed one, ReversalID the
+// Transaction that reverses it.
+type TransactionReversed struct {
+	TransactionID uuid.UUID
+	ReversalID    uuid.UUID
+}
+
+// TransactionReversedIn reads ev. It reports false for any event other than
+// a reversed Transaction.
+func TransactionReversedIn(ev eventstore.CloudEvent) (TransactionReversed, bool, error) {
+	if ev.Type != TransactionReversedType {
+		return TransactionReversed{}, false, nil
+	}
+
+	var reversed domain.TransactionReversed
+	if err := json.Unmarshal(ev.Data, &reversed); err != nil {
+		return TransactionReversed{}, false, fmt.Errorf("read %s %s: %w", ev.Type, ev.ID, err)
+	}
+
+	return TransactionReversed{TransactionID: ev.Subject, ReversalID: reversed.ReversalID}, true, nil
+}

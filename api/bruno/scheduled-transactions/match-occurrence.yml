@@ -1,0 +1,51 @@
+info:
+  name: Match an Occurrence to a Transaction
+  type: http
+  seq: 8
+http:
+  method: PUT
+  url: '{{baseUrl}}/households/:household_id/scheduled-transactions/:scheduled_transaction_id/occurrences/:date/match'
+  params:
+    - name: household_id
+      value: '{{household_id}}'
+      type: path
+      description: The Household's ID
+    - name: scheduled_transaction_id
+      value: '{{scheduled_transaction_id}}'
+      type: path
+      description: The Scheduled transaction's ID
+    - name: date
+      value: '{{date}}'
+      type: path
+      description: The Occurrence's date, which identifies it with its Scheduled transaction
+  headers:
+    - name: Idempotency-Key
+      value: '{{$randomUUID}}'
+      description: A key the client chooses for one request, such as a UUID.
+  body:
+    type: json
+    data: |-
+      {
+        "transaction_id": "00000000-0000-0000-0000-000000000000"
+      }
+  auth: inherit
+docs: |-
+  Confirms that the Transaction is the money the Occurrence expected.
+  The Transaction must still be a candidate: booked on the
+  Scheduled transaction's Account (or, for a Scheduled Transfer, a
+  leg naming the Counterpart Account, or the opposite leg on the
+  Counterpart Account), neither reversed nor a reversal, dated
+  within `matching_window_days` of the Occurrence, of the expected
+  amount's sign and within its tolerance, and in the same Category
+  or with the same Party. Any candidate can be Matched, not only the
+  suggested one, and a closed month doesn't matter. Matching it again
+  to the same Transaction changes nothing.
+
+  `/problems/invalid-occurrence-match` says why it is refused in
+  `reason`: 422 for `NOT_A_CANDIDATE` and `NO_SUCH_OCCURRENCE` (the
+  Scheduled transaction produces no Occurrence on that date); 409
+  for `OCCURRENCE_SETTLED` (already Matched to another Transaction,
+  or Skipped) and `TRANSACTION_ALREADY_MATCHED` (Matched to another
+  Occurrence, even by a confirm that raced this one).
+
+  Operation `matchOccurrence`.

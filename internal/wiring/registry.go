@@ -39,9 +39,10 @@ type Contexts struct {
 	Accounts   *ledgerapp.Accounts
 	// Connections checks Accounts through the Ledger.
 	Connections *ingestionapp.Connections
-	// Transactions lists Accounts' Transactions, records Opening balances,
-	// and recategorises and reverses Transactions, returning reversed
-	// Imported transactions to pending through Ingestion.
+	// Transactions lists Accounts' Transactions, with their Match badge read
+	// through Planning, records Opening balances, and recategorises and
+	// reverses Transactions, returning reversed Imported transactions to
+	// pending through Ingestion.
 	Transactions *ledgerapp.Transactions
 	// StatementImports records the first import's Opening balance through
 	// the Ledger.
@@ -61,8 +62,8 @@ type Contexts struct {
 	// Budgets reads the Category tree through the Ledger and the Base
 	// currency through Households.
 	Budgets *planningapp.Budgets
-	// ScheduledTransactions reads Accounts and the Category tree through
-	// the Ledger.
+	// ScheduledTransactions reads Accounts, the Category tree and
+	// Matching's candidates through the Ledger.
 	ScheduledTransactions *planningapp.ScheduledTransactions
 }
 
@@ -94,7 +95,8 @@ func NewContexts(pool *pgxpool.Pool, now func() time.Time) Contexts {
 	transactions := ledgerapp.NewTransactions(households, accountAggregate,
 		ledgerapp.NewTransactionAggregate(ledgerpg.TransactionFolds{}),
 		ledgerapp.NewCategoryAggregate(ledgerpg.CategoryFolds{}), ledgerapp.NewMatchAggregate(ledgerpg.MatchFolds{}),
-		ledgerpg.TransactionReader{}, ledgerpg.CategoryReader{}, ledgerIngestion{imported: imported})
+		ledgerpg.TransactionReader{}, ledgerpg.CategoryReader{}, ledgerIngestion{imported: imported},
+		ledgerPlanning{matches: planningapp.NewOccurrenceMatches(planningpg.ScheduledTransactionReader{})})
 	accounts := ledgerapp.NewAccounts(households, accountAggregate, ledgerpg.AccountReader{},
 		ledgerIngestion{imported: imported}, transactions)
 	months := ledgerapp.NewMonths(households, accountAggregate, ledgerIngestion{imported: imported},
@@ -107,7 +109,7 @@ func NewContexts(pool *pgxpool.Pool, now func() time.Time) Contexts {
 		ingestionpg.ImportedTransactionReader{}, ingestionpg.RuleReader{}, statementImports,
 		ingestionpg.StatementImportReader{})
 	ruleApplications := ingestionapp.NewRuleApplicationAggregate(ingestionpg.RuleApplicationFolds{})
-	planning := planningLedger{categories: categories, accounts: accounts}
+	planning := planningLedger{categories: categories, accounts: accounts, transactions: transactions}
 
 	return Contexts{
 		Users:        NewUsers(pool, now),
@@ -132,7 +134,7 @@ func NewContexts(pool *pgxpool.Pool, now func() time.Time) Contexts {
 			householdsapp.NewInvitationAggregate(householdspg.InvitationFolds{}), householdspg.InvitationReader{}),
 		Budgets: planningapp.NewBudgets(households, planning, households,
 			planningapp.NewBudgetAggregate(planningpg.BudgetFolds{}), planningpg.BudgetReader{}, planningpg.Actuals{}),
-		ScheduledTransactions: planningapp.NewScheduledTransactions(households, planning, planning,
+		ScheduledTransactions: planningapp.NewScheduledTransactions(households, planning, planning, planning,
 			planningapp.NewScheduledTransactionAggregate(planningpg.ScheduledTransactionFolds{}),
 			planningpg.ScheduledTransactionReader{}),
 	}
@@ -146,6 +148,7 @@ func handlers() []forwarding.Handler {
 		membershipNotifier(),
 		budgetActuals(),
 		budgetMerge(),
+		occurrenceUnmatch(),
 	}
 }
 

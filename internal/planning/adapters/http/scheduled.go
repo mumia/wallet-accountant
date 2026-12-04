@@ -429,7 +429,57 @@ func occurrenceOut(o app.OccurrenceView) oas.Occurrence {
 		out.TransactionID = oas.NewOptUUID(*o.TransactionID)
 	}
 
+	if b := o.Suggestion; b != nil {
+		out.Suggestion = oas.NewOptTransaction(transactionOut(*b))
+	}
+
 	return out
+}
+
+// transactionOut is a booked Transaction as the API writes it, as the
+// Ledger's Transaction reads write it. A suggested one is Matched to no
+// Occurrence, so it has no scheduled_match.
+func transactionOut(b app.BookedTransaction) oas.Transaction {
+	out := oas.Transaction{
+		TransactionID: b.ID, AccountID: b.AccountID, Amount: moneyIn(b.Amount, currencyOf(b.Currency)),
+		BookingDate: b.BookingDate, TransactionDate: b.TransactionDate, Description: b.Description,
+		CategoryID: b.CategoryID, CategoryName: b.CategoryName,
+	}
+
+	if !b.ValueDate.IsZero() {
+		out.ValueDate = oas.NewOptDate(b.ValueDate)
+	}
+
+	if b.Party != "" {
+		out.Party = oas.NewOptString(b.Party)
+	}
+
+	if b.ImportedTransactionID != uuid.Nil {
+		out.ImportedTransactionID = oas.NewOptUUID(b.ImportedTransactionID)
+	}
+
+	if b.CounterpartAccountID != uuid.Nil {
+		out.CounterpartAccountID = oas.NewOptUUID(b.CounterpartAccountID)
+	}
+
+	if b.MatchID != uuid.Nil {
+		out.MatchID = oas.NewOptUUID(b.MatchID)
+	}
+
+	if b.CreatedByTransfer {
+		out.CreatedByTransfer = oas.NewOptBool(true)
+	}
+
+	return out
+}
+
+// optionalDate is nil when the date isn't given.
+func optionalDate(d oas.OptDate) *time.Time {
+	if v, ok := d.Get(); ok {
+		return &v
+	}
+
+	return nil
 }
 
 // currencyOf is the Account's currency; its code is always one the Ledger

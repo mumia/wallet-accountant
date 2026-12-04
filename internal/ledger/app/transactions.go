@@ -115,6 +115,10 @@ type AccountTransaction struct {
 	CounterpartAccountID uuid.UUID
 	MatchID              uuid.UUID
 	CreatedByTransfer    bool
+	// ScheduledMatch is the Occurrence of a Scheduled transaction it is
+	// Matched to, read through TransactionAnnotations; nil while it is
+	// Matched to none.
+	ScheduledMatch *ScheduledMatch
 }
 
 // TransactionFilter picks a page of an Account's Transactions. Month is the
@@ -160,6 +164,33 @@ type TransactionReader interface {
 	// added.
 	TransferCounterparts(ctx context.Context, tx *eventstore.Tx, account uuid.UUID, currency string,
 	) ([]TransferCounterpart, error)
+	// BookedTransactions returns the Postings on the Accounts of the
+	// Transactions dated (Transaction date) from from to to, both included,
+	// that are neither reversed nor a reversal, in the Household the
+	// transaction is set to, sorted by Transaction date, Transaction ID and
+	// Account.
+	BookedTransactions(ctx context.Context, tx *eventstore.Tx, accounts []uuid.UUID, from, to time.Time,
+	) ([]TransactionDetail, error)
+}
+
+// ScheduledMatch is the Occurrence of a Scheduled transaction a Transaction
+// is Matched to: the Scheduled transaction, its name and the Occurrence's
+// date. Planning owns these Matches.
+type ScheduledMatch struct {
+	ScheduledTransactionID uuid.UUID
+	Name                   string
+	OccurrenceDate         time.Time
+}
+
+// TransactionAnnotations is the Ledger's port for what other contexts say
+// about its Transactions, shown on its Transaction reads. The Ledger never
+// refers to a Scheduled transaction itself.
+type TransactionAnnotations interface {
+	// ScheduledMatches returns, in the caller's transaction, the Occurrence
+	// each of the Transactions is Matched to; one Matched to none is
+	// absent.
+	ScheduledMatches(ctx context.Context, tx *eventstore.Tx, transactions []uuid.UUID,
+	) (map[uuid.UUID]ScheduledMatch, error)
 }
 
 // InternalCategories finds the Household's Internal Categories.
@@ -211,16 +242,17 @@ type Transactions struct {
 	reader       TransactionReader
 	internal     InternalCategories
 	ingestion    Ingestion
+	annotations  TransactionAnnotations
 }
 
 // NewTransactions returns the Transactions service.
 func NewTransactions(scope HouseholdScope, accounts AccountAggregate, transactions TransactionAggregate,
 	categories CategoryAggregate, matches MatchAggregate, reader TransactionReader, internal InternalCategories,
-	ingestion Ingestion,
+	ingestion Ingestion, annotations TransactionAnnotations,
 ) *Transactions {
 	return &Transactions{
 		scope: scope, accounts: accounts, transactions: transactions, categories: categories, matches: matches,
-		reader: reader, internal: internal, ingestion: ingestion,
+		reader: reader, internal: internal, ingestion: ingestion, annotations: annotations,
 	}
 }
 
@@ -389,6 +421,22 @@ func (t *Transactions) List(ctx context.Context, household, account uuid.UUID, f
 			page.Next = &TransactionCursor{BookingDate: last.BookingDate, TransactionID: last.TransactionID, Ordinal: last.Ordinal}
 		}
 
+		ids := make([]uuid.UUID, 0, len(items))
+		for _, it := range items {
+			ids = append(ids, it.TransactionID)
+		}
+
+		matched, err := t.annotations.ScheduledMatches(ctx, tx, ids)
+		if err != nil {
+			return err //nolint:wrapcheck // the port's error
+		}
+
+		for i := range items {
+			if m, ok := matched[items[i].TransactionID]; ok {
+				items[i].ScheduledMatch = &m
+			}
+		}
+
 		page.Items = items
 
 		return nil
@@ -398,6 +446,21 @@ func (t *Transactions) List(ctx context.Context, household, account uuid.UUID, f
 	}
 
 	return page, nil
+}
+
+// Booked returns, in the caller's transaction, the Postings on the
+// Accounts of the Transactions dated (Transaction date) from from to to,
+// both included, that are neither reversed nor a reversal: what Planning
+// Matches Occurrences against. Pending Imported transactions are never
+// booked.
+func (t *Transactions) Booked(ctx context.Context, tx *eventstore.Tx, accounts []uuid.UUID, from, to time.Time,
+) ([]TransactionDetail, error) {
+	list, err := t.reader.BookedTransactions(ctx, tx, accounts, from, to)
+	if err != nil {
+		return nil, err //nolint:wrapcheck // the adapter's error
+	}
+
+	return list, nil
 }
 
 // String encodes the cursor for the API.

@@ -62,6 +62,9 @@ request:
     - name: scheduled_transaction_id
       value: ""
       description: The Scheduled transaction's ID
+    - name: date
+      value: "2027-02-25"
+      description: The Occurrence's date, which identifies it with its Scheduled transaction
     - name: account_id
       value: ""
       description: The Account's ID

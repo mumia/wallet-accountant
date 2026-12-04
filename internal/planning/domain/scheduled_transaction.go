@@ -316,6 +316,14 @@ func decideScheduled(s ScheduledTransactionState, c ScheduledTransactionCommand)
 		}
 
 		return []ScheduledTransactionEvent{ScheduledTransactionDeleted{}}, nil
+	case MatchOccurrence:
+		return matchOccurrence(s, c)
+	case UnmatchOccurrence:
+		return unmatchOccurrence(s, c)
+	case SkipOccurrence:
+		return skipOccurrence(s, c)
+	case UnskipOccurrence:
+		return unskipOccurrence(s, c)
 	default:
 		return nil, nil
 	}
@@ -568,6 +576,14 @@ func evolveScheduled(s ScheduledTransactionState, e decider.Envelope[ScheduledTr
 		s.Name, s.MatchingWindowDays, s.Schedule.End = ev.Name, ev.MatchingWindowDays, ev.End
 	case ScheduledTransactionDeleted:
 		s.Deleted = true
+	case OccurrenceMatched:
+		s = s.settle(Settlement{Date: DateOf(ev.Date), Kind: SettlementMatched, TransactionID: new(ev.TransactionID)})
+	case OccurrenceSkipped:
+		s = s.settle(Settlement{Date: DateOf(ev.Date), Kind: SettlementSkipped})
+	case OccurrenceUnmatched:
+		s = s.unsettle(DateOf(ev.Date))
+	case OccurrenceUnskipped:
+		s = s.unsettle(DateOf(ev.Date))
 	}
 
 	return s

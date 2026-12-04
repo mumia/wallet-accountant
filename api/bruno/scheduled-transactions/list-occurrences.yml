@@ -1,0 +1,30 @@
+info:
+  name: The Household's Occurrences to work through
+  type: http
+  seq: 13
+http:
+  method: GET
+  url: '{{baseUrl}}/households/:household_id/occurrences'
+  params:
+    - name: household_id
+      value: '{{household_id}}'
+      type: path
+      description: The Household's ID
+    - name: until
+      value: "2027-03-31"
+      type: query
+      description: 'The last date `UPCOMING` Occurrences are listed up to, included: today (UTC) + 30 days when absent, not before today and at most 12 months ahead (400 otherwise)'
+      disabled: true
+  auth: inherit
+docs: |-
+  Every `OVERDUE` and `DUE` Occurrence of the Household's Scheduled
+  transactions, and the `UPCOMING` ones up to `until`, sorted by
+  date, then name. Each has its `suggestion`: the booked Transaction
+  suggested as its Match, when there is one. Suggestions are worked
+  out when read: every pair of an unsettled Occurrence and a
+  candidate is ranked by date distance, then amount distance, then
+  Transaction ID, and taken greedily, so no Transaction is suggested
+  twice. A suggested Match already takes the Occurrence out of the
+  Forecast.
+
+  Operation `listOccurrences`.
