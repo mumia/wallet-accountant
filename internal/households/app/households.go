@@ -45,6 +45,9 @@ type HouseholdLookups interface {
 	// HouseholdsOf returns the Households the User is a member of, oldest
 	// first. It runs in instance scope.
 	HouseholdsOf(ctx context.Context, tx *eventstore.Tx, user uuid.UUID) ([]uuid.UUID, error)
+	// AllHouseholds returns every Household with a member, oldest first. It
+	// runs in instance scope.
+	AllHouseholds(ctx context.Context, tx *eventstore.Tx) ([]uuid.UUID, error)
 	// IsMember reports whether the User is a member of the Household the
 	// transaction is set to.
 	IsMember(ctx context.Context, tx *eventstore.Tx, user uuid.UUID) (bool, error)
@@ -134,6 +137,44 @@ func (h *Households) InHousehold(ctx context.Context, household uuid.UUID,
 	}
 
 	return nil
+}
+
+// InEachHousehold runs fn once for every Household with a member, each in
+// its own database transaction as wa_app, scoped to that Household
+// (ADR-0014), with no actor: no User asked for it. It is for time-driven
+// work, which has no request to scope (ADR-0029). A Household whose fn fails
+// is rolled back and its error joined to the result, and the others still
+// run.
+func (h *Households) InEachHousehold(ctx context.Context,
+	fn func(ctx context.Context, tx *eventstore.Tx) error,
+) error {
+	var households []uuid.UUID
+
+	err := h.store.InTx(ctx, eventstore.Scope{}, func(ctx context.Context, tx *eventstore.Tx) error {
+		var err error
+
+		households, err = h.lookups.AllHouseholds(ctx, tx)
+
+		return err //nolint:wrapcheck // the adapter's error
+	})
+	if err != nil {
+		return fmt.Errorf("list households: %w", err)
+	}
+
+	var errs []error
+
+	for _, household := range households {
+		if ctx.Err() != nil {
+			return errors.Join(append(errs, ctx.Err())...)
+		}
+
+		err := h.store.InTx(ctx, eventstore.Scope{HouseholdID: household}, fn)
+		if err != nil {
+			errs = append(errs, fmt.Errorf("in household %s: %w", household, err))
+		}
+	}
+
+	return errors.Join(errs...)
 }
 
 // Create creates a Household with the caller as its first member, and seeds

@@ -31,7 +31,9 @@ type Notification struct {
 	// them, with their current display names.
 	Member    UserRef
 	RemovedBy UserRef
-	RaisedAt  time.Time
+	// Missing is the Overdue Occurrence of a "missing payment" one.
+	Missing  *domain.MissingOccurrence
+	RaisedAt time.Time
 	// Read is whether the member has marked it read.
 	Read bool
 }
@@ -147,6 +149,62 @@ func (r NotificationRaiser) RaiseSuspectedDuplicatesFound(ctx context.Context, t
 	}
 
 	return nil
+}
+
+// MissingPayment is an Overdue Occurrence of a Scheduled transaction with no
+// suggested Match, as the Household is told about it: its Scheduled
+// transaction and date, the Account, the amount expected on it in the
+// Account's currency, and the Scheduled transaction's name.
+type MissingPayment struct {
+	ScheduledTransactionID uuid.UUID
+	OccurrenceDate         time.Time
+	AccountID              uuid.UUID
+	ExpectedAmount         sharedkernel.Decimal
+	Currency               string
+	Name                   string
+}
+
+// missingPaymentStreams is the namespace of the "missing payment"
+// Notifications' stream IDs.
+var missingPaymentStreams = uuid.MustParse("019aeb51-3c7d-7f40-8e2a-5b9d1c6f0a37")
+
+// MissingPaymentNotificationID is the ID of the "missing payment"
+// Notification about an Occurrence: a name-based UUID (v5) of its Scheduled
+// transaction's ID and its date, so an Occurrence raises one at most.
+func MissingPaymentNotificationID(scheduledTransaction uuid.UUID, date time.Time) uuid.UUID {
+	return uuid.NewSHA1(missingPaymentStreams,
+		append(scheduledTransaction[:], []byte(date.UTC().Format(time.DateOnly))...))
+}
+
+// RaiseMissingPayment raises the "missing payment" Notification about an
+// Overdue Occurrence, in tx, which is set to its Household. It reports
+// false, and records nothing, when the Occurrence already raised one, even
+// if it was Matched or Skipped since and is Overdue again.
+func (r NotificationRaiser) RaiseMissingPayment(ctx context.Context, tx *eventstore.Tx, missing MissingPayment,
+) (bool, error) {
+	date := missing.OccurrenceDate.UTC()
+
+	_, err := r.notifications.Execute(ctx, tx, MissingPaymentNotificationID(missing.ScheduledTransactionID, date),
+		domain.RaiseMissingPayment{
+			AccountID: missing.AccountID,
+			Occurrence: domain.MissingOccurrence{
+				ScheduledTransactionID: missing.ScheduledTransactionID,
+				OccurrenceDate:         time.Date(date.Year(), date.Month(), date.Day(), 0, 0, 0, 0, time.UTC),
+				ExpectedAmount:         missing.ExpectedAmount,
+				Currency:               missing.Currency,
+				Name:                   missing.Name,
+			},
+		})
+
+	switch {
+	case errors.Is(err, domain.ErrNotificationAlreadyRaised):
+		return false, nil
+	case err != nil:
+		return false, fmt.Errorf("raise missing payment for scheduled transaction %s on %s: %w",
+			missing.ScheduledTransactionID, date.Format(time.DateOnly), err)
+	default:
+		return true, nil
+	}
 }
 
 // MembershipNotificationIn reads a Household event and returns the

@@ -338,3 +338,14 @@ Ticket 06:
   - **Occurrences dated after `until` don't count**, and `OVERDUE` ones from any date before today all land today.
   - **A Scheduled Transfer whose Counterpart Account has no balance yet** still moves its own Account.
   - **The operation's tag is a new `Forecast`.**
+
+### 2026-12-04, ticket 05
+
+- **`Notification.notification_id`'s description** said "(UUIDv7)". A `MISSING_PAYMENT` one's ID is a UUIDv5 of its Occurrence, so the description now says so. The shape is unchanged.
+- **Read this way while building it**; challenge any of them here:
+  - **The Notifications list is ordered by `raised_at`, then ID**, newest first. It was ordered by ID alone, which only worked while every ID was a UUIDv7. Migration `000037` adds the new columns and rebuilds the list's index on `(household_id, raised_at DESC, notification_id DESC)`.
+  - **"Households in instance scope"** are those with a member, read from `user_households`, the only Household table instance scope can see. A Household with no member has nobody to notify.
+  - **The worker opens a `wa_app` pool** for its sweeps, beside its `wa_event_store_reader` one for forwarding: a sweep has no event whose Household forwarding would scope it to. Every container already gets `WA_DATABASE_URL`.
+  - **`expected_amount` is the term's signed amount** (negative is money out), in the Account's currency, and `name` is the Scheduled transaction's name when the Notification was raised, so renaming it later doesn't change the Notification.
+  - **A suggested Match is judged at the sweep**: an Overdue Occurrence that has a suggestion then raises nothing, and raises its Notification at a later sweep if the suggestion goes away (for example, the Transaction is Matched to another Occurrence).
+  - **The test harness's worker runs no sweep** unless a test asks for it (`apitest.WithSweepInterval`); tests sweep when they choose (`App.SweepMissingPayments`), so the counts they assert are deterministic.

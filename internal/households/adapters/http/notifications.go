@@ -10,6 +10,7 @@ import (
 
 	"github.com/mumia/wallet-accountant/internal/households/app"
 	"github.com/mumia/wallet-accountant/internal/platform/httpapi"
+	"github.com/mumia/wallet-accountant/internal/platform/httpapi/amount"
 	"github.com/mumia/wallet-accountant/internal/platform/httpapi/oas"
 )
 
@@ -37,7 +38,12 @@ func (h *NotificationHandler) ListNotifications(ctx context.Context, params oas.
 
 	items := make([]oas.Notification, 0, len(list))
 	for _, n := range list {
-		items = append(items, *notificationResponse(n))
+		res, err := notificationResponse(n)
+		if err != nil {
+			return nil, err
+		}
+
+		items = append(items, *res)
 	}
 
 	return &oas.NotificationList{Items: items}, nil
@@ -54,11 +60,11 @@ func (h *NotificationHandler) MarkNotificationRead(ctx context.Context, params o
 		return nil, fmt.Errorf("mark notification read: %w", err)
 	}
 
-	return notificationResponse(n), nil
+	return notificationResponse(n)
 }
 
 // notificationResponse leaves out the fields of other kinds.
-func notificationResponse(n app.Notification) *oas.Notification {
+func notificationResponse(n app.Notification) (*oas.Notification, error) {
 	res := &oas.Notification{
 		NotificationID: n.ID,
 		Kind:           strings.ToUpper(string(n.Kind)),
@@ -88,5 +94,17 @@ func notificationResponse(n app.Notification) *oas.Notification {
 		res.RemovedBy = oas.NewOptUserRef(userRefResponse(n.RemovedBy))
 	}
 
-	return res
+	if m := n.Missing; m != nil {
+		expected, err := amount.Of(m.ExpectedAmount, m.Currency)
+		if err != nil {
+			return nil, fmt.Errorf("write expected amount of notification %s: %w", n.ID, err)
+		}
+
+		res.ScheduledTransactionID = oas.NewOptUUID(m.ScheduledTransactionID)
+		res.OccurrenceDate = oas.NewOptDate(m.OccurrenceDate)
+		res.ExpectedAmount = oas.NewOptMoney(oas.Money{Amount: expected, Currency: oas.CurrencyCode(m.Currency)})
+		res.Name = oas.NewOptString(m.Name)
+	}
+
+	return res, nil
 }
