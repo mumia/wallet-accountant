@@ -49,6 +49,10 @@ type CloseAccountMonthRes interface {
 	closeAccountMonthRes()
 }
 
+type ConfirmOccurrenceMatchesRes interface {
+	confirmOccurrenceMatchesRes()
+}
+
 type CreateCategoryRes interface {
 	createCategoryRes()
 }
@@ -185,6 +189,10 @@ type ListNotificationsRes interface {
 	listNotificationsRes()
 }
 
+type ListOccurrencesRes interface {
+	listOccurrencesRes()
+}
+
 type ListRuleApplicationItemsRes interface {
 	listRuleApplicationItemsRes()
 }
@@ -215,6 +223,10 @@ type ListTransferSuggestionsRes interface {
 
 type MarkNotificationReadRes interface {
 	markNotificationReadRes()
+}
+
+type MatchOccurrenceRes interface {
+	matchOccurrenceRes()
 }
 
 type PreviewRuleRes interface {
@@ -257,12 +269,24 @@ type SetBudgetOverrideRes interface {
 	setBudgetOverrideRes()
 }
 
+type SkipOccurrenceRes interface {
+	skipOccurrenceRes()
+}
+
 type TestCsvMappingRes interface {
 	testCsvMappingRes()
 }
 
 type UndoRuleApplicationRes interface {
 	undoRuleApplicationRes()
+}
+
+type UnmatchOccurrenceRes interface {
+	unmatchOccurrenceRes()
+}
+
+type UnskipOccurrenceRes interface {
+	unskipOccurrenceRes()
 }
 
 type UpdateScheduledTransactionRes interface {

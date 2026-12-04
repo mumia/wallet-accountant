@@ -175,6 +175,7 @@ func transactionOut(d app.TransactionDetail) (*oas.Transaction, error) {
 		CounterpartAccountID:    optionalID(d.CounterpartAccountID),
 		MatchID:                 optionalID(d.MatchID),
 		CreatedByTransfer:       optionalTrue(d.CreatedByTransfer),
+		ScheduledMatch:          scheduledMatch(d.ScheduledMatch),
 	}
 
 	if !d.ValueDate.IsZero() {

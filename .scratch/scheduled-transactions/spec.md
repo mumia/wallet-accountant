@@ -316,3 +316,13 @@ Ticket 06:
   - **Listed under its Counterpart Account** means the Counterpart Account of the latest term. A Scheduled transaction that was a Transfer and was changed to a Category from a date is no longer listed under its old Counterpart Account, even though its earlier Occurrences move money there.
   - **The order of the checks** follows `invalid-transfer`'s: `CATEGORY_AND_TRANSFER` first, without reading either; then the amount and tolerance; then `UNKNOWN_ACCOUNT` (read through the Ledger port), `SAME_ACCOUNT`, `CURRENCY_MISMATCH` and `ACCOUNT_KIND_NOT_SUPPORTED`.
   - **A Category Scheduled transaction on a loan or crypto wallet Account is allowed.** Only a Scheduled Transfer checks the Account kinds, as only Transfers do.
+
+### 2026-12-04, ticket 03
+
+- **`AccountTransaction` gets the optional `scheduled_match` too.** The spec gives it to `Transaction`, but `listAccountTransactions`, where the badge is tested, returns `AccountTransaction`. Additive.
+- **Read this way while building it**; challenge any of them here:
+  - **Statuses of `invalid-occurrence-match`:** 409 for `OCCURRENCE_SETTLED` and `TRANSACTION_ALREADY_MATCHED` (the current state conflicts, as "409 through the unique index" in the tests), 422 for `NOT_A_CANDIDATE` and `NO_SUCH_OCCURRENCE`. Skip and Unskip use the same problem type for their refusals.
+  - **Responses:** PUT match and skip return the Occurrence (200). DELETE match and skip return 204 and do nothing on an Occurrence that isn't Matched or Skipped, as `clearBudgetOverride` does. Matching again to the same Transaction, or Skipping again, records nothing.
+  - **Confirm all** answers `{ items: [{ scheduled_transaction_id, date, transaction_id, outcome }] }`, in the order given. `outcome` is `MATCHED`, `NOT_FOUND` (the Scheduled transaction isn't the Household's or was deleted), or the reason Match would give. An empty list is 400 (`minItems: 1`).
+  - **Which Occurrences compete for suggestions:** every unsettled Occurrence of the Household, from each start date up to today + 31 days (the widest window, since booked Transactions aren't dated after today). So both Occurrence lists, and later the Forecast and the sweep, suggest the same.
+  - **`until` before today** on `listOccurrences` is 400.

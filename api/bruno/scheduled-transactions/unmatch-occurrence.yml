@@ -1,0 +1,33 @@
+info:
+  name: Unmatch an Occurrence
+  type: http
+  seq: 9
+http:
+  method: DELETE
+  url: '{{baseUrl}}/households/:household_id/scheduled-transactions/:scheduled_transaction_id/occurrences/:date/match'
+  params:
+    - name: household_id
+      value: '{{household_id}}'
+      type: path
+      description: The Household's ID
+    - name: scheduled_transaction_id
+      value: '{{scheduled_transaction_id}}'
+      type: path
+      description: The Scheduled transaction's ID
+    - name: date
+      value: '{{date}}'
+      type: path
+      description: The Occurrence's date, which identifies it with its Scheduled transaction
+  headers:
+    - name: Idempotency-Key
+      value: '{{$randomUUID}}'
+      description: A key the client chooses for one request, such as a UUID.
+  auth: inherit
+docs: |-
+  Removes the Occurrence's Match, so it goes back to its date-derived
+  state and its Transaction can be Matched again. An Occurrence that
+  isn't Matched is left as it is. A date the Scheduled transaction
+  produces no Occurrence on gets 422
+  `/problems/invalid-occurrence-match` (`NO_SUCH_OCCURRENCE`).
+
+  Operation `unmatchOccurrence`.

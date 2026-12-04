@@ -476,7 +476,8 @@ type AccountTransaction struct {
 	// The Match linking this Transfer leg to the other one; absent while it is In transit.
 	MatchID OptUUID `json:"match_id"`
 	// Whether an Accept as Transfer recorded this cash leg automatically.
-	CreatedByTransfer OptBool `json:"created_by_transfer"`
+	CreatedByTransfer OptBool           `json:"created_by_transfer"`
+	ScheduledMatch    OptScheduledMatch `json:"scheduled_match"`
 }
 
 // GetTransactionID returns the value of TransactionID.
@@ -544,6 +545,11 @@ func (s *AccountTransaction) GetCreatedByTransfer() OptBool {
 	return s.CreatedByTransfer
 }
 
+// GetScheduledMatch returns the value of ScheduledMatch.
+func (s *AccountTransaction) GetScheduledMatch() OptScheduledMatch {
+	return s.ScheduledMatch
+}
+
 // SetTransactionID sets the value of TransactionID.
 func (s *AccountTransaction) SetTransactionID(val uuid.UUID) {
 	s.TransactionID = val
@@ -607,6 +613,11 @@ func (s *AccountTransaction) SetMatchID(val OptUUID) {
 // SetCreatedByTransfer sets the value of CreatedByTransfer.
 func (s *AccountTransaction) SetCreatedByTransfer(val OptBool) {
 	s.CreatedByTransfer = val
+}
+
+// SetScheduledMatch sets the value of ScheduledMatch.
+func (s *AccountTransaction) SetScheduledMatch(val OptScheduledMatch) {
+	s.ScheduledMatch = val
 }
 
 // A page of an Account's Transactions.
@@ -1857,6 +1868,18 @@ func (*CloseAccountMonthNotFound) closeAccountMonthRes() {}
 type CloseAccountMonthUnauthorized Problem
 
 func (*CloseAccountMonthUnauthorized) closeAccountMonthRes() {}
+
+type ConfirmOccurrenceMatchesBadRequest Problem
+
+func (*ConfirmOccurrenceMatchesBadRequest) confirmOccurrenceMatchesRes() {}
+
+type ConfirmOccurrenceMatchesNotFound Problem
+
+func (*ConfirmOccurrenceMatchesNotFound) confirmOccurrenceMatchesRes() {}
+
+type ConfirmOccurrenceMatchesUnauthorized Problem
+
+func (*ConfirmOccurrenceMatchesUnauthorized) confirmOccurrenceMatchesRes() {}
 
 // A Connection between an Account and a source of its transactions.
 // Ref: #/components/schemas/Connection
@@ -3378,6 +3401,18 @@ type ListNotificationsUnauthorized Problem
 
 func (*ListNotificationsUnauthorized) listNotificationsRes() {}
 
+type ListOccurrencesBadRequest Problem
+
+func (*ListOccurrencesBadRequest) listOccurrencesRes() {}
+
+type ListOccurrencesNotFound Problem
+
+func (*ListOccurrencesNotFound) listOccurrencesRes() {}
+
+type ListOccurrencesUnauthorized Problem
+
+func (*ListOccurrencesUnauthorized) listOccurrencesRes() {}
+
 type ListRuleApplicationItemsBadRequest Problem
 
 func (*ListRuleApplicationItemsBadRequest) listRuleApplicationItemsRes() {}
@@ -3561,6 +3596,26 @@ func (s *MatchLeg) SetTransactionID(val uuid.UUID) {
 func (s *MatchLeg) SetAccountID(val uuid.UUID) {
 	s.AccountID = val
 }
+
+type MatchOccurrenceBadRequest Problem
+
+func (*MatchOccurrenceBadRequest) matchOccurrenceRes() {}
+
+type MatchOccurrenceConflict OccurrenceMatchProblem
+
+func (*MatchOccurrenceConflict) matchOccurrenceRes() {}
+
+type MatchOccurrenceNotFound Problem
+
+func (*MatchOccurrenceNotFound) matchOccurrenceRes() {}
+
+type MatchOccurrenceUnauthorized Problem
+
+func (*MatchOccurrenceUnauthorized) matchOccurrenceRes() {}
+
+type MatchOccurrenceUnprocessableEntity OccurrenceMatchProblem
+
+func (*MatchOccurrenceUnprocessableEntity) matchOccurrenceRes() {}
 
 type MatchingWindowDays int32
 
@@ -4545,6 +4600,9 @@ func (s *Occurrence) SetSuggestion(val OptTransaction) {
 	s.Suggestion = val
 }
 
+func (*Occurrence) matchOccurrenceRes() {}
+func (*Occurrence) skipOccurrenceRes()  {}
+
 // Occurrences, by date.
 // Ref: #/components/schemas/OccurrenceList
 type OccurrenceList struct {
@@ -4562,7 +4620,228 @@ func (s *OccurrenceList) SetItems(val []Occurrence) {
 	s.Items = val
 }
 
+func (*OccurrenceList) listOccurrencesRes()                     {}
 func (*OccurrenceList) listScheduledTransactionOccurrencesRes() {}
+
+// The Matches to confirm, as the member saw them.
+// Ref: #/components/schemas/OccurrenceMatchConfirmation
+type OccurrenceMatchConfirmation struct {
+	// The Matches, at most 100.
+	Items []OccurrenceMatchItem `json:"items"`
+}
+
+// GetItems returns the value of Items.
+func (s *OccurrenceMatchConfirmation) GetItems() []OccurrenceMatchItem {
+	return s.Items
+}
+
+// SetItems sets the value of Items.
+func (s *OccurrenceMatchConfirmation) SetItems(val []OccurrenceMatchItem) {
+	s.Items = val
+}
+
+// One Match to confirm.
+// Ref: #/components/schemas/OccurrenceMatchItem
+type OccurrenceMatchItem struct {
+	// The Occurrence's Scheduled transaction.
+	ScheduledTransactionID uuid.UUID `json:"scheduled_transaction_id"`
+	// The Occurrence's date.
+	Date time.Time `json:"date"`
+	// The Transaction to Match it to.
+	TransactionID uuid.UUID `json:"transaction_id"`
+}
+
+// GetScheduledTransactionID returns the value of ScheduledTransactionID.
+func (s *OccurrenceMatchItem) GetScheduledTransactionID() uuid.UUID {
+	return s.ScheduledTransactionID
+}
+
+// GetDate returns the value of Date.
+func (s *OccurrenceMatchItem) GetDate() time.Time {
+	return s.Date
+}
+
+// GetTransactionID returns the value of TransactionID.
+func (s *OccurrenceMatchItem) GetTransactionID() uuid.UUID {
+	return s.TransactionID
+}
+
+// SetScheduledTransactionID sets the value of ScheduledTransactionID.
+func (s *OccurrenceMatchItem) SetScheduledTransactionID(val uuid.UUID) {
+	s.ScheduledTransactionID = val
+}
+
+// SetDate sets the value of Date.
+func (s *OccurrenceMatchItem) SetDate(val time.Time) {
+	s.Date = val
+}
+
+// SetTransactionID sets the value of TransactionID.
+func (s *OccurrenceMatchItem) SetTransactionID(val uuid.UUID) {
+	s.TransactionID = val
+}
+
+type OccurrenceMatchOutcome string
+
+// Problem details (RFC 9457) of an Occurrence command that is refused
+// (`/problems/invalid-occurrence-match`), with why in `reason`.
+// Ref: #/components/schemas/OccurrenceMatchProblem
+type OccurrenceMatchProblem struct {
+	// Identifies the problem type.
+	Type string `json:"type"`
+	// A short, human-readable summary of the problem type.
+	Title string `json:"title"`
+	// The HTTP status code.
+	Status int32 `json:"status"`
+	// A human-readable explanation of this occurrence.
+	Detail OptString `json:"detail"`
+	// Why it is refused. `NOT_A_CANDIDATE` (422): the Transaction isn't a candidate for the Occurrence.
+	// `NO_SUCH_OCCURRENCE` (422): the Scheduled transaction produces no Occurrence on that date.
+	// `OCCURRENCE_SETTLED` (409): the Occurrence is already Matched to another Transaction, or Skipped.
+	// `TRANSACTION_ALREADY_MATCHED` (409): the Transaction is Matched to another Occurrence.
+	Reason OptString `json:"reason"`
+}
+
+// GetType returns the value of Type.
+func (s *OccurrenceMatchProblem) GetType() string {
+	return s.Type
+}
+
+// GetTitle returns the value of Title.
+func (s *OccurrenceMatchProblem) GetTitle() string {
+	return s.Title
+}
+
+// GetStatus returns the value of Status.
+func (s *OccurrenceMatchProblem) GetStatus() int32 {
+	return s.Status
+}
+
+// GetDetail returns the value of Detail.
+func (s *OccurrenceMatchProblem) GetDetail() OptString {
+	return s.Detail
+}
+
+// GetReason returns the value of Reason.
+func (s *OccurrenceMatchProblem) GetReason() OptString {
+	return s.Reason
+}
+
+// SetType sets the value of Type.
+func (s *OccurrenceMatchProblem) SetType(val string) {
+	s.Type = val
+}
+
+// SetTitle sets the value of Title.
+func (s *OccurrenceMatchProblem) SetTitle(val string) {
+	s.Title = val
+}
+
+// SetStatus sets the value of Status.
+func (s *OccurrenceMatchProblem) SetStatus(val int32) {
+	s.Status = val
+}
+
+// SetDetail sets the value of Detail.
+func (s *OccurrenceMatchProblem) SetDetail(val OptString) {
+	s.Detail = val
+}
+
+// SetReason sets the value of Reason.
+func (s *OccurrenceMatchProblem) SetReason(val OptString) {
+	s.Reason = val
+}
+
+func (*OccurrenceMatchProblem) unmatchOccurrenceRes() {}
+func (*OccurrenceMatchProblem) unskipOccurrenceRes()  {}
+
+// The Transaction to Match an Occurrence to.
+// Ref: #/components/schemas/OccurrenceMatchRequest
+type OccurrenceMatchRequest struct {
+	// A booked Transaction that is a candidate for the Occurrence.
+	TransactionID uuid.UUID `json:"transaction_id"`
+}
+
+// GetTransactionID returns the value of TransactionID.
+func (s *OccurrenceMatchRequest) GetTransactionID() uuid.UUID {
+	return s.TransactionID
+}
+
+// SetTransactionID sets the value of TransactionID.
+func (s *OccurrenceMatchRequest) SetTransactionID(val uuid.UUID) {
+	s.TransactionID = val
+}
+
+// One confirmed Match and its outcome.
+// Ref: #/components/schemas/OccurrenceMatchResult
+type OccurrenceMatchResult struct {
+	// The Occurrence's Scheduled transaction.
+	ScheduledTransactionID uuid.UUID `json:"scheduled_transaction_id"`
+	// The Occurrence's date.
+	Date time.Time `json:"date"`
+	// The Transaction.
+	TransactionID uuid.UUID              `json:"transaction_id"`
+	Outcome       OccurrenceMatchOutcome `json:"outcome"`
+}
+
+// GetScheduledTransactionID returns the value of ScheduledTransactionID.
+func (s *OccurrenceMatchResult) GetScheduledTransactionID() uuid.UUID {
+	return s.ScheduledTransactionID
+}
+
+// GetDate returns the value of Date.
+func (s *OccurrenceMatchResult) GetDate() time.Time {
+	return s.Date
+}
+
+// GetTransactionID returns the value of TransactionID.
+func (s *OccurrenceMatchResult) GetTransactionID() uuid.UUID {
+	return s.TransactionID
+}
+
+// GetOutcome returns the value of Outcome.
+func (s *OccurrenceMatchResult) GetOutcome() OccurrenceMatchOutcome {
+	return s.Outcome
+}
+
+// SetScheduledTransactionID sets the value of ScheduledTransactionID.
+func (s *OccurrenceMatchResult) SetScheduledTransactionID(val uuid.UUID) {
+	s.ScheduledTransactionID = val
+}
+
+// SetDate sets the value of Date.
+func (s *OccurrenceMatchResult) SetDate(val time.Time) {
+	s.Date = val
+}
+
+// SetTransactionID sets the value of TransactionID.
+func (s *OccurrenceMatchResult) SetTransactionID(val uuid.UUID) {
+	s.TransactionID = val
+}
+
+// SetOutcome sets the value of Outcome.
+func (s *OccurrenceMatchResult) SetOutcome(val OccurrenceMatchOutcome) {
+	s.Outcome = val
+}
+
+// Each confirmed Match's outcome, in the order given.
+// Ref: #/components/schemas/OccurrenceMatchResultList
+type OccurrenceMatchResultList struct {
+	// The outcomes.
+	Items []OccurrenceMatchResult `json:"items"`
+}
+
+// GetItems returns the value of Items.
+func (s *OccurrenceMatchResultList) GetItems() []OccurrenceMatchResult {
+	return s.Items
+}
+
+// SetItems sets the value of Items.
+func (s *OccurrenceMatchResultList) SetItems(val []OccurrenceMatchResult) {
+	s.Items = val
+}
+
+func (*OccurrenceMatchResultList) confirmOccurrenceMatchesRes() {}
 
 type OccurrenceState string
 
@@ -8066,6 +8345,26 @@ type SetBudgetOverrideUnauthorized Problem
 
 func (*SetBudgetOverrideUnauthorized) setBudgetOverrideRes() {}
 
+type SkipOccurrenceBadRequest Problem
+
+func (*SkipOccurrenceBadRequest) skipOccurrenceRes() {}
+
+type SkipOccurrenceConflict OccurrenceMatchProblem
+
+func (*SkipOccurrenceConflict) skipOccurrenceRes() {}
+
+type SkipOccurrenceNotFound Problem
+
+func (*SkipOccurrenceNotFound) skipOccurrenceRes() {}
+
+type SkipOccurrenceUnauthorized Problem
+
+func (*SkipOccurrenceUnauthorized) skipOccurrenceRes() {}
+
+type SkipOccurrenceUnprocessableEntity OccurrenceMatchProblem
+
+func (*SkipOccurrenceUnprocessableEntity) skipOccurrenceRes() {}
+
 // Problem details (RFC 9457) of a refused statement file. An unreadable file lists its bad `rows`; a
 // failed Balance check gives the `expected_balance` (the Opening balance plus every non-Discarded
 // Imported transaction, the file's new rows included), the `export_balance`, and the `difference`
@@ -9135,6 +9434,40 @@ func (*UndoRuleApplicationNotFound) undoRuleApplicationRes() {}
 type UndoRuleApplicationUnauthorized Problem
 
 func (*UndoRuleApplicationUnauthorized) undoRuleApplicationRes() {}
+
+type UnmatchOccurrenceBadRequest Problem
+
+func (*UnmatchOccurrenceBadRequest) unmatchOccurrenceRes() {}
+
+// UnmatchOccurrenceNoContent is response for UnmatchOccurrence operation.
+type UnmatchOccurrenceNoContent struct{}
+
+func (*UnmatchOccurrenceNoContent) unmatchOccurrenceRes() {}
+
+type UnmatchOccurrenceNotFound Problem
+
+func (*UnmatchOccurrenceNotFound) unmatchOccurrenceRes() {}
+
+type UnmatchOccurrenceUnauthorized Problem
+
+func (*UnmatchOccurrenceUnauthorized) unmatchOccurrenceRes() {}
+
+type UnskipOccurrenceBadRequest Problem
+
+func (*UnskipOccurrenceBadRequest) unskipOccurrenceRes() {}
+
+// UnskipOccurrenceNoContent is response for UnskipOccurrence operation.
+type UnskipOccurrenceNoContent struct{}
+
+func (*UnskipOccurrenceNoContent) unskipOccurrenceRes() {}
+
+type UnskipOccurrenceNotFound Problem
+
+func (*UnskipOccurrenceNotFound) unskipOccurrenceRes() {}
+
+type UnskipOccurrenceUnauthorized Problem
+
+func (*UnskipOccurrenceUnauthorized) unskipOccurrenceRes() {}
 
 type UpdateScheduledTransactionBadRequest Problem
 

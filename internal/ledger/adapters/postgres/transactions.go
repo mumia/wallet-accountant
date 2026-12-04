@@ -298,3 +298,56 @@ func (TransactionReader) TransferCounterparts(ctx context.Context, tx *eventstor
 
 	return list, nil
 }
+
+// BookedTransactions implements app.TransactionReader with the Account
+// Posting lookup rows, named with their Category.
+func (TransactionReader) BookedTransactions(ctx context.Context, tx *eventstore.Tx, accounts []uuid.UUID,
+	from, to time.Time,
+) ([]app.TransactionDetail, error) {
+	rows, err := tx.Query(ctx, `SELECT p.transaction_id, p.account_id, p.amount::text, p.currency, p.booking_date,
+			p.transaction_date, t.value_date, p.description, t.party,
+			COALESCE(p.category_id, '00000000-0000-0000-0000-000000000000'), COALESCE(c.name, ''),
+			COALESCE(t.imported_transaction_id, '00000000-0000-0000-0000-000000000000'),
+			COALESCE(t.counterpart_account_id, '00000000-0000-0000-0000-000000000000'),
+			COALESCE(t.match_id, '00000000-0000-0000-0000-000000000000'),
+			t.created_by_transfer
+		FROM account_postings p
+		JOIN ledger_transactions t ON t.household_id = p.household_id AND t.id = p.transaction_id
+		LEFT JOIN categories c ON c.household_id = p.household_id AND c.id = p.category_id
+		WHERE p.household_id = $1 AND p.account_id = ANY($2::uuid[])
+		  AND p.transaction_date BETWEEN $3::date AND $4::date
+		  AND t.reversal_of_transaction_id IS NULL AND t.reversed_by_transaction_id IS NULL
+		ORDER BY p.transaction_date, p.transaction_id, p.account_id`,
+		tx.HouseholdID(), accounts, from.Format(domain.DateLayout), to.Format(domain.DateLayout))
+	if err != nil {
+		return nil, fmt.Errorf("list booked transactions: %w", err)
+	}
+
+	list, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (app.TransactionDetail, error) {
+		var (
+			d         app.TransactionDetail
+			amount    string
+			valueDate *time.Time
+		)
+
+		if err := r.Scan(&d.ID, &d.AccountID, &amount, &d.Currency, &d.BookingDate, &d.TransactionDate, &valueDate,
+			&d.Description, &d.Party, &d.CategoryID, &d.CategoryName, &d.ImportedTransactionID,
+			&d.CounterpartAccountID, &d.MatchID, &d.CreatedByTransfer); err != nil {
+			return d, err //nolint:wrapcheck // wrapped below
+		}
+
+		if valueDate != nil {
+			d.ValueDate = *valueDate
+		}
+
+		v, err := sharedkernel.ParseDecimal(amount)
+		d.Amount = v
+
+		return d, err //nolint:wrapcheck // wrapped below
+	})
+	if err != nil {
+		return nil, fmt.Errorf("list booked transactions: %w", err)
+	}
+
+	return list, nil
+}

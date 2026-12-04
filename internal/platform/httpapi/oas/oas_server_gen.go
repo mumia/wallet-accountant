@@ -220,6 +220,15 @@ type Handler interface {
 	//
 	// POST /households/{household_id}/accounts/{account_id}/months/{booking_month}/close
 	CloseAccountMonth(ctx context.Context, req *MonthClosing, params CloseAccountMonthParams) (CloseAccountMonthRes, error)
+	// ConfirmOccurrenceMatches implements confirmOccurrenceMatches operation.
+	//
+	// Confirms each Match the member saw, usually the suggestions in the Occurrences list, as
+	// `matchOccurrence` does. Each one is confirmed in its own database transaction, so one stale
+	// suggestion doesn't block the rest, and the response reports each one's `outcome`, in the order
+	// given. At most 100 at once.
+	//
+	// POST /households/{household_id}/occurrence-matches
+	ConfirmOccurrenceMatches(ctx context.Context, req *OccurrenceMatchConfirmation, params ConfirmOccurrenceMatchesParams) (ConfirmOccurrenceMatchesRes, error)
 	// CreateCategory implements createCategory operation.
 	//
 	// Creates an Income or Expense Category, at the root or under `parent_id`. A sub-Category takes its
@@ -555,6 +564,17 @@ type Handler interface {
 	//
 	// GET /households/{household_id}/notifications
 	ListNotifications(ctx context.Context, params ListNotificationsParams) (ListNotificationsRes, error)
+	// ListOccurrences implements listOccurrences operation.
+	//
+	// Every `OVERDUE` and `DUE` Occurrence of the Household's Scheduled transactions, and the `UPCOMING`
+	// ones up to `until`, sorted by date, then name. Each has its `suggestion`: the booked Transaction
+	// suggested as its Match, when there is one. Suggestions are worked out when read: every pair of an
+	// unsettled Occurrence and a candidate is ranked by date distance, then amount distance, then
+	// Transaction ID, and taken greedily, so no Transaction is suggested twice. A suggested Match already
+	// takes the Occurrence out of the Forecast.
+	//
+	// GET /households/{household_id}/occurrences
+	ListOccurrences(ctx context.Context, params ListOccurrencesParams) (ListOccurrencesRes, error)
 	// ListRuleApplicationItems implements listRuleApplicationItems operation.
 	//
 	// Every Transaction the Rule application recategorised, in the order it recorded them, with its
@@ -583,7 +603,8 @@ type Handler interface {
 	// state, sorted by date: at most 24 months (400 otherwise). States are worked out when read, today
 	// being the UTC date: `MATCHED` or `SKIPPED` when that is stored for it; otherwise `UPCOMING` after
 	// today, `DUE` from today back to `matching_window_days` days ago, and `OVERDUE` before that. A
-	// `MATCHED` one names its `transaction_id`.
+	// `MATCHED` one names its `transaction_id`, and an unsettled one its `suggestion`, worked out as in
+	// `listOccurrences`.
 	//
 	// GET /households/{household_id}/scheduled-transactions/{scheduled_transaction_id}/occurrences
 	ListScheduledTransactionOccurrences(ctx context.Context, params ListScheduledTransactionOccurrencesParams) (ListScheduledTransactionOccurrencesRes, error)
@@ -630,6 +651,24 @@ type Handler interface {
 	//
 	// POST /households/{household_id}/notifications/{notification_id}/read
 	MarkNotificationRead(ctx context.Context, params MarkNotificationReadParams) (MarkNotificationReadRes, error)
+	// MatchOccurrence implements matchOccurrence operation.
+	//
+	// Confirms that the Transaction is the money the Occurrence expected. The Transaction must still be a
+	// candidate: booked on the Scheduled transaction's Account (or, for a Scheduled Transfer, a leg naming
+	// the Counterpart Account, or the opposite leg on the Counterpart Account), neither reversed nor a
+	// reversal, dated within `matching_window_days` of the Occurrence, of the expected amount's sign and
+	// within its tolerance, and in the same Category or with the same Party. Any candidate can be Matched,
+	// not only the suggested one, and a closed month doesn't matter. Matching it again to the same
+	// Transaction changes nothing.
+	//
+	// `/problems/invalid-occurrence-match` says why it is refused in `reason`: 422 for `NOT_A_CANDIDATE`
+	// and `NO_SUCH_OCCURRENCE` (the Scheduled transaction produces no Occurrence on that date); 409 for
+	// `OCCURRENCE_SETTLED` (already Matched to another Transaction, or Skipped) and
+	// `TRANSACTION_ALREADY_MATCHED` (Matched to another Occurrence, even by a confirm that raced this
+	// one).
+	//
+	// PUT /households/{household_id}/scheduled-transactions/{scheduled_transaction_id}/occurrences/{date}/match
+	MatchOccurrence(ctx context.Context, req *OccurrenceMatchRequest, params MatchOccurrenceParams) (MatchOccurrenceRes, error)
 	// PreviewRule implements previewRule operation.
 	//
 	// Works out every Accepted Transaction a Rule with this definition would recategorise if it were
@@ -786,6 +825,16 @@ type Handler interface {
 	//
 	// PUT /households/{household_id}/budgets/{category_id}/overrides/{month}
 	SetBudgetOverride(ctx context.Context, req *BudgetOverrideSetting, params SetBudgetOverrideParams) (SetBudgetOverrideRes, error)
+	// SkipOccurrence implements skipOccurrence operation.
+	//
+	// Records that the Occurrence won't happen, so it is no longer due, overdue or forecast. Skipping it
+	// again changes nothing. A Matched Occurrence gets 409 `/problems/invalid-occurrence-match`
+	// (`OCCURRENCE_SETTLED`): Unmatch it first. A date the Scheduled transaction produces no Occurrence on
+	// gets 422 (`NO_SUCH_OCCURRENCE`). Once any Occurrence was Skipped, the Scheduled transaction can no
+	// longer be deleted, even after an Unskip.
+	//
+	// PUT /households/{household_id}/scheduled-transactions/{scheduled_transaction_id}/occurrences/{date}/skip
+	SkipOccurrence(ctx context.Context, params SkipOccurrenceParams) (SkipOccurrenceRes, error)
 	// TestCsvMapping implements testCsvMapping operation.
 	//
 	// Reads a sample statement file with an unsaved CSV mapping, exactly as an upload would read it, and
@@ -809,6 +858,22 @@ type Handler interface {
 	//
 	// POST /households/{household_id}/rule-applications/{rule_application_id}/undo
 	UndoRuleApplication(ctx context.Context, params UndoRuleApplicationParams) (UndoRuleApplicationRes, error)
+	// UnmatchOccurrence implements unmatchOccurrence operation.
+	//
+	// Removes the Occurrence's Match, so it goes back to its date-derived state and its Transaction can be
+	// Matched again. An Occurrence that isn't Matched is left as it is. A date the Scheduled transaction
+	// produces no Occurrence on gets 422 `/problems/invalid-occurrence-match` (`NO_SUCH_OCCURRENCE`).
+	//
+	// DELETE /households/{household_id}/scheduled-transactions/{scheduled_transaction_id}/occurrences/{date}/match
+	UnmatchOccurrence(ctx context.Context, params UnmatchOccurrenceParams) (UnmatchOccurrenceRes, error)
+	// UnskipOccurrence implements unskipOccurrence operation.
+	//
+	// Undoes a Skip made by mistake, so the Occurrence is expected again. An Occurrence that isn't Skipped
+	// is left as it is. A date the Scheduled transaction produces no Occurrence on gets 422
+	// `/problems/invalid-occurrence-match` (`NO_SUCH_OCCURRENCE`).
+	//
+	// DELETE /households/{household_id}/scheduled-transactions/{scheduled_transaction_id}/occurrences/{date}/skip
+	UnskipOccurrence(ctx context.Context, params UnskipOccurrenceParams) (UnskipOccurrenceRes, error)
 	// UpdateScheduledTransaction implements updateScheduledTransaction operation.
 	//
 	// Changes what is given and keeps the rest. None of these is dated: each applies to the whole

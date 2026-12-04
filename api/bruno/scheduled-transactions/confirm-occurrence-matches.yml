@@ -1,0 +1,37 @@
+info:
+  name: Confirm several Matches at once
+  type: http
+  seq: 12
+http:
+  method: POST
+  url: '{{baseUrl}}/households/:household_id/occurrence-matches'
+  params:
+    - name: household_id
+      value: '{{household_id}}'
+      type: path
+      description: The Household's ID
+  headers:
+    - name: Idempotency-Key
+      value: '{{$randomUUID}}'
+      description: A key the client chooses for one request, such as a UUID.
+  body:
+    type: json
+    data: |-
+      {
+        "items": [
+          {
+            "scheduled_transaction_id": "00000000-0000-0000-0000-000000000000",
+            "date": "2027-02-25",
+            "transaction_id": "00000000-0000-0000-0000-000000000000"
+          }
+        ]
+      }
+  auth: inherit
+docs: |-
+  Confirms each Match the member saw, usually the suggestions in the
+  Occurrences list, as `matchOccurrence` does. Each one is confirmed
+  in its own database transaction, so one stale suggestion doesn't
+  block the rest, and the response reports each one's `outcome`, in
+  the order given. At most 100 at once.
+
+  Operation `confirmOccurrenceMatches`.

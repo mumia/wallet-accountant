@@ -1354,7 +1354,8 @@ paths:
         being the UTC date: `MATCHED` or `SKIPPED` when that is stored for
         it; otherwise `UPCOMING` after today, `DUE` from today back to
         `matching_window_days` days ago, and `OVERDUE` before that. A
-        `MATCHED` one names its `transaction_id`.
+        `MATCHED` one names its `transaction_id`, and an unsettled one its
+        `suggestion`, worked out as in `listOccurrences`.
       tags:
         - Scheduled transactions
       parameters:
@@ -1379,6 +1380,236 @@ paths:
       responses:
         '200':
           description: The Occurrences, by date
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OccurrenceList'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        default:
+          $ref: '#/components/responses/Problem'
+  /households/{household_id}/scheduled-transactions/{scheduled_transaction_id}/occurrences/{date}/match:
+    put:
+      operationId: matchOccurrence
+      summary: Match an Occurrence to a Transaction
+      description: |
+        Confirms that the Transaction is the money the Occurrence expected.
+        The Transaction must still be a candidate: booked on the
+        Scheduled transaction's Account (or, for a Scheduled Transfer, a
+        leg naming the Counterpart Account, or the opposite leg on the
+        Counterpart Account), neither reversed nor a reversal, dated
+        within `matching_window_days` of the Occurrence, of the expected
+        amount's sign and within its tolerance, and in the same Category
+        or with the same Party. Any candidate can be Matched, not only the
+        suggested one, and a closed month doesn't matter. Matching it again
+        to the same Transaction changes nothing.
+
+        `/problems/invalid-occurrence-match` says why it is refused in
+        `reason`: 422 for `NOT_A_CANDIDATE` and `NO_SUCH_OCCURRENCE` (the
+        Scheduled transaction produces no Occurrence on that date); 409
+        for `OCCURRENCE_SETTLED` (already Matched to another Transaction,
+        or Skipped) and `TRANSACTION_ALREADY_MATCHED` (Matched to another
+        Occurrence, even by a confirm that raced this one).
+      tags:
+        - Scheduled transactions
+      parameters:
+        - $ref: '#/components/parameters/HouseholdID'
+        - $ref: '#/components/parameters/ScheduledTransactionID'
+        - $ref: '#/components/parameters/OccurrenceDate'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OccurrenceMatchRequest'
+      responses:
+        '200':
+          description: The Occurrence, `MATCHED`
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Occurrence'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/OccurrenceMatchConflict'
+        '422':
+          $ref: '#/components/responses/OccurrenceMatchRefused'
+        default:
+          $ref: '#/components/responses/Problem'
+    delete:
+      operationId: unmatchOccurrence
+      summary: Unmatch an Occurrence
+      description: |
+        Removes the Occurrence's Match, so it goes back to its date-derived
+        state and its Transaction can be Matched again. An Occurrence that
+        isn't Matched is left as it is. A date the Scheduled transaction
+        produces no Occurrence on gets 422
+        `/problems/invalid-occurrence-match` (`NO_SUCH_OCCURRENCE`).
+      tags:
+        - Scheduled transactions
+      parameters:
+        - $ref: '#/components/parameters/HouseholdID'
+        - $ref: '#/components/parameters/ScheduledTransactionID'
+        - $ref: '#/components/parameters/OccurrenceDate'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '204':
+          description: The Occurrence isn't Matched
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/OccurrenceMatchRefused'
+        default:
+          $ref: '#/components/responses/Problem'
+  /households/{household_id}/scheduled-transactions/{scheduled_transaction_id}/occurrences/{date}/skip:
+    put:
+      operationId: skipOccurrence
+      summary: Skip an Occurrence
+      description: |
+        Records that the Occurrence won't happen, so it is no longer due,
+        overdue or forecast. Skipping it again changes nothing. A Matched
+        Occurrence gets 409 `/problems/invalid-occurrence-match`
+        (`OCCURRENCE_SETTLED`): Unmatch it first. A date the Scheduled
+        transaction produces no Occurrence on gets 422
+        (`NO_SUCH_OCCURRENCE`). Once any Occurrence was Skipped, the
+        Scheduled transaction can no longer be deleted, even after an
+        Unskip.
+      tags:
+        - Scheduled transactions
+      parameters:
+        - $ref: '#/components/parameters/HouseholdID'
+        - $ref: '#/components/parameters/ScheduledTransactionID'
+        - $ref: '#/components/parameters/OccurrenceDate'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '200':
+          description: The Occurrence, `SKIPPED`
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Occurrence'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/OccurrenceMatchConflict'
+        '422':
+          $ref: '#/components/responses/OccurrenceMatchRefused'
+        default:
+          $ref: '#/components/responses/Problem'
+    delete:
+      operationId: unskipOccurrence
+      summary: Unskip an Occurrence
+      description: |
+        Undoes a Skip made by mistake, so the Occurrence is expected again.
+        An Occurrence that isn't Skipped is left as it is. A date the
+        Scheduled transaction produces no Occurrence on gets 422
+        `/problems/invalid-occurrence-match` (`NO_SUCH_OCCURRENCE`).
+      tags:
+        - Scheduled transactions
+      parameters:
+        - $ref: '#/components/parameters/HouseholdID'
+        - $ref: '#/components/parameters/ScheduledTransactionID'
+        - $ref: '#/components/parameters/OccurrenceDate'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '204':
+          description: The Occurrence isn't Skipped
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/OccurrenceMatchRefused'
+        default:
+          $ref: '#/components/responses/Problem'
+  /households/{household_id}/occurrence-matches:
+    post:
+      operationId: confirmOccurrenceMatches
+      summary: Confirm several Matches at once
+      description: |
+        Confirms each Match the member saw, usually the suggestions in the
+        Occurrences list, as `matchOccurrence` does. Each one is confirmed
+        in its own database transaction, so one stale suggestion doesn't
+        block the rest, and the response reports each one's `outcome`, in
+        the order given. At most 100 at once.
+      tags:
+        - Scheduled transactions
+      parameters:
+        - $ref: '#/components/parameters/HouseholdID'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OccurrenceMatchConfirmation'
+      responses:
+        '200':
+          description: Each Match's outcome
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OccurrenceMatchResultList'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        default:
+          $ref: '#/components/responses/Problem'
+  /households/{household_id}/occurrences:
+    get:
+      operationId: listOccurrences
+      summary: The Household's Occurrences to work through
+      description: |
+        Every `OVERDUE` and `DUE` Occurrence of the Household's Scheduled
+        transactions, and the `UPCOMING` ones up to `until`, sorted by
+        date, then name. Each has its `suggestion`: the booked Transaction
+        suggested as its Match, when there is one. Suggestions are worked
+        out when read: every pair of an unsettled Occurrence and a
+        candidate is ranked by date distance, then amount distance, then
+        Transaction ID, and taken greedily, so no Transaction is suggested
+        twice. A suggested Match already takes the Occurrence out of the
+        Forecast.
+      tags:
+        - Scheduled transactions
+      parameters:
+        - $ref: '#/components/parameters/HouseholdID'
+        - name: until
+          in: query
+          required: false
+          description: |
+            The last date `UPCOMING` Occurrences are listed up to,
+            included: today (UTC) + 30 days when absent, not before today
+            and at most 12 months ahead (400 otherwise)
+          schema:
+            type: string
+            format: date
+            example: '2027-03-31'
+      responses:
+        '200':
+          description: The Occurrences, by date, then name
           content:
             application/json:
               schema:
@@ -2777,6 +3008,15 @@ components:
       schema:
         type: string
         format: uuid
+    OccurrenceDate:
+      name: date
+      in: path
+      required: true
+      description: The Occurrence's date, which identifies it with its Scheduled transaction
+      schema:
+        type: string
+        format: date
+        example: '2027-02-25'
     ScheduledTransactionID:
       name: scheduled_transaction_id
       in: path
@@ -3025,6 +3265,22 @@ components:
         application/problem+json:
           schema:
             $ref: '#/components/schemas/BudgetProblem'
+    OccurrenceMatchRefused:
+      description: |
+        The Occurrence command is refused
+        (`/problems/invalid-occurrence-match`, with a `reason`)
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/OccurrenceMatchProblem'
+    OccurrenceMatchConflict:
+      description: |
+        The Occurrence or the Transaction is already settled
+        (`/problems/invalid-occurrence-match`, with a `reason`)
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/OccurrenceMatchProblem'
     ScheduledTransactionRefused:
       description: |
         The Scheduled transaction is refused
@@ -4329,6 +4585,8 @@ components:
         created_by_transfer:
           type: boolean
           description: Whether an Accept as Transfer recorded this cash leg automatically
+        scheduled_match:
+          $ref: '#/components/schemas/ScheduledMatch'
     Transaction:
       type: object
       description: |
@@ -6401,6 +6659,145 @@ components:
           format: date
           description: The Occurrence's date
           example: '2027-02-25'
+    OccurrenceMatchRequest:
+      type: object
+      description: The Transaction to Match an Occurrence to
+      required:
+        - transaction_id
+      properties:
+        transaction_id:
+          type: string
+          format: uuid
+          description: A booked Transaction that is a candidate for the Occurrence
+    OccurrenceMatchItem:
+      type: object
+      description: One Match to confirm
+      required:
+        - scheduled_transaction_id
+        - date
+        - transaction_id
+      properties:
+        scheduled_transaction_id:
+          type: string
+          format: uuid
+          description: The Occurrence's Scheduled transaction
+        date:
+          type: string
+          format: date
+          description: The Occurrence's date
+          example: '2027-02-25'
+        transaction_id:
+          type: string
+          format: uuid
+          description: The Transaction to Match it to
+    OccurrenceMatchConfirmation:
+      type: object
+      description: The Matches to confirm, as the member saw them
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          description: The Matches, at most 100
+          minItems: 1
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/OccurrenceMatchItem'
+    OccurrenceMatchOutcome:
+      type: string
+      description: |
+        What came of confirming one Match: `MATCHED`, also when it was
+        already Matched to that Transaction; `NOT_FOUND`, the Scheduled
+        transaction isn't the Household's or was deleted; otherwise the
+        `reason` `matchOccurrence` would refuse it with
+      x-extensible-enum:
+        - MATCHED
+        - NOT_FOUND
+        - NOT_A_CANDIDATE
+        - TRANSACTION_ALREADY_MATCHED
+        - OCCURRENCE_SETTLED
+        - NO_SUCH_OCCURRENCE
+      example: MATCHED
+    OccurrenceMatchResult:
+      type: object
+      description: One confirmed Match and its outcome
+      required:
+        - scheduled_transaction_id
+        - date
+        - transaction_id
+        - outcome
+      properties:
+        scheduled_transaction_id:
+          type: string
+          format: uuid
+          description: The Occurrence's Scheduled transaction
+        date:
+          type: string
+          format: date
+          description: The Occurrence's date
+          example: '2027-02-25'
+        transaction_id:
+          type: string
+          format: uuid
+          description: The Transaction
+        outcome:
+          $ref: '#/components/schemas/OccurrenceMatchOutcome'
+    OccurrenceMatchResultList:
+      type: object
+      description: Each confirmed Match's outcome, in the order given
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          description: The outcomes
+          items:
+            $ref: '#/components/schemas/OccurrenceMatchResult'
+    OccurrenceMatchProblem:
+      type: object
+      description: |
+        Problem details (RFC 9457) of an Occurrence command that is refused
+        (`/problems/invalid-occurrence-match`), with why in `reason`
+      required:
+        - type
+        - title
+        - status
+      properties:
+        type:
+          type: string
+          format: uri-reference
+          description: Identifies the problem type
+          example: /problems/invalid-occurrence-match
+        title:
+          type: string
+          description: A short, human-readable summary of the problem type
+          example: Invalid Occurrence match
+        status:
+          type: integer
+          format: int32
+          minimum: 100
+          maximum: 599
+          description: The HTTP status code
+          example: 422
+        detail:
+          type: string
+          description: A human-readable explanation of this occurrence
+        reason:
+          type: string
+          description: |
+            Why it is refused. `NOT_A_CANDIDATE` (422): the Transaction
+            isn't a candidate for the Occurrence. `NO_SUCH_OCCURRENCE`
+            (422): the Scheduled transaction produces no Occurrence on that
+            date. `OCCURRENCE_SETTLED` (409): the Occurrence is already
+            Matched to another Transaction, or Skipped.
+            `TRANSACTION_ALREADY_MATCHED` (409): the Transaction is
+            Matched to another Occurrence.
+          x-extensible-enum:
+            - NOT_A_CANDIDATE
+            - NO_SUCH_OCCURRENCE
+            - OCCURRENCE_SETTLED
+            - TRANSACTION_ALREADY_MATCHED
+          example: NOT_A_CANDIDATE
     ScheduledTransactionProblem:
       type: object
       description: |

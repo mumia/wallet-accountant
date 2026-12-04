@@ -63,3 +63,19 @@ func TestScheduledTransactionsAreIsolatedByRowLevelSecurity(t *testing.T) {
 		},
 	})
 }
+
+func TestOccurrenceSettlementsAreIsolatedByRowLevelSecurity(t *testing.T) {
+	t.Parallel()
+	urls := databasetest.New(t)
+
+	databasetest.AssertHouseholdIsolation(t, urls, databasetest.HouseholdTable{
+		Name: "occurrence_settlements",
+		Insert: func(ctx context.Context, tx pgx.Tx, household uuid.UUID) error {
+			_, err := tx.Exec(ctx, `INSERT INTO occurrence_settlements (household_id, scheduled_transaction_id, date,
+				kind, transaction_id)
+				VALUES ($1, $2, '2027-02-25', 'MATCHED', $3)`, household, uuid.New(), uuid.New())
+
+			return err
+		},
+	})
+}

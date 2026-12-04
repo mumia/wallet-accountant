@@ -30,6 +30,7 @@ docs: |-
   being the UTC date: `MATCHED` or `SKIPPED` when that is stored for
   it; otherwise `UPCOMING` after today, `DUE` from today back to
   `matching_window_days` days ago, and `OVERDUE` before that. A
-  `MATCHED` one names its `transaction_id`.
+  `MATCHED` one names its `transaction_id`, and an unsettled one its
+  `suggestion`, worked out as in `listOccurrences`.
 
   Operation `listScheduledTransactionOccurrences`.

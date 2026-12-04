@@ -91,6 +91,7 @@ func (h *TransactionHandler) ListAccountTransactions(ctx context.Context, params
 			CounterpartAccountID: optionalID(t.CounterpartAccountID),
 			MatchID:              optionalID(t.MatchID),
 			CreatedByTransfer:    optionalTrue(t.CreatedByTransfer),
+			ScheduledMatch:       scheduledMatch(t.ScheduledMatch),
 		})
 	}
 
@@ -131,4 +132,17 @@ func optionalTrue(b bool) oas.OptBool {
 	}
 
 	return oas.NewOptBool(true)
+}
+
+// scheduledMatch is the Match badge; absent while the Transaction is
+// Matched to no Occurrence.
+func scheduledMatch(m *app.ScheduledMatch) oas.OptScheduledMatch {
+	if m == nil {
+		return oas.OptScheduledMatch{}
+	}
+
+	return oas.NewOptScheduledMatch(oas.ScheduledMatch{
+		ScheduledTransactionID: m.ScheduledTransactionID, Name: oas.ScheduledTransactionName(m.Name),
+		OccurrenceDate: m.OccurrenceDate,
+	})
 }
