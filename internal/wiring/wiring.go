@@ -143,6 +143,7 @@ func runAPI(ctx context.Context, cfg config.Config, tel *telemetry.Telemetry, op
 			contexts.ImportedTransactions),
 		BudgetHandler:    planninghttp.NewBudgetHandler(contexts.Budgets),
 		ScheduledHandler: planninghttp.NewScheduledHandler(contexts.ScheduledTransactions),
+		ForecastHandler:  planninghttp.NewForecastHandler(contexts.Forecasts),
 		Errors:           httpapi.Errors{Logger: tel.Logger},
 	}, auth, pool, tel)
 	if err != nil {
@@ -319,6 +320,7 @@ type apiHandler struct {
 	*ingestionhttp.StatementImportHandler
 	*planninghttp.BudgetHandler
 	*planninghttp.ScheduledHandler
+	*planninghttp.ForecastHandler
 	httpapi.CurrencyHandler
 	httpapi.Errors
 }

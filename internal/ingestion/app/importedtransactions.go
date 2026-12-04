@@ -571,6 +571,20 @@ func (s *ImportedTransactions) UnresolvedRows(ctx context.Context, tx *eventstor
 	return counts, nil
 }
 
+// PendingTotals counts, in the caller's transaction, each Account's
+// pending Imported transactions, over every Booking month, with their
+// money in and money out. An Account with none is absent. Planning's
+// Forecast uses it for its pending note.
+func (s *ImportedTransactions) PendingTotals(ctx context.Context, tx *eventstore.Tx,
+) (map[uuid.UUID]PendingTotals, error) {
+	totals, err := s.checks.PendingTotals(ctx, tx)
+	if err != nil {
+		return nil, err //nolint:wrapcheck // already wrapped by the adapter
+	}
+
+	return totals, nil
+}
+
 // MonthImportsForClose is MonthImports after locking the Account's
 // Statement imports, so an upload or a waiting Balance check running at the
 // same time is either seen whole or runs after the close. The Ledger calls

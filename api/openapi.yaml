@@ -53,6 +53,8 @@ tags:
     description: Planned amounts per root Income or Expense Category, against the actuals booked (ADR-0028)
   - name: Scheduled transactions
     description: Money expected on known dates, and its Occurrences
+  - name: Forecast
+    description: Where each Account's balance is heading over the next 12 months
 paths:
   /me:
     get:
@@ -1616,6 +1618,45 @@ paths:
                 $ref: '#/components/schemas/OccurrenceList'
         '400':
           $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        default:
+          $ref: '#/components/responses/Problem'
+  /households/{household_id}/forecast:
+    get:
+      operationId: getForecast
+      summary: The Household's 12-month Forecast
+      description: |
+        Each Account's balance at the end of every day from today (UTC) to
+        the same day 12 months later, worked out when read. It starts from
+        the Account's booked `balance` today, and every unsettled Occurrence
+        with no suggested Match adds its expected amount on its date: an
+        `OVERDUE` or `DUE` one today. A Scheduled Transfer subtracts it on
+        its Account and adds it on its Counterpart Account. The tolerance
+        never widens it, and Matched, Skipped and suggested Occurrences
+        don't count: their money is already in the booked balance, or never
+        comes.
+
+        An Account awaiting its first Statement import has no `balance`, an
+        empty `series` and no `lowest`. `total` adds up, day by day, the
+        series of every Account in the Base currency, whatever its kind;
+        `not_converted` names the Accounts in other currencies, left out of
+        it. `lowest` is the first day with the lowest balance. `pending`
+        is the note on what the Forecast leaves out: the Account's pending
+        Imported transactions, not yet booked.
+      tags:
+        - Forecast
+      parameters:
+        - $ref: '#/components/parameters/HouseholdID'
+      responses:
+        '200':
+          description: The Forecast
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Forecast'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '404':
@@ -6753,6 +6794,122 @@ components:
           description: The outcomes
           items:
             $ref: '#/components/schemas/OccurrenceMatchResult'
+    Forecast:
+      type: object
+      description: |
+        The Household's Forecast from `from` to `until`, both included:
+        each Account's, and the total over the Base-currency Accounts
+      required:
+        - from
+        - until
+        - currency
+        - total
+        - accounts
+        - not_converted
+      properties:
+        from:
+          type: string
+          format: date
+          description: The first day, today (UTC)
+          example: '2027-01-15'
+        until:
+          type: string
+          format: date
+          description: The last day, the same day 12 months later
+          example: '2028-01-15'
+        currency:
+          $ref: '#/components/schemas/CurrencyCode'
+        total:
+          $ref: '#/components/schemas/ForecastTotal'
+        accounts:
+          type: array
+          description: Every Account of the Household, in the order they were added
+          items:
+            $ref: '#/components/schemas/AccountForecast'
+        not_converted:
+          type: array
+          description: The Accounts in another currency than the Base currency, left out of `total`
+          items:
+            type: string
+            format: uuid
+    ForecastTotal:
+      type: object
+      description: The Base-currency Accounts' balances added up day by day, in the Base currency
+      required:
+        - series
+        - lowest
+      properties:
+        series:
+          type: array
+          description: One point per day, from `from` to `until`
+          items:
+            $ref: '#/components/schemas/ForecastPoint'
+        lowest:
+          $ref: '#/components/schemas/ForecastPoint'
+    AccountForecast:
+      type: object
+      description: |
+        One Account's Forecast, in its Account currency. An Account awaiting
+        its first Statement import has no `balance`, an empty `series` and no
+        `lowest`.
+      required:
+        - account_id
+        - currency
+        - series
+        - pending
+      properties:
+        account_id:
+          type: string
+          format: uuid
+          description: The Account
+        currency:
+          $ref: '#/components/schemas/CurrencyCode'
+        balance:
+          $ref: '#/components/schemas/Money'
+        series:
+          type: array
+          description: One point per day, from `from` to `until`
+          items:
+            $ref: '#/components/schemas/ForecastPoint'
+        lowest:
+          $ref: '#/components/schemas/ForecastPoint'
+        pending:
+          $ref: '#/components/schemas/ForecastPending'
+    ForecastPoint:
+      type: object
+      description: A balance at the end of a day
+      required:
+        - date
+        - balance
+      properties:
+        date:
+          type: string
+          format: date
+          description: The day
+          example: '2027-02-01'
+        balance:
+          $ref: '#/components/schemas/Money'
+    ForecastPending:
+      type: object
+      description: |
+        The Account's pending Imported transactions, which the Forecast
+        leaves out until they are booked: how many, and their money in and
+        money out, both as positive amounts
+      required:
+        - count
+        - money_in
+        - money_out
+      properties:
+        count:
+          type: integer
+          format: int32
+          minimum: 0
+          description: How many
+          example: 3
+        money_in:
+          $ref: '#/components/schemas/Money'
+        money_out:
+          $ref: '#/components/schemas/Money'
     OccurrenceMatchProblem:
       type: object
       description: |

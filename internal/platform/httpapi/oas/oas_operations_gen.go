@@ -35,6 +35,7 @@ const (
 	GetBudgetOperation                           OperationName = "GetBudget"
 	GetBudgetMonthOperation                      OperationName = "GetBudgetMonth"
 	GetBudgetYearOperation                       OperationName = "GetBudgetYear"
+	GetForecastOperation                         OperationName = "GetForecast"
 	GetHouseholdOperation                        OperationName = "GetHousehold"
 	GetMatchOperation                            OperationName = "GetMatch"
 	GetMeOperation                               OperationName = "GetMe"

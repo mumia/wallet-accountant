@@ -274,6 +274,10 @@ type StatementImportReader interface {
 	// grouped query: of the one Account, or of every Account of the
 	// Household when account is nil. An Account with none is absent.
 	UnresolvedRows(ctx context.Context, tx *eventstore.Tx, account *uuid.UUID) (map[uuid.UUID]RowCounts, error)
+	// PendingTotals counts, per Account of the Household, its pending
+	// Imported transactions and adds up their money in and money out, in
+	// one grouped query. An Account with none is absent.
+	PendingTotals(ctx context.Context, tx *eventstore.Tx) (map[uuid.UUID]PendingTotals, error)
 	// MonthImports counts the Account's pending and Suspected duplicate
 	// Imported transactions booked in the month, and lists its non-voided
 	// Statement imports with rows booked in or before the month whose
@@ -297,6 +301,14 @@ type AccountImports struct {
 type RowCounts struct {
 	Pending             int
 	SuspectedDuplicates int
+}
+
+// PendingTotals are an Account's pending Imported transactions: how many,
+// and their money in and money out, both positive, in the Account currency.
+type PendingTotals struct {
+	Count    int
+	MoneyIn  sharedkernel.Decimal
+	MoneyOut sharedkernel.Decimal
 }
 
 // UncheckedImportFrom is an UncheckedImport with the earliest Booking month

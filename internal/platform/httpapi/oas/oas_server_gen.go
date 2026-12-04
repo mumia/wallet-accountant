@@ -417,6 +417,23 @@ type Handler interface {
 	//
 	// GET /households/{household_id}/budget-years/{year}
 	GetBudgetYear(ctx context.Context, params GetBudgetYearParams) (GetBudgetYearRes, error)
+	// GetForecast implements getForecast operation.
+	//
+	// Each Account's balance at the end of every day from today (UTC) to the same day 12 months later,
+	// worked out when read. It starts from the Account's booked `balance` today, and every unsettled
+	// Occurrence with no suggested Match adds its expected amount on its date: an `OVERDUE` or `DUE` one
+	// today. A Scheduled Transfer subtracts it on its Account and adds it on its Counterpart Account. The
+	// tolerance never widens it, and Matched, Skipped and suggested Occurrences don't count: their money
+	// is already in the booked balance, or never comes.
+	//
+	// An Account awaiting its first Statement import has no `balance`, an empty `series` and no `lowest`.
+	// `total` adds up, day by day, the series of every Account in the Base currency, whatever its kind;
+	// `not_converted` names the Accounts in other currencies, left out of it. `lowest` is the first day
+	// with the lowest balance. `pending` is the note on what the Forecast leaves out: the Account's
+	// pending Imported transactions, not yet booked.
+	//
+	// GET /households/{household_id}/forecast
+	GetForecast(ctx context.Context, params GetForecastParams) (GetForecastRes, error)
 	// GetHousehold implements getHousehold operation.
 	//
 	// Returns a Household the caller is a member of. Any other Household, and every Household for an

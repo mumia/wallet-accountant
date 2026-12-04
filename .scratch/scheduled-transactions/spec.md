@@ -326,3 +326,15 @@ Ticket 06:
   - **Confirm all** answers `{ items: [{ scheduled_transaction_id, date, transaction_id, outcome }] }`, in the order given. `outcome` is `MATCHED`, `NOT_FOUND` (the Scheduled transaction isn't the Household's or was deleted), or the reason Match would give. An empty list is 400 (`minItems: 1`).
   - **Which Occurrences compete for suggestions:** every unsettled Occurrence of the Household, from each start date up to today + 31 days (the widest window, since booked Transactions aren't dated after today). So both Occurrence lists, and later the Forecast and the sweep, suggest the same.
   - **`until` before today** on `listOccurrences` is 400.
+
+### 2026-12-04, ticket 04
+
+- **`AccountForecast.lowest` is optional.** "Views and commands" gives every Account a `lowest`, but an Account awaiting its first Statement import has no series, so it has no lowest point either. It is absent there, with `series` an empty array.
+- **Read this way while building it**; challenge any of them here:
+  - **Every balance is a `Money`**: the series points (`{ date, balance: Money }`), `lowest`, the Account's `balance` and the pending note's `money_in` and `money_out` (both positive, as in `MoneyFlow`), per "Amounts use the existing `Money` schema".
+  - **`total` is always there.** With no Base-currency Account that has a balance, it is zero every day and its lowest point is today.
+  - **`accounts` lists every Account, in the order they were added**, Base currency or not. An Account in another currency keeps its own series in its own currency and is also named in `not_converted`.
+  - **The pending note counts `pending` rows only.** Suspected duplicates aren't pending yet: a member must Keep or Discard them first.
+  - **Occurrences dated after `until` don't count**, and `OVERDUE` ones from any date before today all land today.
+  - **A Scheduled Transfer whose Counterpart Account has no balance yet** still moves its own Account.
+  - **The operation's tag is a new `Forecast`.**
