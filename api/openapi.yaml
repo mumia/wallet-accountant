@@ -6348,6 +6348,12 @@ components:
           type: string
           format: uuid
           description: The Account the money is expected on
+        counterpart_account_id:
+          type: string
+          format: uuid
+          description: |
+            For an Occurrence of a Scheduled Transfer, the Counterpart
+            Account the money moves to or from
         date:
           type: string
           format: date

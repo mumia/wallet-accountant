@@ -153,7 +153,7 @@ All paths are under `/households/{household_id}`.
   - `GET …/scheduled-transactions` (cursor-paginated, by name, `account_id` filter);
   - `GET …/scheduled-transactions/{id}`, returning `{ scheduled_transaction_id, name, account_id, matching_window_days, end_date?, terms: [{ from_date, amount, tolerance, category_id? | counterpart_account_id?, party?, recurrence }], next_occurrence? }`.
 - **Occurrences:**
-  - `GET …/occurrences?until=` lists every `OVERDUE` and `DUE` Occurrence, and the `UPCOMING` ones up to `until` (default today + 30 days, at most 12 months ahead). Each has `{ scheduled_transaction_id, name, account_id, date, expected_amount, tolerance, state, suggestion?: Transaction }`, sorted by date, then name.
+  - `GET …/occurrences?until=` lists every `OVERDUE` and `DUE` Occurrence, and the `UPCOMING` ones up to `until` (default today + 30 days, at most 12 months ahead). Each has `{ scheduled_transaction_id, name, account_id, counterpart_account_id?, date, expected_amount, tolerance, state, suggestion?: Transaction }` (`counterpart_account_id` added in ticket 02, see "Comments"), sorted by date, then name.
   - `GET …/scheduled-transactions/{id}/occurrences?from=&until=` lists one Scheduled transaction's Occurrences in every state, `MATCHED` ones with their `transaction_id`. The range is at most 24 months.
 - **Forecast:** `GET …/forecast` returns `{ from, until, currency, total: { series: [{ date, balance }], lowest: { date, balance } }, accounts: [{ account_id, currency, balance?, series, lowest, pending: { count, money_in, money_out } }], not_converted: [account_id] }`.
 
@@ -306,3 +306,13 @@ Ticket 06:
   - **Forecast details:** it uses the expected amount, not the tolerance. Every Account kind counts in the total. An Account awaiting its first import has no series. The lowest point is the first of equal lows.
   - **The problem types, their reasons, the limits** (an interval of 1–99, `occurrences` 1–999, a window of 0–31, confirm all ≤ 100, ranges ≤ 12 or 24 months), and **the URL shapes**.
   - **The folder name** `scheduled-transactions/`.
+
+## Comments
+
+### 2026-12-04, ticket 02
+
+- **`Occurrence` gets an optional `counterpart_account_id`.** Ticket 02 asks for the Occurrences list to show the Counterpart Account, but "Views and commands" gave an Occurrence no field for it. Decided with the user on 2026-12-04: the field is added (additive). It is the Counterpart Account of the term that produced the Occurrence, so a Scheduled transaction changed from a Category to a Transfer names it only on the Occurrences from the change on.
+- **Read this way while building it**; challenge any of them here:
+  - **Listed under its Counterpart Account** means the Counterpart Account of the latest term. A Scheduled transaction that was a Transfer and was changed to a Category from a date is no longer listed under its old Counterpart Account, even though its earlier Occurrences move money there.
+  - **The order of the checks** follows `invalid-transfer`'s: `CATEGORY_AND_TRANSFER` first, without reading either; then the amount and tolerance; then `UNKNOWN_ACCOUNT` (read through the Ledger port), `SAME_ACCOUNT`, `CURRENCY_MISMATCH` and `ACCOUNT_KIND_NOT_SUPPORTED`.
+  - **A Category Scheduled transaction on a loan or crypto wallet Account is allowed.** Only a Scheduled Transfer checks the Account kinds, as only Transfers do.

@@ -157,12 +157,14 @@ type ScheduledPage struct {
 }
 
 // OccurrenceView is one Occurrence of a Scheduled transaction, as the API
-// lists it. Currency is the Account's; TransactionID names the Transaction
-// a MATCHED one is Matched to.
+// lists it. Currency is the Account's; CounterpartAccountID is its term's,
+// for a Scheduled Transfer; TransactionID names the Transaction a MATCHED
+// one is Matched to.
 type OccurrenceView struct {
 	ScheduledTransactionID uuid.UUID
 	Name                   string
 	AccountID              uuid.UUID
+	CounterpartAccountID   *uuid.UUID
 	Currency               string
 	Date                   time.Time
 	Expected               sharedkernel.Decimal
@@ -206,7 +208,7 @@ func (s *ScheduledTransactions) Create(ctx context.Context, household uuid.UUID,
 			return err //nolint:wrapcheck // the port's error
 		}
 
-		term, err := s.term(ctx, tx, req.Term)
+		term, err := s.term(ctx, tx, req.Term, account.ID)
 		if err != nil {
 			return err
 		}
@@ -248,7 +250,7 @@ func (s *ScheduledTransactions) Change(ctx context.Context, household, id uuid.U
 			return err //nolint:wrapcheck // the port's error
 		}
 
-		term, err := s.term(ctx, tx, req)
+		term, err := s.term(ctx, tx, req, account.ID)
 		if err != nil {
 			return err
 		}
@@ -397,7 +399,8 @@ func occurrenceViews(st ScheduledTransaction, occurrences []domain.Occurrence, t
 	for _, o := range occurrences {
 		v := OccurrenceView{
 			ScheduledTransactionID: st.ID, Name: st.Name, AccountID: st.AccountID, Currency: st.Currency,
-			Date: o.Date, Expected: o.Term.Amount, Tolerance: o.Term.Tolerance, State: st.StateOf(o.Date, today),
+			CounterpartAccountID: o.Term.CounterpartAccountID, Date: o.Date, Expected: o.Term.Amount,
+			Tolerance: o.Term.Tolerance, State: st.StateOf(o.Date, today),
 		}
 
 		if settled, ok := st.Settlement(o.Date); ok && settled.Kind == domain.SettlementMatched {
@@ -427,14 +430,31 @@ func (s *ScheduledTransactions) live(ctx context.Context, tx *eventstore.Tx, id 
 }
 
 // term reads the term's Category, which must be one of the Household's
-// Income or Expense Categories, and returns the term for the Decider.
-func (s *ScheduledTransactions) term(ctx context.Context, tx *eventstore.Tx, in TermInput) (domain.TermRequest, error) {
+// Income or Expense Categories, or its Counterpart Account, which must be
+// one of the Household's Accounts (UNKNOWN_ACCOUNT), and returns the term
+// for the Decider. Given both, neither is read: the Decider refuses them.
+func (s *ScheduledTransactions) term(ctx context.Context, tx *eventstore.Tx, in TermInput, account uuid.UUID,
+) (domain.TermRequest, error) {
 	out := domain.TermRequest{
-		From: in.From, Amount: in.Amount, Tolerance: in.Tolerance, CounterpartAccountID: in.CounterpartAccountID,
-		Party: in.Party, Recurrence: in.Recurrence,
+		From: in.From, Amount: in.Amount, Tolerance: in.Tolerance, Party: in.Party, Recurrence: in.Recurrence,
 	}
 
-	if in.CategoryID == nil {
+	switch {
+	case in.CategoryID != nil && in.CounterpartAccountID != nil:
+		out.Category = &domain.CategoryFacts{ID: *in.CategoryID}
+		out.Counterpart = &domain.AccountFacts{ID: *in.CounterpartAccountID}
+
+		return out, nil
+	case in.CounterpartAccountID != nil:
+		counterpart, err := s.counterpart(ctx, tx, *in.CounterpartAccountID, account)
+		if err != nil {
+			return domain.TermRequest{}, err
+		}
+
+		out.Counterpart = &counterpart
+
+		return out, nil
+	case in.CategoryID == nil:
 		return out, nil
 	}
 
@@ -457,8 +477,33 @@ func (s *ScheduledTransactions) term(ctx context.Context, tx *eventstore.Tx, in 
 	return out, nil
 }
 
+// counterpart reads a Scheduled Transfer's Counterpart Account; one that
+// isn't the Household's is refused as UNKNOWN_ACCOUNT. The Account itself
+// isn't read again: the Decider refuses it as SAME_ACCOUNT.
+func (s *ScheduledTransactions) counterpart(ctx context.Context, tx *eventstore.Tx, id, account uuid.UUID,
+) (domain.AccountFacts, error) {
+	if id == account {
+		return domain.AccountFacts{ID: id}, nil
+	}
+
+	a, err := s.accounts.Account(ctx, tx, id)
+	if errors.Is(err, ErrAccountNotFound) {
+		return domain.AccountFacts{}, &domain.InvalidScheduledTransactionError{Reason: domain.ScheduledUnknownAccount}
+	}
+
+	if err != nil {
+		return domain.AccountFacts{}, err //nolint:wrapcheck // the port's error
+	}
+
+	return accountFacts(a), nil
+}
+
+// accountFacts is what the Decider needs of the Account: loans and crypto
+// wallets can't be in a Transfer yet.
 func accountFacts(a Account) domain.AccountFacts {
-	return domain.AccountFacts{ID: a.ID, Currency: a.Currency}
+	return domain.AccountFacts{
+		ID: a.ID, Currency: a.Currency, CanTransfer: a.Kind != AccountLoan && a.Kind != AccountCryptoWallet,
+	}
 }
 
 // withNext fills in the date of the first Occurrence on or after today.

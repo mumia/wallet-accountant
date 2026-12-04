@@ -41,6 +41,7 @@ type occurrence struct {
 	ScheduledTransactionID string `json:"scheduled_transaction_id"`
 	Name                   string `json:"name"`
 	AccountID              string `json:"account_id"`
+	CounterpartAccountID   string `json:"counterpart_account_id"`
 	Date                   string `json:"date"`
 	ExpectedAmount         money  `json:"expected_amount"`
 	Tolerance              money  `json:"tolerance"`
@@ -225,11 +226,7 @@ func TestScheduledTransactionValidation(t *testing.T) {
 		"a negative tolerance":   {with(map[string]any{"tolerance": eur("-1.00")}), invalid, "INVALID_TOLERANCE"},
 		"no Category":            {with(map[string]any{"category_id": nil}), invalid, "NO_CATEGORY_OR_TRANSFER"},
 		"a Category and Account": {with(map[string]any{"counterpart_account_id": usd}), invalid, "CATEGORY_AND_TRANSFER"},
-		// Scheduled Transfers come with ticket 02.
-		"a Counterpart Account": {
-			with(map[string]any{"category_id": nil, "counterpart_account_id": usd}), invalid, "CATEGORY_AND_TRANSFER",
-		},
-		"money out for Income": {with(map[string]any{"amount": eur("-3000.00")}), invalid, "DIRECTION_MISMATCH"},
+		"money out for Income":   {with(map[string]any{"amount": eur("-3000.00")}), invalid, "DIRECTION_MISMATCH"},
 		"an interval of 100": {
 			with(map[string]any{"recurrence": map[string]any{"kind": "MONTHLY", "interval": 100}}), invalid,
 			"INVALID_RECURRENCE",
@@ -511,5 +508,203 @@ func TestCreatingAScheduledTransactionWithItsIdempotencyKeyCreatesItOnce(t *test
 
 	if first.ScheduledTransactionID != second.ScheduledTransactionID {
 		t.Errorf("created %s and %s, want one", first.ScheduledTransactionID, second.ScheduledTransactionID)
+	}
+}
+
+// addAccount adds a statement Account of the kind, in EUR, started on
+// 2026-01-01.
+func (f fixture) addAccount(t *testing.T, name, kind string) string {
+	t.Helper()
+
+	var account struct {
+		AccountID string `json:"account_id"`
+	}
+
+	f.app.Post(t, f.path("/accounts"), f.token, map[string]any{
+		"name": name, "kind": kind, "currency": "EUR", "start_date": "2026-01-01",
+	}).AssertJSON(t, http.StatusCreated, &account)
+
+	return account.AccountID
+}
+
+// toSavingsBody is 500.00 a month on the 1st from the account to the
+// Counterpart Account, from 2026-02-01.
+func toSavingsBody(account, counterpart string) map[string]any {
+	return map[string]any{
+		"name": "Savings", "account_id": account, "counterpart_account_id": counterpart, "amount": eur("-500.00"),
+		"recurrence": map[string]any{"kind": "MONTHLY"}, "start_date": "2026-02-01",
+	}
+}
+
+// listedOn lists the IDs of the Scheduled transactions on the Account, or
+// with it as their Counterpart Account.
+func (f fixture) listedOn(t *testing.T, account string) []string {
+	t.Helper()
+
+	var page struct {
+		Items []scheduled `json:"items"`
+	}
+
+	f.app.Get(t, f.path("/scheduled-transactions?account_id="+account), f.token).AssertJSON(t, http.StatusOK, &page)
+
+	out := make([]string, 0, len(page.Items))
+	for _, st := range page.Items {
+		out = append(out, st.ScheduledTransactionID)
+	}
+
+	return out
+}
+
+// A monthly Transfer to savings names its Counterpart Account, and is
+// listed under both Accounts (scheduled-transactions story 7).
+func TestCreatingAScheduledTransfer(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t, apitest.Start(t, apitest.WithClock(march10)), "alice")
+	savings := f.addWallet(t, "Savings", "EUR")
+
+	st := f.scheduled(t, toSavingsBody(f.wallet, savings))
+
+	if len(st.Terms) != 1 || st.Terms[0].CounterpartAccountID != savings || st.Terms[0].CategoryID != "" ||
+		amountOf(st.Terms[0].Amount) != "-500.00" || st.NextOccurrence != "2026-04-01" {
+		t.Fatalf("created = %+v", st)
+	}
+
+	if got := f.getScheduled(t, st.ScheduledTransactionID); len(got.Terms) != 1 ||
+		got.Terms[0].CounterpartAccountID != savings {
+		t.Errorf("read = %+v", got)
+	}
+
+	occurrences := f.occurrences(t, st.ScheduledTransactionID, "2026-02-01", "2026-04-30")
+	if got, want := datesAndStates(occurrences), []string{
+		"2026-02-01 OVERDUE -500.00", "2026-03-01 OVERDUE -500.00", "2026-04-01 UPCOMING -500.00",
+	}; !slices.Equal(got, want) {
+		t.Errorf("occurrences = %v, want %v", got, want)
+	}
+
+	for _, o := range occurrences {
+		if o.CounterpartAccountID != savings || o.AccountID != f.wallet {
+			t.Errorf("occurrence %s = %+v, want it on the wallet, naming savings", o.Date, o)
+		}
+	}
+
+	for name, account := range map[string]string{"the wallet": f.wallet, "savings": savings} {
+		if got := f.listedOn(t, account); !slices.Equal(got, []string{st.ScheduledTransactionID}) {
+			t.Errorf("on %s = %v, want the Scheduled Transfer", name, got)
+		}
+	}
+
+	// The sign is the Account's side, with no direction check: money in
+	// from savings is fine too.
+	back := toSavingsBody(f.wallet, savings)
+	back["amount"] = eur("200.00")
+	f.createScheduled(t, back).AssertStatus(t, http.StatusCreated)
+
+	// So is a Transfer from a statement Account to a cash one.
+	bank := f.addAccount(t, "Bank", "BANK_ACCOUNT")
+	f.createScheduled(t, toSavingsBody(bank, savings)).AssertStatus(t, http.StatusCreated)
+}
+
+func TestScheduledTransferValidation(t *testing.T) {
+	t.Parallel()
+	app := apitest.Start(t, apitest.WithClock(march10))
+	f := newFixture(t, app, "alice")
+	bob := newFixture(t, app, "bob")
+	savings := f.addWallet(t, "Savings", "EUR")
+	usd := f.addWallet(t, "Dollars", "USD")
+	loan := f.addAccount(t, "Mortgage", "LOAN")
+	crypto := f.addAccount(t, "Cold storage", "CRYPTO_WALLET")
+	salary := f.category(t, "Salary", "INCOME", "")
+
+	const invalid = "/problems/invalid-scheduled-transaction"
+
+	withCategory := toSavingsBody(f.wallet, savings)
+	withCategory["category_id"] = salary
+
+	refused := map[string]struct {
+		body   map[string]any
+		reason string
+	}{
+		"an unknown Account":           {toSavingsBody(f.wallet, "019a8b2c-0000-7000-8000-00000000dead"), "UNKNOWN_ACCOUNT"},
+		"another Household's Account":  {toSavingsBody(f.wallet, bob.wallet), "UNKNOWN_ACCOUNT"},
+		"the same Account":             {toSavingsBody(f.wallet, f.wallet), "SAME_ACCOUNT"},
+		"another currency":             {toSavingsBody(f.wallet, usd), "CURRENCY_MISMATCH"},
+		"a loan Counterpart Account":   {toSavingsBody(f.wallet, loan), "ACCOUNT_KIND_NOT_SUPPORTED"},
+		"a crypto Counterpart Account": {toSavingsBody(f.wallet, crypto), "ACCOUNT_KIND_NOT_SUPPORTED"},
+		"from a loan Account":          {toSavingsBody(loan, savings), "ACCOUNT_KIND_NOT_SUPPORTED"},
+		"a Category too":               {withCategory, "CATEGORY_AND_TRANSFER"},
+	}
+
+	for name, tt := range refused {
+		t.Run(name, func(t *testing.T) {
+			assertRefused(t, f.createScheduled(t, tt.body), invalid, tt.reason)
+		})
+	}
+
+	// A Category Scheduled transaction on a loan Account is fine.
+	rent := f.category(t, "Rent", "EXPENSE", "")
+	f.createScheduled(t, map[string]any{
+		"name": "Instalment", "account_id": loan, "category_id": rent, "amount": eur("-700.00"),
+		"recurrence": map[string]any{"kind": "MONTHLY"}, "start_date": "2026-02-01",
+	}).AssertStatus(t, http.StatusCreated)
+}
+
+// A change from a date can turn a Category Scheduled transaction into a
+// Scheduled Transfer, keeping the Category before it.
+func TestChangingFromACategoryToATransfer(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t, apitest.Start(t, apitest.WithClock(march10)), "alice")
+	salary := f.category(t, "Salary", "INCOME", "")
+	savings := f.addWallet(t, "Savings", "EUR")
+	usd := f.addWallet(t, "Dollars", "USD")
+	st := f.scheduled(t, salaryBody(f.wallet, salary))
+	changes := f.path("/scheduled-transactions/" + st.ScheduledTransactionID + "/changes")
+
+	toTransfer := func(counterpart string) map[string]any {
+		return map[string]any{
+			"from_date": "2026-04-25", "counterpart_account_id": counterpart, "amount": eur("3000.00"),
+			"recurrence": map[string]any{"kind": "MONTHLY"},
+		}
+	}
+
+	assertRefused(t, f.app.Post(t, changes, f.token, toTransfer(usd)), "/problems/invalid-scheduled-transaction",
+		"CURRENCY_MISMATCH")
+
+	var changed scheduled
+	f.app.Post(t, changes, f.token, toTransfer(savings)).AssertJSON(t, http.StatusOK, &changed)
+
+	if len(changed.Terms) != 2 || changed.Terms[0].CategoryID != salary || changed.Terms[0].CounterpartAccountID != "" ||
+		changed.Terms[1].CategoryID != "" || changed.Terms[1].CounterpartAccountID != savings {
+		t.Fatalf("changed = %+v, want the Category, then the Transfer", changed)
+	}
+
+	if got := f.listedOn(t, savings); !slices.Equal(got, []string{st.ScheduledTransactionID}) {
+		t.Errorf("on savings = %v, want the Scheduled Transfer", got)
+	}
+
+	occurrences := f.occurrences(t, st.ScheduledTransactionID, "2026-03-01", "2026-05-31")
+	if got, want := datesAndStates(occurrences), []string{
+		"2026-03-25 UPCOMING 3000.00", "2026-04-25 UPCOMING 3000.00", "2026-05-25 UPCOMING 3000.00",
+	}; !slices.Equal(got, want) {
+		t.Errorf("occurrences = %v, want %v", got, want)
+	}
+
+	// Only the Occurrences of the Transfer term name the Counterpart Account.
+	counterparts := make([]string, 0, len(occurrences))
+	for _, o := range occurrences {
+		counterparts = append(counterparts, o.CounterpartAccountID)
+	}
+
+	if want := []string{"", savings, savings}; !slices.Equal(counterparts, want) {
+		t.Errorf("counterparts = %v, want %v", counterparts, want)
+	}
+
+	// And back to a Category from a later date.
+	f.app.Post(t, changes, f.token, map[string]any{
+		"from_date": "2026-06-25", "category_id": salary, "amount": eur("3000.00"),
+		"recurrence": map[string]any{"kind": "MONTHLY"},
+	}).AssertStatus(t, http.StatusOK)
+
+	if again := f.getScheduled(t, st.ScheduledTransactionID); len(again.Terms) != 3 || again.Terms[2].CategoryID != salary {
+		t.Errorf("back = %+v, want a third term on the Category", again)
 	}
 }
