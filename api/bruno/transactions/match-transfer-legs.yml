@@ -1,0 +1,60 @@
+info:
+  name: Match two Transfer legs
+  type: http
+  seq: 3
+http:
+  method: POST
+  url: '{{baseUrl}}/households/:household_id/matches'
+  params:
+    - name: household_id
+      value: '{{household_id}}'
+      type: path
+      description: The Household's ID
+  headers:
+    - name: Idempotency-Key
+      value: '{{$randomUUID}}'
+      description: A key the client chooses for one request, such as a UUID.
+  body:
+    type: json
+    data: |-
+      {
+        "transaction_ids": [
+          "0198f0a0-0000-7000-8000-000000000001",
+          "0198f0a0-0000-7000-8000-000000000002"
+        ]
+      }
+  auth: inherit
+runtime:
+  scripts:
+    - type: after-response
+      code: |-
+        if (res.status === 201) {
+          bru.setVar("match_id", res.body.match_id);
+        }
+docs: |-
+  Matches two In transit Transfer legs directly, as the two sides of
+  one Transfer. Any two legs that name each other's Account, with
+  exactly opposite amounts in one currency, can be Matched: bank,
+  credit card or cash, a manual cash leg included. There is no date
+  window, and any month will do, a closed one included: a Match
+  changes no amount (ADR-0024). The caller is the Match's
+  `confirmed_by`. The legs to Match are found with
+  `listAccountTransactions?in_transit=true` on each Account.
+
+  Two legs already Matched to each other answer 200 with that Match,
+  in either order, and nothing is recorded. A new Match answers 201.
+
+  A refused Match gets 422 `/problems/invalid-transfer`, checked in
+  this order: the same ID twice (`NOT_A_MATCHING_LEG`); then each ID
+  in turn, the first sent before the second, that isn't one of the
+  Household's Transactions, or is one but not a Transfer leg (a
+  Transaction with a Category, the Opening balance Transaction, a
+  reversal) (`NOT_A_TRANSFER_LEG`, naming it in `transaction_id`);
+  then, unless the two are Matched to each other, each in turn that
+  is Matched to another leg or reversed (`LEG_NOT_IN_TRANSIT`,
+  naming it); last, legs that don't name each other's Account, or
+  whose amounts aren't exactly opposite in one currency
+  (`NOT_A_MATCHING_LEG`). Of two Matches racing for one leg, only
+  one is recorded.
+
+  Operation `matchTransferLegs`.

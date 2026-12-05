@@ -233,6 +233,10 @@ type MatchOccurrenceRes interface {
 	matchOccurrenceRes()
 }
 
+type MatchTransferLegsRes interface {
+	matchTransferLegsRes()
+}
+
 type PreviewRuleRes interface {
 	previewRuleRes()
 }
@@ -287,6 +291,10 @@ type UndoRuleApplicationRes interface {
 
 type UnmatchOccurrenceRes interface {
 	unmatchOccurrenceRes()
+}
+
+type UnmatchTransferLegsRes interface {
+	unmatchTransferLegsRes()
 }
 
 type UnskipOccurrenceRes interface {

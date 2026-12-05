@@ -1,7 +1,7 @@
 info:
   name: Reverse a Transaction
   type: http
-  seq: 5
+  seq: 7
 http:
   method: POST
   url: '{{baseUrl}}/households/:household_id/transactions/:transaction_id/reverse'

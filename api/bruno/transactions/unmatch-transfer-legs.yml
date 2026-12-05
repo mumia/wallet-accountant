@@ -1,0 +1,37 @@
+info:
+  name: Unmatch two Transfer legs
+  type: http
+  seq: 5
+http:
+  method: DELETE
+  url: '{{baseUrl}}/households/:household_id/matches/:match_id'
+  params:
+    - name: household_id
+      value: '{{household_id}}'
+      type: path
+      description: The Household's ID
+    - name: match_id
+      value: '{{match_id}}'
+      type: path
+      description: The Match's ID
+  headers:
+    - name: Idempotency-Key
+      value: '{{$randomUUID}}'
+      description: A key the client chooses for one request, such as a UUID.
+  auth: inherit
+docs: |-
+  Removes a Match without reversing anything: both legs go back to In
+  transit, to be Matched again, and nothing is reversed or booked.
+  The legs' Imported transactions stay Accepted, and their balances
+  don't change. It is allowed in closed months: a Match changes no
+  amount (ADR-0024), and the month stays closed. Occurrence Matches
+  on either leg are untouched.
+
+  An unknown Match, another Household's, or one already removed gets
+  404, as `getMatch` does. A Match whose legs are inseparable, so
+  that reversing one reverses the other, gets 409
+  `/problems/match-inseparable`: one leg is a cash leg recorded
+  automatically by an Accept as Transfer, or both legs are on cash
+  Accounts. Reverse a leg instead (`reverseTransaction`).
+
+  Operation `unmatchTransferLegs`.
