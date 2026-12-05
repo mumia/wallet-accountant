@@ -4,7 +4,7 @@
 
 **Blocked by:** —
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 ## How it was found
 
@@ -33,16 +33,16 @@
 
 ## Acceptance criteria
 
-- [ ] Ledger: `RecordTransferLeg` returns `TransferRefusedError{BEFORE_START_DATE}` for a cash leg dated before the cash Account's start date. App-level tests cover Accept as Transfer and cash ↔ cash.
-- [ ] Integration tests:
-  - [ ] Accept as Transfer of a row dated before the cash Account's start date gets 422 `/problems/invalid-transfer`, `reason` `BEFORE_START_DATE` and `account_id` set to the cash Account. Nothing is booked: the row stays pending, and neither Account's balance changes.
-  - [ ] A row dated **on** the start date is accepted.
-  - [ ] `recordCashTransaction` cash ↔ cash, dated before the counterpart's start date but not the Account's own, gets the same 422. Before the Account's own start date it still gets `invalid-transaction`.
-- [ ] `api/openapi.yaml`: `BEFORE_START_DATE` added to `TransferProblem.reason`, `account_id` added if missing, and the refusal named in the descriptions of `acceptImportedTransaction` and `recordCashTransaction`. Run `make generate` and commit the generated code and the Bruno collection.
-- [ ] `.scratch/cash-accounts-and-transfers/spec.md`: add the refusal to "Ledger: Transfers" and to the `TransferProblem` reason list.
-- [ ] `make lint` and `make test-integration` pass.
-- [ ] Hand-off to `wallet-accountant-ui` (see below).
-- [ ] After merge: annotated patch tag (`v0.10.1`, unless something else ships first).
+- [x] Ledger: `RecordTransferLeg` returns `TransferRefusedError{BEFORE_START_DATE}` for a cash leg dated before the cash Account's start date. App-level tests cover Accept as Transfer and cash ↔ cash.
+- [x] Integration tests:
+  - [x] Accept as Transfer of a row dated before the cash Account's start date gets 422 `/problems/invalid-transfer`, `reason` `BEFORE_START_DATE` and `account_id` set to the cash Account. Nothing is booked: the row stays pending, and neither Account's balance changes.
+  - [x] A row dated **on** the start date is accepted.
+  - [x] `recordCashTransaction` cash ↔ cash, dated before the counterpart's start date but not the Account's own, gets the same 422. Before the Account's own start date it still gets `invalid-transaction`.
+- [x] `api/openapi.yaml`: `BEFORE_START_DATE` added to `TransferProblem.reason`, `account_id` added if missing, and the refusal named in the descriptions of `acceptImportedTransaction` and `recordCashTransaction`. Run `make generate` and commit the generated code and the Bruno collection.
+- [x] `.scratch/cash-accounts-and-transfers/spec.md`: add the refusal to "Ledger: Transfers" and to the `TransferProblem` reason list.
+- [x] `make lint` and `make test-integration` pass.
+- [x] Hand-off to `wallet-accountant-ui` (see below).
+- [x] After merge: annotated patch tag (`v0.10.1`, unless something else ships first).
 
 ## For the UI
 
@@ -63,3 +63,7 @@ The UI should not offer something that can only fail: in the Transfer Account pi
 - **Changing a cash Account's start date:** no separate ticket for now. It stays under "Not asked".
 - **Order of checks:** `bookTransaction` checks the start date before the month rules, so a cash leg dated in a month before the start month gets `BEFORE_START_DATE`, never `month-closed`. The `match_transaction_id` path needs nothing new, because a cash leg entered by hand can't be dated before its own start date.
 - **Release:** patch tag `v0.10.1`.
+
+### 2026-12-05, merged
+
+- Merged in #50 and tagged `v0.10.1`. The spec lines are in `cash-accounts-and-transfers/spec.md`, and the UI note is in `../wallet-accountant-ui/.scratch/transfer-before-start-date/`.

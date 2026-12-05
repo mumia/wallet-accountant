@@ -4,7 +4,7 @@
 
 **Blocked by:** 05
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] **Not breaking:** every addition is new, so `v0.15.0` can be deployed ahead of the UI
 - [x] Scheduled transactions:
@@ -31,3 +31,7 @@
   - reversing one leg of a Transfer between two statement Accounts leaves an Occurrence Matched to the other leg Matched (ticket 06's spec comment);
   - an Account awaiting its first import has no `balance`, `lowest` or series;
   - Confirm all can fail as a whole on an unexpected error, with earlier items already confirmed.
+
+### 2026-12-05, merged
+
+- Merged in #78. The UI note's "Waits on backend" line already says `v0.15.0` is tagged.

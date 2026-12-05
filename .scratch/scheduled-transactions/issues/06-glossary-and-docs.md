@@ -4,7 +4,7 @@
 
 **Blocked by:** 05
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] `internal/planning/CONTEXT.md`:
   - **Scheduled transaction** reshaped: a Category or a Counterpart Account, terms from a date, an end;
@@ -31,3 +31,7 @@
   - rows 54–55: the 404 comes from reading the Scheduled transaction, not from the Decider, and nothing is saved when nothing is recorded;
   - row 57: an empty list is a 400, and an unexpected error fails the request while earlier items stay confirmed.
 - **ADR-0029:** `docs/adr/0029-time-driven-work-as-hourly-idempotent-worker-sweeps.md`.
+
+### 2026-12-05, merged
+
+- Merged in #77.
