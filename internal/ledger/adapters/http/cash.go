@@ -35,10 +35,14 @@ var transferDetails = map[app.TransferReason]string{
 	app.TransferAccountKindNotSupported: "Loan and crypto wallet Accounts take no part in Transfers yet: only cash, " +
 		"bank and credit card Accounts do.",
 	app.TransferBeforeStartDate: "The date is before the counterpart cash Account's start date.",
+	app.TransferNotATransferLeg: "The Transaction isn't a Transfer leg of this Household: a Transaction with a " +
+		"Category, the Opening balance Transaction and a reversal aren't.",
+	app.TransferLegNotInTransit: "The leg isn't In transit: it is Matched to another leg, or reversed.",
 }
 
 // transferRefused is the 422 of a refused Transfer. A leg before the
-// counterpart's start date names that Account and both dates.
+// counterpart's start date names that Account and both dates; a Match
+// refused for one of its legs names that leg.
 func transferRefused(e *app.TransferRefusedError) *oas.TransferProblem {
 	detail := transferDetails[e.Reason]
 
@@ -53,6 +57,10 @@ func transferRefused(e *app.TransferRefusedError) *oas.TransferProblem {
 
 	if a, ok := errors.AsType[*app.AccountError](e); ok {
 		p.AccountID = oas.NewOptUUID(a.Account)
+	}
+
+	if l, ok := errors.AsType[*app.LegError](e); ok {
+		p.TransactionID = oas.NewOptUUID(l.Transaction)
 	}
 
 	return p

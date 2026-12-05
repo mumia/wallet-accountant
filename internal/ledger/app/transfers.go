@@ -42,6 +42,8 @@ const (
 	TransferUnknownAccount          TransferReason = "UNKNOWN_ACCOUNT"
 	TransferNotAMatchingLeg         TransferReason = "NOT_A_MATCHING_LEG"
 	TransferBeforeStartDate         TransferReason = "BEFORE_START_DATE"
+	TransferNotATransferLeg         TransferReason = "NOT_A_TRANSFER_LEG"
+	TransferLegNotInTransit         TransferReason = "LEG_NOT_IN_TRANSIT"
 )
 
 // TransferRefusedError is a refused Transfer and why.
@@ -67,6 +69,17 @@ type AccountError struct {
 func (e *AccountError) Error() string { return fmt.Sprintf("account %s: %v", e.Account, e.Err) }
 
 func (e *AccountError) Unwrap() error { return e.Err }
+
+// LegError is a Match refused for one of the two legs named: it says
+// which one.
+type LegError struct {
+	Transaction uuid.UUID
+	Err         error
+}
+
+func (e *LegError) Error() string { return fmt.Sprintf("transaction %s: %v", e.Transaction, e.Err) }
+
+func (e *LegError) Unwrap() error { return e.Err }
 
 // counterpartLeg turns the counterpart cash Account's refusal of a leg
 // dated before its start date into a refused Transfer
@@ -113,25 +126,150 @@ func (t *Transactions) Match(ctx context.Context, household, id uuid.UUID) (Matc
 	var out MatchDetail
 
 	err := t.scope.InHousehold(ctx, household, func(ctx context.Context, tx *eventstore.Tx, _ uuid.UUID) error {
-		fold, found, err := t.matches.Folds.Load(ctx, tx, id)
-		if err != nil {
-			return fmt.Errorf("load match %s: %w", id, err)
-		}
+		var err error
 
-		if !found || fold.State.Removed {
-			return ErrMatchNotFound
-		}
+		out, err = t.matchDetail(ctx, tx, id)
 
-		s := fold.State
-		out = MatchDetail{ID: id, Kind: s.Kind, Legs: s.Legs, ConfirmedBy: s.ConfirmedBy, ConfirmedAt: s.ConfirmedAt}
-
-		return nil
+		return err
 	})
 	if err != nil {
 		return MatchDetail{}, fmt.Errorf("match %s: %w", id, err)
 	}
 
 	return out, nil
+}
+
+// matchDetail returns the Match in the caller's transaction; a removed one
+// is ErrMatchNotFound.
+func (t *Transactions) matchDetail(ctx context.Context, tx *eventstore.Tx, id uuid.UUID) (MatchDetail, error) {
+	fold, found, err := t.matches.Folds.Load(ctx, tx, id)
+	if err != nil {
+		return MatchDetail{}, fmt.Errorf("load match %s: %w", id, err)
+	}
+
+	if !found || fold.State.Removed {
+		return MatchDetail{}, ErrMatchNotFound
+	}
+
+	s := fold.State
+
+	return MatchDetail{ID: id, Kind: s.Kind, Legs: s.Legs, ConfirmedBy: s.ConfirmedBy, ConfirmedAt: s.ConfirmedAt}, nil
+}
+
+// MatchTransferLegs Matches two In transit Transfer legs directly, in one
+// transaction, and returns the Match and whether it is new (consistency
+// map: Match Transfer legs). It refuses, as a *TransferRefusedError, in
+// this order:
+//   - the same ID twice (NOT_A_MATCHING_LEG), before anything is read;
+//   - each ID in turn, the first sent before the second, that isn't one of
+//     the Household's Transactions, isn't a Transfer leg, or is a reversal
+//     (NOT_A_TRANSFER_LEG, with a *LegError naming it);
+//   - unless both legs are already Matched to each other, which answers
+//     that Match and records nothing, each in turn that is Matched to
+//     another leg or reversed (LEG_NOT_IN_TRANSIT, naming it);
+//   - legs that don't name each other's Account, or whose amounts aren't
+//     exactly opposite in one currency (NOT_A_MATCHING_LEG), as the Match
+//     Decider refuses them.
+//
+// There is no date window and no month is checked: a Match changes no
+// amount, description or Posting (ADR-0024). The legs are read in
+// Transaction ID order and confirmed in Account ID order, so the stored
+// Match doesn't depend on the order they are sent in, and two Matches of
+// one pair write their folds in the same order. Of two Matches racing for
+// one leg, its version check lets only one through; the other runs again
+// and finds it no longer In transit.
+func (t *Transactions) MatchTransferLegs(ctx context.Context, household uuid.UUID, ids [2]uuid.UUID,
+) (MatchDetail, bool, error) {
+	if ids[0] == ids[1] {
+		return MatchDetail{}, false, &TransferRefusedError{Reason: TransferNotAMatchingLeg, Err: fmt.Errorf(
+			"%w: %s is sent twice", domain.ErrLegsDontMatch, ids[0])}
+	}
+
+	var (
+		out     MatchDetail
+		created bool
+	)
+
+	err := t.scope.InHousehold(ctx, household, func(ctx context.Context, tx *eventstore.Tx, _ uuid.UUID) error {
+		var err error
+
+		out, created, err = t.matchTransferLegs(ctx, tx, ids)
+
+		return err
+	})
+	if err != nil {
+		return MatchDetail{}, false, fmt.Errorf("match transfer legs %s and %s: %w", ids[0], ids[1], err)
+	}
+
+	return out, created, nil
+}
+
+func (t *Transactions) matchTransferLegs(ctx context.Context, tx *eventstore.Tx, ids [2]uuid.UUID,
+) (MatchDetail, bool, error) {
+	states := make(map[uuid.UUID]domain.TransactionState, len(ids))
+	found := make(map[uuid.UUID]bool, len(ids))
+
+	inIDOrder := ids
+	if inIDOrder[1].String() < inIDOrder[0].String() {
+		inIDOrder[0], inIDOrder[1] = inIDOrder[1], inIDOrder[0]
+	}
+
+	for _, id := range inIDOrder {
+		fold, ok, err := t.transactions.Folds.Load(ctx, tx, id)
+		if err != nil {
+			return MatchDetail{}, false, fmt.Errorf("load transaction %s: %w", id, err)
+		}
+
+		states[id], found[id] = fold.State, ok
+	}
+
+	refused := func(reason TransferReason, id uuid.UUID, err error) error {
+		return &TransferRefusedError{Reason: reason, Err: &LegError{Transaction: id, Err: err}}
+	}
+
+	for _, id := range ids {
+		s := states[id]
+		if !found[id] || !s.IsTransferLeg() || s.ReversalOf != uuid.Nil {
+			return MatchDetail{}, false, refused(TransferNotATransferLeg, id, domain.ErrNotATransferLeg)
+		}
+	}
+
+	if m := states[ids[0]].MatchID; m != uuid.Nil && m == states[ids[1]].MatchID {
+		d, err := t.matchDetail(ctx, tx, m)
+
+		return d, false, err
+	}
+
+	for _, id := range ids {
+		s := states[id]
+
+		switch {
+		case s.ReversedBy != uuid.Nil:
+			return MatchDetail{}, false, refused(TransferLegNotInTransit, id, domain.ErrTransactionReversed)
+		case s.MatchID != uuid.Nil:
+			return MatchDetail{}, false, refused(TransferLegNotInTransit, id, domain.ErrTransactionAlreadyMatched)
+		}
+	}
+
+	first, second := ids[0], ids[1]
+	if states[second].Leg(second).AccountID.String() < states[first].Leg(first).AccountID.String() {
+		first, second = second, first
+	}
+
+	id, err := t.ConfirmTransfer(ctx, tx, first, second)
+
+	switch {
+	case errors.Is(err, domain.ErrTransactionAlreadyMatched), errors.Is(err, domain.ErrTransactionReversed):
+		// A Match or a Reverse committed since the legs were read: run again,
+		// so the leg is named as no longer In transit.
+		return MatchDetail{}, false, fmt.Errorf("%w: %w", eventstore.ErrVersionConflict, err)
+	case err != nil:
+		return MatchDetail{}, false, err
+	}
+
+	d, err := t.matchDetail(ctx, tx, id)
+
+	return d, true, err
 }
 
 // TransferLegBooking is a Transfer leg to record: the Transaction on the

@@ -9,9 +9,8 @@ import (
 	"github.com/mumia/wallet-accountant/internal/apitest"
 )
 
-// Until their tickets land, Match and Unmatch Transfer legs answer 501 and
-// change nothing (standalone-match ticket 01). Each ticket deletes its own
-// case.
+// Until its ticket lands, Unmatch Transfer legs answers 501 and changes
+// nothing (standalone-match ticket 01). Ticket 03 deletes its case.
 func TestStandaloneMatchOperationsAnswerNotImplementedYet(t *testing.T) {
 	t.Parallel()
 	app := apitest.Start(t, apitest.WithClock(march10))
@@ -27,17 +26,7 @@ func TestStandaloneMatchOperationsAnswerNotImplementedYet(t *testing.T) {
 		"counterpart_account_id": purse.AccountID,
 	}).AssertJSON(t, http.StatusCreated, &sent)
 
-	received := legsOn(t, app, token, household, purse.AccountID)
-	if len(received) != 1 {
-		t.Fatalf("purse legs = %+v, want the one received", received)
-	}
-
 	for name, res := range map[string]func() *apitest.Response{
-		"matchTransferLegs (02)": func() *apitest.Response {
-			return app.Post(t, base+"/matches", token, map[string]any{
-				"transaction_ids": []string{sent.TransactionID, received[0].TransactionID},
-			})
-		},
 		"unmatchTransferLegs (03)": func() *apitest.Response {
 			return app.Do(t, http.MethodDelete, base+"/matches/"+sent.MatchID, token, nil)
 		},
