@@ -119,12 +119,10 @@ func TestUnmatchingAPairAcceptedStatementTransfer(t *testing.T) {
 	assertRemovalReasons(t, app, "user")
 
 	// Each leg is Matched to its real other side.
-	card.accepted(t, "In one", map[string]any{
-		"transfer_account_id": bank.account, "match_transaction_id": out.TransactionID,
-	})
-	bank.accepted(t, "Out two", map[string]any{
-		"transfer_account_id": card.account, "match_transaction_id": in.TransactionID,
-	})
+	inOne := card.accepted(t, "In one", map[string]any{"transfer_account_id": bank.account})
+	outTwo := bank.accepted(t, "Out two", map[string]any{"transfer_account_id": card.account})
+	bank.matched(t, out.TransactionID, inOne.TransactionID)
+	bank.matched(t, outTwo.TransactionID, in.TransactionID)
 
 	if n := len(bank.legsOf(t, bank.account, "?in_transit=true")) +
 		len(card.legsOf(t, card.account, "?in_transit=true")); n != 0 {

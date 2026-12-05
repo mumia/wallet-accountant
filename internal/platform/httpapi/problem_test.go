@@ -3,6 +3,7 @@ package httpapi_test
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -103,6 +104,7 @@ func TestNewErrorAlwaysSetsAStatus(t *testing.T) {
 			want: http.StatusUnauthorized,
 		},
 		"unexpected handler error": {err: errors.New("boom"), want: http.StatusInternalServerError},
+		"not found":                {err: fmt.Errorf("boom: %w", httpapi.ErrNotFound), want: http.StatusNotFound},
 	}
 
 	for name, tc := range cases {

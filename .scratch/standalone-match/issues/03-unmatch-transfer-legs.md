@@ -34,9 +34,9 @@
 - **Old events:** `MatchRemoved.UnmarshalJSON` starts from `"reversed"` and reads the stored JSON over it. Tested through the real codec (`internal/ledger/app/match_test.go`).
 - **Inseparable helper:** `inseparable(a, b)` is `cascades` with either leg as `self`; `cascades` keeps its own rule and its cash check is now `bothCash`. Reverse's tests pass unchanged.
 - **Race with Reverse:** a Reverse that removes the Match between Unmatch's read and its `RemoveMatch` makes the Decider refuse with `ErrMatchRemoved`; that is answered as `ErrMatchNotFound` (404), as if the Match had been read already removed.
-- **Re-Matching after Unmatch:** ticket 02 isn't merged, so the statement test re-Matches each leg by Accepting a new row with `match_transaction_id` (a two-rows-each bank and card fixture, Unmatched after a wrong pair Accept).
+- **Re-Matching after Unmatch:** the statement test uses a bank and a card with two rows each, Unmatches a wrong pair Accept, then Matches each leg to its real other side with `matchTransferLegs` (ticket 02, merged into this branch).
 - **`apitest.EventData`:** new, to check the `reason` each `match.removed` recorded (`user` for Unmatch, `reversed` for Reverse), since the API doesn't show it.
 - **Tests:** `internal/ingestion/adapters/http/unmatch_transfer_integration_test.go`, beside the statement fixtures. Helper names don't clash with ticket 02's.
-- **501 test:** the `unmatchTransferLegs` case is removed from `TestStandaloneMatchOperationsAnswerNotImplementedYet`; the test now only covers `matchTransferLegs`, which ticket 02 removes. Merging the two branches means deleting the test.
-- **Consistency:** the Unmatch row goes right after "Reverse Transaction (Transfer leg)", where ticket 02 also puts its Match row, so the merge has a one-line conflict there: Match first, then Unmatch, per the spec.
+- **501 test:** with ticket 02 merged, `TestStandaloneMatchOperationsAnswerNotImplementedYet` had no case left, so its file is deleted.
+- **Consistency:** the Unmatch row follows ticket 02's Match row, after "Reverse Transaction (Transfer leg)".
 

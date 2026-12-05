@@ -27,6 +27,11 @@ const NotImplementedType = "/problems/not-implemented"
 // already has but the server doesn't implement yet. It leaves as 501.
 var ErrNotImplemented = errors.New("not implemented yet")
 
+// ErrNotFound is returned by a handler for a resource the caller may not
+// know exists, when its operation has no 404 response of its own: it
+// leaves through the default response as NotFoundProblem.
+var ErrNotFound = errors.New("not found")
+
 // BlankType is the problem type used when the status code says it all.
 const BlankType = "about:blank"
 
@@ -159,6 +164,10 @@ func (e Errors) NewError(ctx context.Context, err error) *oas.ProblemStatusCode 
 	if errors.Is(err, ErrNotImplemented) {
 		return &oas.ProblemStatusCode{StatusCode: http.StatusNotImplemented, Response: Problem(http.StatusNotImplemented,
 			NotImplementedType, "Not implemented yet", "The server doesn't implement this operation yet.")}
+	}
+
+	if errors.Is(err, ErrNotFound) {
+		return &oas.ProblemStatusCode{StatusCode: http.StatusNotFound, Response: NotFoundProblem()}
 	}
 
 	if e.Logger != nil {
