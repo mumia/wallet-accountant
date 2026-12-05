@@ -7,6 +7,8 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/google/uuid"
+
 	"github.com/mumia/wallet-accountant/internal/ledger/app"
 	"github.com/mumia/wallet-accountant/internal/ledger/domain"
 	"github.com/mumia/wallet-accountant/internal/platform/httpapi"
@@ -113,6 +115,11 @@ func (h *TransactionHandler) GetMatch(ctx context.Context, params oas.GetMatchPa
 		return nil, fmt.Errorf("get match: %w", err)
 	}
 
+	return matchBody(m), nil
+}
+
+// matchBody is a Match as the API shows it.
+func matchBody(m app.MatchDetail) *oas.Match {
 	out := &oas.Match{
 		MatchID: m.ID, Kind: "ACCOUNT_TRANSFER", ConfirmedBy: m.ConfirmedBy, ConfirmedAt: m.ConfirmedAt,
 		Legs: make([]oas.MatchLeg, 0, len(m.Legs)),
@@ -122,7 +129,44 @@ func (h *TransactionHandler) GetMatch(ctx context.Context, params oas.GetMatchPa
 		out.Legs = append(out.Legs, oas.MatchLeg{TransactionID: l.TransactionID, AccountID: l.AccountID})
 	}
 
-	return out, nil
+	return out
+}
+
+// MatchTransferLegs implements matchTransferLegs: 201 with Location for a
+// new Match, 200 for two legs already Matched to each other. The contract
+// lists no 404, so a Household the caller isn't a member of leaves through
+// the default response.
+func (h *TransactionHandler) MatchTransferLegs(ctx context.Context, req *oas.TransferLegsMatching,
+	params oas.MatchTransferLegsParams,
+) (oas.MatchTransferLegsRes, error) {
+	// The contract holds exactly two.
+	ids := [2]uuid.UUID{req.TransactionIds[0], req.TransactionIds[1]}
+
+	m, created, err := h.transactions.MatchTransferLegs(ctx, params.HouseholdID, ids)
+
+	if refused, ok := errors.AsType[*app.TransferRefusedError](err); ok {
+		return transferRefused(refused), nil
+	}
+
+	switch {
+	case errors.Is(err, app.ErrHouseholdNotFound):
+		return nil, fmt.Errorf("match transfer legs: %w", httpapi.ErrNotFound)
+	case err != nil:
+		return nil, fmt.Errorf("match transfer legs: %w", err)
+	case !created:
+		return matchBody(m), nil
+	}
+
+	return &oas.MatchHeaders{
+		Location: fmt.Sprintf("/households/%s/matches/%s", params.HouseholdID, m.ID),
+		Response: *matchBody(m),
+	}, nil
+}
+
+// UnmatchTransferLegs implements unmatchTransferLegs.
+func (h *TransactionHandler) UnmatchTransferLegs(context.Context, oas.UnmatchTransferLegsParams,
+) (oas.UnmatchTransferLegsRes, error) {
+	return nil, fmt.Errorf("%w: unmatchTransferLegs (standalone-match ticket 03)", httpapi.ErrNotImplemented)
 }
 
 // optionalTrue leaves out false.

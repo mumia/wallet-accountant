@@ -189,3 +189,9 @@ Also amend "Reverse Transaction (Transfer leg)": the Match removed (`match.remov
   - the "already Matched to each other" check runs before `LEG_NOT_IN_TRANSIT`, so the retry isn't refused;
   - legs are loaded and written in Transaction ID order, and stored in the Match in Account ID order;
   - the inseparable rule is one helper shared with Reverse's `cascades`.
+
+## Comments
+
+2026-12-05, from ticket 01:
+
+- **`matchTransferLegs` has no 404.** A Household the caller isn't a member of can then only be answered through `default` (a 404 Problem still validates against it), while every other Household-scoped operation lists 404. Ticket 02 can live with that, but adding `'404': NotFound` is additive if we want it explicit. Left as specified.

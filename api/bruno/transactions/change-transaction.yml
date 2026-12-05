@@ -1,7 +1,7 @@
 info:
   name: Set a Transaction's Category
   type: http
-  seq: 4
+  seq: 6
 http:
   method: PATCH
   url: '{{baseUrl}}/households/:household_id/transactions/:transaction_id'

@@ -3822,7 +3822,36 @@ func (s *Match) SetConfirmedAt(val time.Time) {
 	s.ConfirmedAt = val
 }
 
-func (*Match) getMatchRes() {}
+func (*Match) getMatchRes()          {}
+func (*Match) matchTransferLegsRes() {}
+
+// MatchHeaders wraps Match with response headers.
+type MatchHeaders struct {
+	Location string
+	Response Match
+}
+
+// GetLocation returns the value of Location.
+func (s *MatchHeaders) GetLocation() string {
+	return s.Location
+}
+
+// GetResponse returns the value of Response.
+func (s *MatchHeaders) GetResponse() Match {
+	return s.Response
+}
+
+// SetLocation sets the value of Location.
+func (s *MatchHeaders) SetLocation(val string) {
+	s.Location = val
+}
+
+// SetResponse sets the value of Response.
+func (s *MatchHeaders) SetResponse(val Match) {
+	s.Response = val
+}
+
+func (*MatchHeaders) matchTransferLegsRes() {}
 
 // One Transaction a Match links.
 // Ref: #/components/schemas/MatchLeg
@@ -3872,6 +3901,14 @@ func (*MatchOccurrenceUnauthorized) matchOccurrenceRes() {}
 type MatchOccurrenceUnprocessableEntity OccurrenceMatchProblem
 
 func (*MatchOccurrenceUnprocessableEntity) matchOccurrenceRes() {}
+
+type MatchTransferLegsBadRequest Problem
+
+func (*MatchTransferLegsBadRequest) matchTransferLegsRes() {}
+
+type MatchTransferLegsUnauthorized Problem
+
+func (*MatchTransferLegsUnauthorized) matchTransferLegsRes() {}
 
 type MatchingWindowDays int32
 
@@ -9543,10 +9580,28 @@ func (s *TransactionChange) SetCategoryID(val uuid.UUID) {
 	s.CategoryID = val
 }
 
+// The two In transit Transfer legs to Match, in any order.
+// Ref: #/components/schemas/TransferLegsMatching
+type TransferLegsMatching struct {
+	// The two legs' Transaction IDs.
+	TransactionIds []uuid.UUID `json:"transaction_ids"`
+}
+
+// GetTransactionIds returns the value of TransactionIds.
+func (s *TransferLegsMatching) GetTransactionIds() []uuid.UUID {
+	return s.TransactionIds
+}
+
+// SetTransactionIds sets the value of TransactionIds.
+func (s *TransferLegsMatching) SetTransactionIds(val []uuid.UUID) {
+	s.TransactionIds = val
+}
+
 // Problem details (RFC 9457) of a request that can't be carried out. A refused Transfer
-// (`/problems/invalid-transfer`) gives its `reason`, and for `BEFORE_START_DATE` and
-// `ACCOUNT_KIND_NOT_SUPPORTED` the Account in `account_id`. A Category whose kind doesn't fit the
-// amount's sign (`/problems/category-direction`) gives `category_id`, `category_kind` and `direction`.
+// (`/problems/invalid-transfer`) gives its `reason`, for `BEFORE_START_DATE` and
+// `ACCOUNT_KIND_NOT_SUPPORTED` the Account in `account_id`, and for `NOT_A_TRANSFER_LEG` and
+// `LEG_NOT_IN_TRANSIT` the leg in `transaction_id`. A Category whose kind doesn't fit the amount's
+// sign (`/problems/category-direction`) gives `category_id`, `category_kind` and `direction`.
 // Ref: #/components/schemas/TransferProblem
 type TransferProblem struct {
 	// Identifies the problem type.
@@ -9557,8 +9612,15 @@ type TransferProblem struct {
 	Status int32 `json:"status"`
 	// A human-readable explanation of this occurrence.
 	Detail OptString `json:"detail"`
-	// Why the Transfer is refused.
+	// Why the Transfer is refused. For `matchTransferLegs`: `NOT_A_TRANSFER_LEG`, the ID isn't one of the
+	// Household's Transactions, or is one but not a Transfer leg (a Transaction with a Category, the
+	// Opening balance Transaction, a reversal); `LEG_NOT_IN_TRANSIT`, the leg is already Matched to
+	// another leg, or reversed; `NOT_A_MATCHING_LEG`, the same ID twice, amounts that aren't exactly
+	// opposite in one currency, or legs that don't name each other's Account.
 	Reason OptString `json:"reason"`
+	// The leg a Match is refused for, for `NOT_A_TRANSFER_LEG` and `LEG_NOT_IN_TRANSIT`; when both legs
+	// are refused for the same reason, the first one sent.
+	TransactionID OptUUID `json:"transaction_id"`
 	// The Account the Transfer is refused for: for `BEFORE_START_DATE`, the cash Account whose start date
 	// is after the leg's date; for `ACCOUNT_KIND_NOT_SUPPORTED`, the loan or crypto wallet Account.
 	AccountID OptUUID `json:"account_id"`
@@ -9594,6 +9656,11 @@ func (s *TransferProblem) GetDetail() OptString {
 // GetReason returns the value of Reason.
 func (s *TransferProblem) GetReason() OptString {
 	return s.Reason
+}
+
+// GetTransactionID returns the value of TransactionID.
+func (s *TransferProblem) GetTransactionID() OptUUID {
+	return s.TransactionID
 }
 
 // GetAccountID returns the value of AccountID.
@@ -9641,6 +9708,11 @@ func (s *TransferProblem) SetReason(val OptString) {
 	s.Reason = val
 }
 
+// SetTransactionID sets the value of TransactionID.
+func (s *TransferProblem) SetTransactionID(val OptUUID) {
+	s.TransactionID = val
+}
+
 // SetAccountID sets the value of AccountID.
 func (s *TransferProblem) SetAccountID(val OptUUID) {
 	s.AccountID = val
@@ -9664,6 +9736,7 @@ func (s *TransferProblem) SetDirection(val OptString) {
 func (*TransferProblem) acceptImportedTransactionRes() {}
 func (*TransferProblem) changeTransactionRes()         {}
 func (*TransferProblem) listTransferSuggestionsRes()   {}
+func (*TransferProblem) matchTransferLegsRes()         {}
 func (*TransferProblem) recordCashTransactionRes()     {}
 
 // What could be the other side of an Imported transaction's Transfer.
@@ -9754,6 +9827,23 @@ func (*UnmatchOccurrenceNotFound) unmatchOccurrenceRes() {}
 type UnmatchOccurrenceUnauthorized Problem
 
 func (*UnmatchOccurrenceUnauthorized) unmatchOccurrenceRes() {}
+
+type UnmatchTransferLegsConflict Problem
+
+func (*UnmatchTransferLegsConflict) unmatchTransferLegsRes() {}
+
+// UnmatchTransferLegsNoContent is response for UnmatchTransferLegs operation.
+type UnmatchTransferLegsNoContent struct{}
+
+func (*UnmatchTransferLegsNoContent) unmatchTransferLegsRes() {}
+
+type UnmatchTransferLegsNotFound Problem
+
+func (*UnmatchTransferLegsNotFound) unmatchTransferLegsRes() {}
+
+type UnmatchTransferLegsUnauthorized Problem
+
+func (*UnmatchTransferLegsUnauthorized) unmatchTransferLegsRes() {}
 
 type UnskipOccurrenceBadRequest Problem
 
