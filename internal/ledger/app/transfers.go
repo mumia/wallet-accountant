@@ -24,6 +24,10 @@ var (
 	// ErrMatchNotFound is returned for a Match that is not in the Household,
 	// or was removed.
 	ErrMatchNotFound = errors.New("match not found")
+	// ErrMatchInseparable is returned for Unmatching two legs where
+	// reversing either reverses the other: a cash leg an Accept as Transfer
+	// recorded, or two legs on cash Accounts. Reversing a leg is the fix.
+	ErrMatchInseparable = errors.New("match inseparable")
 	// ErrInvalidTransfer is returned, as a *TransferRefusedError, for a
 	// Transfer the Ledger refuses.
 	ErrInvalidTransfer = errors.New("invalid transfer")
@@ -132,6 +136,76 @@ func (t *Transactions) Match(ctx context.Context, household, id uuid.UUID) (Matc
 	}
 
 	return out, nil
+}
+
+// UnmatchTransferLegs removes the Household's Match without reversing
+// anything, in one transaction: the Match is removed (reason user) and both
+// legs are unmatched, back to In transit, each by its own version check.
+// Nothing is booked, their Imported transactions stay Accepted, and no
+// month is checked, closed or not: a Match changes no amount (ADR-0024
+// amendment). An unknown or removed Match is ErrMatchNotFound; legs where
+// reversing one reverses the other are ErrMatchInseparable, the rule
+// Reverse uses (consistency map: Unmatch Transfer legs).
+func (t *Transactions) UnmatchTransferLegs(ctx context.Context, household, id uuid.UUID) error {
+	err := t.scope.InHousehold(ctx, household, func(ctx context.Context, tx *eventstore.Tx, _ uuid.UUID) error {
+		match, found, err := t.matches.Folds.Load(ctx, tx, id)
+		if err != nil {
+			return fmt.Errorf("load match %s: %w", id, err)
+		}
+
+		if !found || match.State.Removed {
+			return ErrMatchNotFound
+		}
+
+		legs, err := t.matchedLegs(ctx, tx, match.State)
+		if err != nil {
+			return err
+		}
+
+		inseparable, err := t.inseparable(ctx, tx, legs[0], legs[1])
+
+		switch {
+		case err != nil:
+			return err
+		case inseparable:
+			return ErrMatchInseparable
+		}
+
+		// A Reverse that removed the Match since it was read leaves it
+		// removed, as if it had been read so.
+		if _, err := t.unmatch(ctx, tx, legs[0].id, id, domain.MatchRemovalUser); errors.Is(err, domain.ErrMatchRemoved) {
+			return ErrMatchNotFound
+		} else if err != nil {
+			return err
+		}
+
+		return nil
+	})
+	if err != nil {
+		return fmt.Errorf("unmatch transfer legs of match %s: %w", id, err)
+	}
+
+	return nil
+}
+
+// matchedLegs loads the two legs the Match links.
+func (t *Transactions) matchedLegs(ctx context.Context, tx *eventstore.Tx, m domain.MatchState) ([2]reversing, error) {
+	var legs [2]reversing
+
+	for i, leg := range m.Legs {
+		fold, found, err := t.transactions.Folds.Load(ctx, tx, leg.TransactionID)
+		if err != nil {
+			return legs, fmt.Errorf("load transaction %s: %w", leg.TransactionID, err)
+		}
+
+		if !found {
+			return legs, fmt.Errorf("%w: leg %s", ErrTransactionNotFound, leg.TransactionID)
+		}
+
+		legs[i] = reversing{id: leg.TransactionID, state: fold.State}
+	}
+
+	return legs, nil
 }
 
 // TransferLegBooking is a Transfer leg to record: the Transaction on the

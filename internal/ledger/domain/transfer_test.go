@@ -225,9 +225,13 @@ func TestConfirmingAndRemovingAMatch(t *testing.T) {
 		t.Errorf("state = %+v, want confirmed with both legs", s)
 	}
 
-	decidertest.Given(t, domain.Match, confirmed).When(domain.RemoveMatch{}).Then(domain.MatchRemoved{})
+	for _, reason := range []domain.MatchRemoval{domain.MatchRemovalReversed, domain.MatchRemovalUser} {
+		decidertest.Given(t, domain.Match, confirmed).When(domain.RemoveMatch{Reason: reason}).
+			Then(domain.MatchRemoved{Reason: reason})
+	}
 
-	if s := decidertest.Given(t, domain.Match, confirmed, domain.MatchEvent(domain.MatchRemoved{})).State(); !s.Removed {
+	if s := decidertest.Given(t, domain.Match, confirmed,
+		domain.MatchEvent(domain.MatchRemoved{Reason: domain.MatchRemovalUser})).State(); !s.Removed {
 		t.Errorf("state = %+v, want removed", s)
 	}
 }
@@ -260,9 +264,13 @@ func TestConfirmingAMatchRefusals(t *testing.T) {
 	decidertest.Given(t, domain.Match, confirmed).
 		When(domain.ConfirmMatch{Kind: domain.MatchKindAccountTransfer, Legs: legs()}).
 		ThenError(domain.ErrMatchAlreadyConfirmed)
-	decidertest.Given(t, domain.Match).When(domain.RemoveMatch{}).ThenError(domain.ErrMatchNotConfirmed)
-	decidertest.Given(t, domain.Match, confirmed, domain.MatchEvent(domain.MatchRemoved{})).
-		When(domain.RemoveMatch{}).ThenError(domain.ErrMatchRemoved)
+	decidertest.Given(t, domain.Match).When(domain.RemoveMatch{Reason: domain.MatchRemovalUser}).
+		ThenError(domain.ErrMatchNotConfirmed)
+	decidertest.Given(t, domain.Match, confirmed,
+		domain.MatchEvent(domain.MatchRemoved{Reason: domain.MatchRemovalReversed})).
+		When(domain.RemoveMatch{Reason: domain.MatchRemovalUser}).ThenError(domain.ErrMatchRemoved)
+	decidertest.Given(t, domain.Match, confirmed).When(domain.RemoveMatch{}).
+		ThenError(domain.ErrUnknownMatchRemoval)
 }
 
 // A Matched leg is reversed only once its Match is removed; unmatched, it

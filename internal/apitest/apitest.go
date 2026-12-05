@@ -423,3 +423,22 @@ func (a *App) EventActors(t testing.TB, eventType string) []string {
 
 	return actors
 }
+
+// EventData returns the data of each event of the type, oldest first, so a
+// test can check what an event records that the API doesn't show.
+func (a *App) EventData(t testing.TB, eventType string) []string {
+	t.Helper()
+
+	rows, err := a.reader.Query(t.Context(),
+		"SELECT data::text FROM event_store WHERE type = $1 ORDER BY time, id", eventType)
+	if err != nil {
+		t.Fatalf("read event data: %v", err)
+	}
+
+	data, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil {
+		t.Fatalf("read event data: %v", err)
+	}
+
+	return data
+}
