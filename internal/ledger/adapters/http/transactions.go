@@ -125,6 +125,19 @@ func (h *TransactionHandler) GetMatch(ctx context.Context, params oas.GetMatchPa
 	return out, nil
 }
 
+// MatchTransferLegs implements matchTransferLegs.
+func (h *TransactionHandler) MatchTransferLegs(context.Context, *oas.TransferLegsMatching,
+	oas.MatchTransferLegsParams,
+) (oas.MatchTransferLegsRes, error) {
+	return nil, fmt.Errorf("%w: matchTransferLegs (standalone-match ticket 02)", httpapi.ErrNotImplemented)
+}
+
+// UnmatchTransferLegs implements unmatchTransferLegs.
+func (h *TransactionHandler) UnmatchTransferLegs(context.Context, oas.UnmatchTransferLegsParams,
+) (oas.UnmatchTransferLegsRes, error) {
+	return nil, fmt.Errorf("%w: unmatchTransferLegs (standalone-match ticket 03)", httpapi.ErrNotImplemented)
+}
+
 // optionalTrue leaves out false.
 func optionalTrue(b bool) oas.OptBool {
 	if !b {

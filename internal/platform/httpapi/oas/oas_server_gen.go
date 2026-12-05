@@ -444,7 +444,7 @@ type Handler interface {
 	// GetMatch implements getMatch operation.
 	//
 	// Returns a confirmed Match: the two Transfer legs it links, who confirmed it and when. A Match
-	// removed by reversing one of its legs gets 404.
+	// removed by reversing one of its legs, or by `unmatchTransferLegs`, gets 404.
 	//
 	// GET /households/{household_id}/matches/{match_id}
 	GetMatch(ctx context.Context, params GetMatchParams) (GetMatchRes, error)
@@ -686,6 +686,28 @@ type Handler interface {
 	//
 	// PUT /households/{household_id}/scheduled-transactions/{scheduled_transaction_id}/occurrences/{date}/match
 	MatchOccurrence(ctx context.Context, req *OccurrenceMatchRequest, params MatchOccurrenceParams) (MatchOccurrenceRes, error)
+	// MatchTransferLegs implements matchTransferLegs operation.
+	//
+	// Matches two In transit Transfer legs directly, as the two sides of one Transfer. Any two legs that
+	// name each other's Account, with exactly opposite amounts in one currency, can be Matched: bank,
+	// credit card or cash, a manual cash leg included. There is no date window, and any month will do, a
+	// closed one included: a Match changes no amount (ADR-0024). The caller is the Match's `confirmed_by`.
+	// The legs to Match are found with `listAccountTransactions?in_transit=true` on each Account.
+	//
+	// Two legs already Matched to each other answer 200 with that Match, in either order, and nothing is
+	// recorded. A new Match answers 201.
+	//
+	// A refused Match gets 422 `/problems/invalid-transfer`, checked in this order: the same ID twice
+	// (`NOT_A_MATCHING_LEG`); then each ID in turn, the first sent before the second, that isn't one of
+	// the Household's Transactions, or is one but not a Transfer leg (a Transaction with a Category, the
+	// Opening balance Transaction, a reversal) (`NOT_A_TRANSFER_LEG`, naming it in `transaction_id`);
+	// then, unless the two are Matched to each other, each in turn that is Matched to another leg or
+	// reversed (`LEG_NOT_IN_TRANSIT`, naming it); last, legs that don't name each other's Account, or
+	// whose amounts aren't exactly opposite in one currency (`NOT_A_MATCHING_LEG`). Of two Matches racing
+	// for one leg, only one is recorded.
+	//
+	// POST /households/{household_id}/matches
+	MatchTransferLegs(ctx context.Context, req *TransferLegsMatching, params MatchTransferLegsParams) (MatchTransferLegsRes, error)
 	// PreviewRule implements previewRule operation.
 	//
 	// Works out every Accepted Transaction a Rule with this definition would recategorise if it were
@@ -883,6 +905,20 @@ type Handler interface {
 	//
 	// DELETE /households/{household_id}/scheduled-transactions/{scheduled_transaction_id}/occurrences/{date}/match
 	UnmatchOccurrence(ctx context.Context, params UnmatchOccurrenceParams) (UnmatchOccurrenceRes, error)
+	// UnmatchTransferLegs implements unmatchTransferLegs operation.
+	//
+	// Removes a Match without reversing anything: both legs go back to In transit, to be Matched again,
+	// and nothing is reversed or booked. The legs' Imported transactions stay Accepted, and their balances
+	// don't change. It is allowed in closed months: a Match changes no amount (ADR-0024), and the month
+	// stays closed. Occurrence Matches on either leg are untouched.
+	//
+	// An unknown Match, another Household's, or one already removed gets 404, as `getMatch` does. A Match
+	// whose legs are inseparable, so that reversing one reverses the other, gets 409
+	// `/problems/match-inseparable`: one leg is a cash leg recorded automatically by an Accept as
+	// Transfer, or both legs are on cash Accounts. Reverse a leg instead (`reverseTransaction`).
+	//
+	// DELETE /households/{household_id}/matches/{match_id}
+	UnmatchTransferLegs(ctx context.Context, params UnmatchTransferLegsParams) (UnmatchTransferLegsRes, error)
 	// UnskipOccurrence implements unskipOccurrence operation.
 	//
 	// Undoes a Skip made by mistake, so the Occurrence is expected again. An Occurrence that isn't Skipped
