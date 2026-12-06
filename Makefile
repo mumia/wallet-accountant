@@ -21,7 +21,7 @@ CHART_REGISTRY      ?= oci://ghcr.io/mumia/charts
 # actionlint checks .github/workflows; run with `go run`, not a go.mod tool,
 # for the same reason as helm.
 ACTIONLINT_VERSION  := v1.7.12
-CRDS_CATALOG        := https://raw.githubusercontent.com/datreeio/CRDs-catalog/784ec895547a36e548e6810b41f27baade3a0890/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json
+CRDS_CATALOG        := https://raw.githubusercontent.com/datreeio/CRDs-catalog/b47880ea17febcd167ee477066b2dee882a5c37a/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json
 
 # Local cluster (ADR-0019). The local-* targets drive the env repo
 # (wallet-accountant-deploy); point ENV_REPO at any checkout of it.
