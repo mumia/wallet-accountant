@@ -19,5 +19,6 @@ Money moving between two of a Household's Accounts is a **Transfer**, recorded a
 
 ## Consequences
 
-- An In transit leg left by mistake is fixed by reversing it and recording or Accepting it again while its month is open. There is still no standalone "Match these two legs" command: a Match is confirmed only by an Accept (alone, Matched to a leg, or paired with a pending row) or by a cash ↔ cash entry.
+- An In transit leg left by mistake is fixed by Matching it to its other leg, in any month, or by reversing it and recording or Accepting it again while its month is open.
+- *Amended (standalone Match):* **two In transit legs that name each other with opposite amounts can be Matched directly,** in any month, with no date window, and **a Match can be removed without reversing either leg.** Both legs go back to In transit, and nothing is booked or reversed. Removing it is refused when the legs are inseparable (an automatic cash leg, or cash ↔ cash), where reversing stays the fix.
 - *Resolved:* statement-to-statement Transfers (bank ↔ bank, card repayments) reuse the legs and the Match: both sides are Imported, Accepted as legs and Matched. Loans and crypto wallets are left out until their own decision.
