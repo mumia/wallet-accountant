@@ -120,7 +120,7 @@ jobs:
           persist-credentials: false
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          repository: mumia/wallet-accountant-deploy
+          repository: mumia/shire-deploy
           ref: ${{ vars.ENV_REPO_REF || 'main' }}
           ssh-key: ${{ secrets.ENV_REPO_DEPLOY_KEY }}
           path: bin/env-repo
