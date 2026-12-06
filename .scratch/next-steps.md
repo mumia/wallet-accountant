@@ -81,11 +81,11 @@ Before the env repo's `main` reaches the cluster:
 First run:
 
 - [x] Wait for the staging certificate, then switch to `letsencrypt-prod`.
-- [ ] Run `make prod-bootstrap`, then `make prod-bruno-env`, and redeem the code in Bruno.
-- [ ] Give your own Zitadel user the `admin` role.
-- [ ] Subscribe to the ntfy topic and read the first real alert.
-- [ ] Watch for: k3s not starting while Zitadel is down (workaround in the ticket), Flux's deploy key being blocked from pushing to `main` by branch protection, and the narrower OVH key's rights not being enough.
-- [ ] Run the destroy-and-recreate check and record how long it takes.
+- [x] Run the destroy-and-recreate check and record how long it takes: 15 minutes on 2026-12-06 (ticket 11).
+- [x] Run `make prod-bootstrap`, then `make prod-bruno-env`, and redeem the code in Bruno.
+- [x] Give your own Zitadel user the `admin` role.
+- [x] Subscribe to the ntfy topic and read the first real alert.
+- [x] Watch for: k3s not starting while Zitadel is down (workaround in the ticket), Flux's deploy key being blocked from pushing to `main` by branch protection, and the narrower OVH key's rights not being enough.
 
 ### 7. Backups (ticket 12)
 
