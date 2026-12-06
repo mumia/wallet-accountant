@@ -13,7 +13,7 @@
 # requests never run it. GitHub fires the schedule on the default branch
 # (main) only.
 #
-# The env repo (mumia/wallet-accountant-deploy) is private: the secret
+# The env repo (mumia/shire-deploy) is private: the secret
 # ENV_REPO_DEPLOY_KEY holds a read-only deploy key of it. The repository
 # variable ENV_REPO_REF picks its branch (default main).
 name: Smoke
@@ -54,7 +54,7 @@ jobs:
       - name: Check out the env repo
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          repository: mumia/wallet-accountant-deploy
+          repository: mumia/shire-deploy
           ref: ${{ vars.ENV_REPO_REF || 'main' }}
           path: wallet-accountant-deploy
           ssh-key: ${{ secrets.ENV_REPO_DEPLOY_KEY }}
