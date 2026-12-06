@@ -1,6 +1,7 @@
 package domain
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"time"
@@ -16,6 +17,16 @@ type MatchKind string
 // the Household's Accounts.
 const MatchKindAccountTransfer MatchKind = "account_transfer"
 
+// MatchRemoval is why a Match was removed.
+type MatchRemoval string
+
+const (
+	// MatchRemovalReversed: one of its legs was reversed.
+	MatchRemovalReversed MatchRemoval = "reversed"
+	// MatchRemovalUser: a member Unmatched the legs, reversing nothing.
+	MatchRemovalUser MatchRemoval = "user"
+)
+
 var (
 	// ErrMatchAlreadyConfirmed is returned for confirming a Match twice.
 	ErrMatchAlreadyConfirmed = errors.New("match already confirmed")
@@ -24,6 +35,9 @@ var (
 	ErrMatchNotConfirmed = errors.New("match not confirmed")
 	// ErrMatchRemoved is returned for removing a Match a second time.
 	ErrMatchRemoved = errors.New("match removed")
+	// ErrUnknownMatchRemoval is returned for removing a Match for a reason
+	// there isn't.
+	ErrUnknownMatchRemoval = errors.New("unknown match removal reason")
 	// ErrUnknownMatchKind is returned for a Match of a kind there isn't.
 	ErrUnknownMatchKind = errors.New("unknown match kind")
 	// ErrLegsDontMatch is returned for two Transfer legs that aren't the
@@ -70,8 +84,11 @@ type (
 		Legs [2]TransferLeg
 	}
 
-	// RemoveMatch removes a Match, when one of its legs is reversed.
-	RemoveMatch struct{}
+	// RemoveMatch removes a Match: one of its legs is reversed, or a member
+	// Unmatches the legs.
+	RemoveMatch struct {
+		Reason MatchRemoval
+	}
 )
 
 func (ConfirmMatch) isMatchCommand() {}
@@ -88,9 +105,27 @@ type (
 		Legs [2]MatchLeg `json:"legs"`
 	}
 
-	// MatchRemoved is recorded when a Match is removed.
-	MatchRemoved struct{}
+	// MatchRemoved is recorded when a Match is removed, and says why. The
+	// fold doesn't keep the reason.
+	MatchRemoved struct {
+		Reason MatchRemoval `json:"reason"`
+	}
 )
+
+// UnmarshalJSON reads a MatchRemoved. One recorded before it had a reason
+// was always removed by reversing a leg, so it reads as reversed.
+func (e *MatchRemoved) UnmarshalJSON(data []byte) error {
+	type stored MatchRemoved
+
+	v := stored{Reason: MatchRemovalReversed}
+	if err := json.Unmarshal(data, &v); err != nil {
+		return fmt.Errorf("decode match removed: %w", err)
+	}
+
+	*e = MatchRemoved(v)
+
+	return nil
+}
 
 func (MatchConfirmed) isMatchEvent() {}
 func (MatchRemoved) isMatchEvent()   {}
@@ -107,7 +142,7 @@ func decideMatch(s MatchState, c MatchCommand) ([]MatchEvent, error) {
 	case ConfirmMatch:
 		return confirmMatch(s, c)
 	case RemoveMatch:
-		return removeMatch(s)
+		return removeMatch(s, c)
 	default:
 		return nil, nil
 	}
@@ -143,15 +178,17 @@ func confirmMatch(s MatchState, c ConfirmMatch) ([]MatchEvent, error) {
 	}}}, nil
 }
 
-func removeMatch(s MatchState) ([]MatchEvent, error) {
+func removeMatch(s MatchState, c RemoveMatch) ([]MatchEvent, error) {
 	switch {
 	case !s.Confirmed:
 		return nil, ErrMatchNotConfirmed
 	case s.Removed:
 		return nil, ErrMatchRemoved
+	case c.Reason != MatchRemovalReversed && c.Reason != MatchRemovalUser:
+		return nil, fmt.Errorf("%w: %q", ErrUnknownMatchRemoval, c.Reason)
 	}
 
-	return []MatchEvent{MatchRemoved{}}, nil
+	return []MatchEvent{MatchRemoved(c)}, nil
 }
 
 func evolveMatch(s MatchState, e decider.Envelope[MatchEvent]) MatchState {

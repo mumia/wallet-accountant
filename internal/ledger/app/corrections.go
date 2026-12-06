@@ -239,7 +239,7 @@ func (t *Transactions) Reverse(ctx context.Context, household, id uuid.UUID) (Tr
 		reverse := []reversing{{id: id, reversal: reversal, state: fold.State}}
 
 		if fold.State.MatchID != uuid.Nil {
-			other, err := t.unmatch(ctx, tx, id, fold.State.MatchID)
+			other, err := t.unmatch(ctx, tx, id, fold.State.MatchID, domain.MatchRemovalReversed)
 			if err != nil {
 				return err
 			}
@@ -291,13 +291,34 @@ func (r reversing) account() uuid.UUID { return r.state.Leg(r.id).AccountID }
 // cascades reports whether reversing the leg self also reverses the leg it
 // was Matched to, other: the other exists only because of it. That is the
 // cash leg an Accept as Transfer recorded on its own, and either leg of a
-// cash ↔ cash Transfer, neither of which can stand alone.
+// cash ↔ cash Transfer, neither of which can stand alone. Two legs where
+// either cascades from the other are inseparable.
 func (t *Transactions) cascades(ctx context.Context, tx *eventstore.Tx, self, other reversing) (bool, error) {
 	if other.state.CreatedByTransfer && !self.state.CreatedByTransfer {
 		return true, nil
 	}
 
-	for _, leg := range []reversing{self, other} {
+	return t.bothCash(ctx, tx, self, other)
+}
+
+// inseparable reports whether reversing either of two Matched legs reverses
+// the other too, so their Match can't be removed on its own: either is the
+// cash leg an Accept as Transfer recorded, or both are on cash Accounts.
+// It is cascades with either leg as self.
+func (t *Transactions) inseparable(ctx context.Context, tx *eventstore.Tx, a, b reversing) (bool, error) {
+	for _, self := range [2][2]reversing{{a, b}, {b, a}} {
+		cascades, err := t.cascades(ctx, tx, self[0], self[1])
+		if err != nil || cascades {
+			return cascades, err
+		}
+	}
+
+	return false, nil
+}
+
+// bothCash reports whether both legs are on cash Accounts.
+func (t *Transactions) bothCash(ctx context.Context, tx *eventstore.Tx, legs ...reversing) (bool, error) {
+	for _, leg := range legs {
 		fold, found, err := t.accounts.Folds.Load(ctx, tx, leg.account())
 		if err != nil {
 			return false, fmt.Errorf("load account %s: %w", leg.account(), err)
@@ -311,10 +332,12 @@ func (t *Transactions) cascades(ctx context.Context, tx *eventstore.Tx, self, ot
 	return true, nil
 }
 
-// unmatch removes the Match linking the leg id to another, unmatches both
-// legs, and returns the other one.
-func (t *Transactions) unmatch(ctx context.Context, tx *eventstore.Tx, id, match uuid.UUID) (reversing, error) {
-	res, err := t.matches.Execute(ctx, tx, match, domain.RemoveMatch{})
+// unmatch removes the Match linking the leg id to another, for reason,
+// unmatches both legs, and returns the other one.
+func (t *Transactions) unmatch(ctx context.Context, tx *eventstore.Tx, id, match uuid.UUID,
+	reason domain.MatchRemoval,
+) (reversing, error) {
+	res, err := t.matches.Execute(ctx, tx, match, domain.RemoveMatch{Reason: reason})
 	if err != nil {
 		return reversing{}, fmt.Errorf("remove match %s: %w", match, err)
 	}

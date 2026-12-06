@@ -19,6 +19,10 @@ import (
 // hand out.
 const InvalidCursorType = "/problems/invalid-cursor"
 
+// MatchInseparableType is the problem type of a Match whose legs can't be
+// Unmatched: reversing either reverses the other.
+const MatchInseparableType = "/problems/match-inseparable"
+
 // DefaultPageSize is how many items a page holds when the request doesn't
 // say.
 const DefaultPageSize = 50
@@ -163,10 +167,24 @@ func (h *TransactionHandler) MatchTransferLegs(ctx context.Context, req *oas.Tra
 	}, nil
 }
 
-// UnmatchTransferLegs implements unmatchTransferLegs.
-func (h *TransactionHandler) UnmatchTransferLegs(context.Context, oas.UnmatchTransferLegsParams,
+// UnmatchTransferLegs implements unmatchTransferLegs: 204, 404 as
+// getMatch, and 409 for inseparable legs.
+func (h *TransactionHandler) UnmatchTransferLegs(ctx context.Context, params oas.UnmatchTransferLegsParams,
 ) (oas.UnmatchTransferLegsRes, error) {
-	return nil, fmt.Errorf("%w: unmatchTransferLegs (standalone-match ticket 03)", httpapi.ErrNotImplemented)
+	err := h.transactions.UnmatchTransferLegs(ctx, params.HouseholdID, params.MatchID)
+
+	switch {
+	case errors.Is(err, app.ErrHouseholdNotFound), errors.Is(err, app.ErrMatchNotFound):
+		return new(oas.UnmatchTransferLegsNotFound(httpapi.NotFoundProblem())), nil
+	case errors.Is(err, app.ErrMatchInseparable):
+		return new(oas.UnmatchTransferLegsConflict(httpapi.Problem(http.StatusConflict, MatchInseparableType,
+			"Match can't be removed", "Reversing either leg reverses the other: one is a cash leg recorded "+
+				"by an Accept as Transfer, or both are on cash Accounts. Reverse a leg instead."))), nil
+	case err != nil:
+		return nil, fmt.Errorf("unmatch transfer legs: %w", err)
+	}
+
+	return &oas.UnmatchTransferLegsNoContent{}, nil
 }
 
 // optionalTrue leaves out false.
