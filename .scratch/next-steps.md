@@ -22,6 +22,9 @@
   - **The worker now runs an hourly sweep** (`planning.missing-payments`). On its first run it raises a Notification for every Occurrence that's already Overdue (see the tag's upgrade notes).
   - The docs (#77) and the UI hand-off (#78) were merged after the tag, so they aren't in `v0.15.0`; neither changes code.
   - **UI:** the hand-off note is `wallet-accountant-ui/.scratch/scheduled-transactions/issues/01-backend-hand-off.md` (`needs-triage`); its spec isn't written yet.
+- **Matching and Unmatching Transfer legs directly** (`standalone-match/`, ADR-0026 amended): merged in PRs #80–#84. `POST /matches` Matches two In transit legs that name each other with opposite amounts, in any month and with no date window; `DELETE /matches/{id}` removes a Match without reversing, refused (409 `match-inseparable`) for an automatic cash leg or cash ↔ cash. `MatchRemoved` records a `reason` (`reversed` or `user`).
+  - **The contract is additive**: released as **`v0.16.0`** (2026-12-06, the merge of #83), which can be deployed ahead of the UI.
+  - **UI:** the hand-off note is `wallet-accountant-ui/.scratch/standalone-match/issues/01-backend-hand-off.md` (`needs-triage`); its spec isn't written yet.
 
 ### Small backend items
 
@@ -32,8 +35,7 @@
 1. **Transfers with loan and crypto wallet Accounts.** From the statement-to-statement Transfers slice on, no Transfer may involve a `LOAN` or `CRYPTO_WALLET` Account, on either side, cash Transfers included (decided 2026-11-28). This feature brings them in:
    - **Loans:** the interest in a loan payment needs handling (its own row on the loan's statement, a split, or a loan kept by hand with a schedule).
    - **Crypto wallets:** how their statements arrive, and whether a wallet ↔ exchange ↔ bank move is one Transfer or two.
-2. **A standalone "Match these two legs" command** (`POST /matches`): Matches two In transit legs that name each other with opposite amounts, closed months included. Left out of the statement-to-statement Transfers slice (decided 2026-11-28); until then, two legs left unmatched by mistake are fixed by reversing one and Accepting it again while its month is open.
-3. **Foreign-currency rows** (Bank rate and Reference rate, ADR-0002), and smaller items from earlier Out of Scope lists: split Transactions, a Household time zone, and reopening more than the latest closed month.
+2. **Foreign-currency rows** (Bank rate and Reference rate, ADR-0002), and smaller items from earlier Out of Scope lists: split Transactions, a Household time zone, and reopening more than the latest closed month.
 
 ## Kubernetes deployment
 
@@ -62,23 +64,23 @@ Everything left after the implementation of `kubernetes-deployment/spec.md` (PRs
 ### 4. First release (ticket 09)
 
 - [x] Tag `v0.1.0` and check that the release workflow publishes and signs the image and the chart.
-- [ ] Make both GHCR packages public.
+- [x] Make both GHCR packages public.
 
 ### 5. Infrastructure (ticket 10)
 
-- [ ] Apply `infra/bootstrap` (Garage), then `infra/homelab` (k3s, Tailscale, OVH DNS, Flux bootstrap), following `infra/README.md`.
+- [x] Apply `infra/bootstrap` (Garage), then `infra/homelab` (k3s, Tailscale, OVH DNS, Flux bootstrap), following `infra/README.md`.
 - [ ] Keep the printed copy of the age key.
 
 ### 6. Production (ticket 11)
 
 Before the env repo's `main` reaches the cluster:
 
-- [ ] Create the 1Password items in the vault `homelab-infra`, including a second OVH API key limited to `migmar.eu`.
-- [ ] Put the age public key in `.sops.yaml`, run `clusters/prod/secrets/seal.sh`, then check with `REQUIRE_ENCRYPTED=1 clusters/prod/check.sh`.
+- [x] Create the 1Password items in the vault `homelab-infra`, including a second OVH API key limited to `migmar.eu`.
+- [x] Put the age public key in `.sops.yaml`, run `clusters/prod/secrets/seal.sh`, then check with `REQUIRE_ENCRYPTED=1 clusters/prod/check.sh`.
 
 First run:
 
-- [ ] Wait for the staging certificate, then switch to `letsencrypt-prod`.
+- [x] Wait for the staging certificate, then switch to `letsencrypt-prod`.
 - [ ] Run `make prod-bootstrap`, then `make prod-bruno-env`, and redeem the code in Bruno.
 - [ ] Give your own Zitadel user the `admin` role.
 - [ ] Subscribe to the ntfy topic and read the first real alert.
