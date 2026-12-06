@@ -16,4 +16,4 @@
 
 ## Comments
 
-2026-12-06, done: the note is `wallet-accountant-ui/.scratch/standalone-match/issues/01-backend-hand-off.md` (`needs-triage`). It tells the UI to pin `v0.16.0` once tagged; the contract from `8b3e477` (#83) on is the one it will carry.
+2026-12-06, done: the note is `wallet-accountant-ui/.scratch/standalone-match/issues/01-backend-hand-off.md` (`needs-triage`). It tells the UI to pin `v0.16.0`, tagged on `8b3e477` (the merge of #83).
