@@ -6,12 +6,12 @@
 
 **Status:** ready-for-human (the drill is the user's to run and sign off)
 
-- [ ] CNPG barman-cloud plugin configured for Garage (S3 endpoint, path-style, region) for `zitadel-db` and `apps-db`, each under its own prefix; retention 30 days
-- [ ] A nightly `pg_dump -Fc` CronJob per `apps-db` database to Garage, keeping 30 days
+- [x] CNPG barman-cloud plugin configured for Garage (S3 endpoint, path-style, region) for `zitadel-db` and `apps-db`, each under its own prefix; retention 30 days
+- [x] A nightly `pg_dump -Fc` CronJob per `apps-db` database to Garage, keeping 30 days
 - [ ] Alert when a backup or dump fails (through Prometheus to ntfy, or Flux events)
-- [ ] Drill 1: point-in-time recovery of `apps-db` into a scratch cluster; check the app's data
-- [ ] Drill 2: restore only `wallet_accountant` from its dump into a scratch database
-- [ ] Runbook: both procedures with their timings, the quarterly reminder, and the caveat that Garage replicates deletions
+- [x] Drill 1: point-in-time recovery of `apps-db` into a scratch cluster; check the app's data
+- [x] Drill 2: restore only `wallet_accountant` from its dump into a scratch database
+- [x] Runbook: both procedures with their timings, the quarterly reminder, and the caveat that Garage replicates deletions
 
 ## Comments
 
@@ -29,3 +29,14 @@
 1. Seal the four templates on the PR branch (`clusters/prod/secrets/seal.sh`, then `REQUIRE_ENCRYPTED=1 clusters/prod/check.sh`), then merge mumia/shire-deploy#43. Each PostgreSQL instance restarts once, for the sidecar and annotations.
 2. With the agent: check the first base backups, the WAL archiving, the metric names and a test alert, then run drill 1 and drill 2 and write their timings into the runbook.
 3. A quarterly reminder for the drills (the runbook's drill log says the next is due by 2027-03-31).
+
+**Applied and drilled (2026-12-07, user with the agent).** mumia/shire-deploy#43 is merged and reconciled. Both instances restarted once and came back healthy, with the `plugin-barman-cloud` sidecar and `ContinuousArchiving=True`.
+
+- **First-apply race:** the two `immediate` backups failed with `requested plugin is not available`. They started while the operator was still registering the plugin, which waits for cert-manager's TLS Secret. Manual `Backup`s right after completed in about 12 s each. The runbook now says how.
+- **Metric names confirmed:** `barman_cloud_cloudnative_pg_io_{last_available_backup_timestamp,last_failed_backup_timestamp,first_recoverability_point}` and `cnpg_pg_stat_archiver_*` are all in Prometheus.
+- **Scrape bug found live:** CNPG copies `inheritedMetadata` onto its Services too, so each instance was also scraped through `apps-db-r` and `apps-db-rw`. Those series had no `pod` label and carried stale zeros, which set `BaseBackupTooOld` pending. A 6-hour Alertmanager silence (`service=~".+"`) holds it. The fix, a dedicated `cnpg-instances` scrape job with no annotations, is mumia/shire-deploy#44 and still to merge. Merging it restarts each instance once more.
+- **Dump:** the CronJob was run once by hand (`pg-dump-wallet-accountant-first`): 90 KB, 32 tables, uploaded, 1 kept.
+- **Drill 1 (PITR into `apps-db-drill`):** 60 s to Ready. The data matched the numbers recorded at the target time: 9 events, max position 9, migration 37.
+- **Drill 2 (dump into `wallet_accountant_drill`, streamed from Garage):** 4 s. Every table's row count, the owner, the 29 RLS policies and `wa_app`'s 94 grants matched.
+- Both timings are on an almost empty database. They're logged in the runbook's drill log, and the next drill is due by 2027-03-31.
+- **Alert path:** a test alert (`BackupAlertTest`) went through Alertmanager with no delivery error. The alerts checkbox stays open until the user confirms it arrived in ntfy and #44 is merged.
