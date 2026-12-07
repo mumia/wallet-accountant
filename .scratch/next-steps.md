@@ -89,4 +89,4 @@ First run:
 
 ### 7. Backups (ticket 12)
 
-- [ ] Run the restore drill and sign it off.
+- [x] Run the restore drill and sign it off (2026-12-07): drill 1 (PITR) 60 s, drill 2 (one database from its dump) 4 s, and a test alert reached ntfy. Log and procedures: the env repo's `runbooks/restore-postgresql.md`. Next drill due by 2027-03-31, every quarter after.
