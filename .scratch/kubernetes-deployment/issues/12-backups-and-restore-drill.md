@@ -4,11 +4,11 @@
 
 **Blocked by:** 10, 11
 
-**Status:** ready-for-human (the drill is the user's to run and sign off)
+**Status:** resolved
 
 - [x] CNPG barman-cloud plugin configured for Garage (S3 endpoint, path-style, region) for `zitadel-db` and `apps-db`, each under its own prefix; retention 30 days
 - [x] A nightly `pg_dump -Fc` CronJob per `apps-db` database to Garage, keeping 30 days
-- [ ] Alert when a backup or dump fails (through Prometheus to ntfy, or Flux events)
+- [x] Alert when a backup or dump fails (through Prometheus to ntfy, or Flux events)
 - [x] Drill 1: point-in-time recovery of `apps-db` into a scratch cluster; check the app's data
 - [x] Drill 2: restore only `wallet_accountant` from its dump into a scratch database
 - [x] Runbook: both procedures with their timings, the quarterly reminder, and the caveat that Garage replicates deletions
@@ -40,3 +40,5 @@
 - **Drill 2 (dump into `wallet_accountant_drill`, streamed from Garage):** 4 s. Every table's row count, the owner, the 29 RLS policies and `wa_app`'s 94 grants matched.
 - Both timings are on an almost empty database. They're logged in the runbook's drill log, and the next drill is due by 2027-03-31.
 - **Alert path:** a test alert (`BackupAlertTest`) went through Alertmanager with no delivery error. The alerts checkbox stays open until the user confirms it arrived in ntfy and #44 is merged.
+
+**Signed off (2026-12-07, user).** The test alert `BackupAlertTest` reached the ntfy app. mumia/shire-deploy#44 is merged and reconciled. CloudNativePG removed `inheritedMetadata` from the Clusters but never removes annotations it has already copied, so the agent removed `prometheus.io/{scrape,port}` from the instances' pods, Services and PVCs by hand; nothing restarted. Each instance is now scraped once, by `cnpg-instances`. The silence is expired, and no alert fires or is pending.
