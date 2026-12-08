@@ -35,6 +35,10 @@ var (
 	// alone that the User is already admitted to. Nothing is recorded, so
 	// the code stays unused.
 	ErrAlreadyAdmitted = errors.New("already admitted to the realm")
+	// ErrAlreadyOperator is returned for redeeming a Realm's recovery
+	// Invitation as one of its Operators. Nothing is recorded, so the code
+	// stays unused.
+	ErrAlreadyOperator = errors.New("already an operator of the realm")
 	// ErrInvalidRealm is returned for a Realm name the domain refuses: one
 	// of only spaces.
 	ErrInvalidRealm = errors.New("invalid realm")
@@ -82,6 +86,8 @@ type UserAggregates struct {
 	Households  HouseholdAggregate
 	Realms      RealmAggregate
 	Admissions  AdmissionAggregate
+	// Notifications raises the Realm Notification of a recovery.
+	Notifications NotificationAggregate
 }
 
 // Users admits identities as Users by Invitation, admits Users to Realms and
@@ -270,9 +276,11 @@ func (u *Users) Redeem(ctx context.Context, id authn.Identity, code, realmName s
 // instance-level events recorded. In the code's Realm it checks that a
 // Realm-level code can be redeemed before recording anything, grants the
 // Admission if the User has none, names the Realm and promotes the redeemer
-// for a bootstrap code, and marks the Invitation redeemed. A code to the
-// Realm alone gets ErrAlreadyAdmitted from a User already admitted to it,
-// and the transaction's rollback leaves it unused. An Invitation to
+// for a bootstrap code, promotes the redeemer and raises OPERATOR_PROMOTED,
+// with no promoter, for a recovery code, and marks the Invitation redeemed.
+// A code to the Realm alone gets ErrAlreadyAdmitted from a User already
+// admitted to it, and a recovery code ErrAlreadyOperator from one of the
+// Realm's Operators; the transaction's rollback leaves either unused. An Invitation to
 // a Household is then redeemed in that Household's scope (ADR-0025).
 func (u *Users) redeem(ctx context.Context, tx *eventstore.Tx, user uuid.UUID, hash domain.CodeHash, code InvitationCode,
 	realmName string,
@@ -324,6 +332,10 @@ func (u *Users) redeem(ctx context.Context, tx *eventstore.Tx, user uuid.UUID, h
 		if err := u.found(ctx, tx, code.RealmID, user, realmName); err != nil {
 			return Redeemed{}, err
 		}
+	case domain.KindRecovery:
+		if err := u.recover(ctx, tx, code.RealmID, user); err != nil {
+			return Redeemed{}, err
+		}
 	case domain.KindRealm:
 	case domain.KindHousehold:
 		joined, err := u.join(ctx, tx, user, hash, code)
@@ -333,7 +345,6 @@ func (u *Users) redeem(ctx context.Context, tx *eventstore.Tx, user uuid.UUID, h
 
 		redeemed.Household = joined
 	default:
-		// Recovery Invitations come with ticket 07 of .scratch/realms.
 		return Redeemed{}, ErrInvalidInvitation
 	}
 
@@ -394,6 +405,32 @@ func (u *Users) found(ctx context.Context, tx *eventstore.Tx, realm, user uuid.U
 	_, err = u.aggs.Realms.Execute(ctx, tx, realm, domain.PromoteOperator{UserID: user, Admitted: true})
 
 	return err //nolint:wrapcheck // the domain's or the runtime's error
+}
+
+// recover promotes the User, who redeems the recovery Invitation of the
+// Realm the transaction is set to, and tells every Operator, naming no
+// promoter: the operator issued the code (ADR-0030). It never demotes
+// anyone. An Operator gets ErrAlreadyOperator.
+func (u *Users) recover(ctx context.Context, tx *eventstore.Tx, realm, user uuid.UUID) error {
+	res, err := u.aggs.Realms.Execute(ctx, tx, realm, domain.PromoteOperator{UserID: user, Admitted: true})
+	if err != nil {
+		return err //nolint:wrapcheck // the domain's or the runtime's error
+	}
+
+	if len(res.Events) == 0 {
+		return ErrAlreadyOperator
+	}
+
+	id, err := uuid.NewV7()
+	if err != nil {
+		return fmt.Errorf("notification id: %w", err)
+	}
+
+	if _, err := u.aggs.Notifications.Execute(ctx, tx, id, domain.RaiseOperatorPromoted{MemberID: user}); err != nil {
+		return fmt.Errorf("raise realm notification: %w", err)
+	}
+
+	return nil
 }
 
 // registered resolves the identity to its User, who must be admitted to a

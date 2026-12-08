@@ -1,5 +1,5 @@
 {{- /*
-An operator run mode (bootstrap or rebuild, ADR-0019) as a one-off Pod,
+An operator run mode (bootstrap, realms or rebuild, ADR-0019, ADR-0030) as a one-off Pod,
 rendered only with operatorPod.mode set and printed as JSON for
 `kubectl run --overrides` (README.md, "Operator commands"). kubectl merges
 containers by name, so the container is named after the pod, which must be

@@ -208,8 +208,9 @@ ui:
 # an install's values.
 operatorPod:
   mode: ""
-  # With mode bootstrap: the Realm whose bootstrap code to reissue
-  # (bootstrap --realm <id>, ADR-0030). Empty creates a Realm.
+  # With mode bootstrap: the Realm whose bootstrap code to reissue, or whose
+  # recovery code to issue once it has an Operator (bootstrap --realm <id>,
+  # ADR-0030). Empty creates a Realm. Other modes ignore it.
   realm: ""
 
 podSecurityContext:

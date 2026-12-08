@@ -22,6 +22,10 @@ const AlreadyAMemberType = "/problems/already-a-member"
 // the User is already admitted to.
 const AlreadyAdmittedType = "/problems/already-admitted"
 
+// AlreadyOperatorType is for redeeming a Realm's recovery Invitation as one
+// of its Operators.
+const AlreadyOperatorType = "/problems/already-operator"
+
 // CreateRedemption implements createRedemption: redeeming an Invitation of
 // any kind as a User.
 func (h *Handler) CreateRedemption(ctx context.Context, req *oas.RedemptionCreation, _ oas.CreateRedemptionParams,
@@ -46,6 +50,11 @@ func (h *Handler) CreateRedemption(ctx context.Context, req *oas.RedemptionCreat
 	case errors.Is(err, app.ErrAlreadyAdmitted):
 		p := httpapi.Problem(http.StatusConflict, AlreadyAdmittedType, "Already admitted",
 			"You are already admitted to this Realm. The Invitation code is still unused.")
+
+		return new(oas.CreateRedemptionConflict(p)), nil
+	case errors.Is(err, app.ErrAlreadyOperator):
+		p := httpapi.Problem(http.StatusConflict, AlreadyOperatorType, "Already an Operator",
+			"You are already an Operator of this Realm. The recovery code is still unused.")
 
 		return new(oas.CreateRedemptionConflict(p)), nil
 	case errors.Is(err, app.ErrRealmNameRequired):

@@ -29,7 +29,9 @@ docs: |-
     Operator, and needs `realm_name`, which names the Realm. Without
     it the answer is 422 `/problems/realm-name-required` and the code
     stays unused;
-  - a recovery Invitation also makes them an Operator of the Realm;
+  - a recovery Invitation also makes them an Operator of the Realm,
+    demoting nobody, and tells every Operator (`OPERATOR_PROMOTED`
+    with no `promoted_by`);
   - an Invitation to a Household also makes them a member of that
     Household, in the same step (ADR-0025);
   - an Invitation to the Realm admits them only.

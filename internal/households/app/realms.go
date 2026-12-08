@@ -24,9 +24,6 @@ var (
 	// ErrUnknownRealm is returned to the bootstrap run mode for a Realm ID
 	// that names no Realm.
 	ErrUnknownRealm = errors.New("unknown realm")
-	// ErrBootstrapRefused is returned for reissuing a Realm's bootstrap
-	// Invitation once it was redeemed: the Realm has its first Operator.
-	ErrBootstrapRefused = errors.New("the bootstrap Invitation was already redeemed: the Realm has an Operator")
 	// ErrNotAdmitted is returned for promoting a User who has no Admission
 	// to the Realm: whether or not they exist, they aren't found.
 	ErrNotAdmitted = errors.New("user not admitted to the realm")
@@ -63,6 +60,18 @@ type RealmLookups interface {
 	// Admissions lists every User admitted to the Realm the transaction is
 	// set to, oldest Admission first, with their display names.
 	Admissions(ctx context.Context, tx *eventstore.Tx) ([]Admission, error)
+	// Registry lists every Realm, oldest first, with its name and creation
+	// time. It runs in instance scope.
+	Registry(ctx context.Context, tx *eventstore.Tx) ([]RegisteredRealm, error)
+}
+
+// RegisteredRealm is a Realm as the realms run mode lists it, from the
+// instance-scope registry.
+type RegisteredRealm struct {
+	ID uuid.UUID
+	// Name is empty until the bootstrap Invitation is redeemed.
+	Name      string
+	CreatedAt time.Time
 }
 
 // Admission is a User admitted to a Realm, as its Operators see it.
@@ -84,6 +93,7 @@ type AdmittedRealm struct {
 var (
 	bootstrapInvitationStreams = uuid.MustParse("019afc6e-41d2-7a3b-9c05-6e8f1d2a4b71")
 	admissionStreams           = uuid.MustParse("019afc6e-41d2-7a3b-9c05-6e8f1d2a4b72")
+	recoveryInvitationStreams  = uuid.MustParse("019afc6e-41d2-7a3b-9c05-6e8f1d2a4b73")
 )
 
 // BootstrapInvitationID is the ID of the Realm's bootstrap Invitation: a
@@ -91,6 +101,13 @@ var (
 // Realm is ever valid (ADR-0030).
 func BootstrapInvitationID(realm uuid.UUID) uuid.UUID {
 	return uuid.NewSHA1(bootstrapInvitationStreams, realm[:])
+}
+
+// RecoveryInvitationID is the ID of the Realm's recovery Invitation: a
+// name-based UUID (v5) of the Realm's ID, so only one recovery code per
+// Realm is ever valid (ADR-0030).
+func RecoveryInvitationID(realm uuid.UUID) uuid.UUID {
+	return uuid.NewSHA1(recoveryInvitationStreams, realm[:])
 }
 
 // AdmissionID is the ID of the User's Admission to the Realm: a name-based
@@ -337,12 +354,15 @@ func (r *Realms) Demote(ctx context.Context, id authn.Identity, user uuid.UUID) 
 	return nil
 }
 
-// BootstrapCode is a Realm's bootstrap Invitation code as the bootstrap run
-// mode prints it, once.
+// BootstrapCode is a Realm's bootstrap or recovery Invitation code as the
+// bootstrap run mode prints it, once.
 type BootstrapCode struct {
 	RealmID   uuid.UUID
 	Code      string
 	ExpiresAt time.Time
+	// Recovery is whether the code is the Realm's recovery code, issued
+	// because the Realm already has an Operator.
+	Recovery bool
 }
 
 // Create creates a Realm with no name, and issues its bootstrap
@@ -359,17 +379,19 @@ func (r *Realms) Create(ctx context.Context) (BootstrapCode, error) {
 // CreateWithID is Create for a Realm whose ID the caller chose, as the test
 // harness does to name its Realm in paths.
 func (r *Realms) CreateWithID(ctx context.Context, realm uuid.UUID) (BootstrapCode, error) {
-	return r.issueBootstrap(ctx, realm, true)
+	return r.issue(ctx, realm, true)
 }
 
-// ReissueBootstrap reissues the Realm's bootstrap Invitation with a new
-// code while it is unredeemed. A Realm that doesn't exist gets
-// ErrUnknownRealm, and one whose code was redeemed ErrBootstrapRefused.
-func (r *Realms) ReissueBootstrap(ctx context.Context, realm uuid.UUID) (BootstrapCode, error) {
-	return r.issueBootstrap(ctx, realm, false)
+// Reissue issues the Realm's code again, as the operator: its bootstrap
+// Invitation with a new code while it is unredeemed, or, once the Realm has
+// an Operator, its recovery Invitation, issued or reissued with a new code,
+// so only the newest works (ADR-0030). A Realm that doesn't exist gets
+// ErrUnknownRealm.
+func (r *Realms) Reissue(ctx context.Context, realm uuid.UUID) (BootstrapCode, error) {
+	return r.issue(ctx, realm, false)
 }
 
-func (r *Realms) issueBootstrap(ctx context.Context, realm uuid.UUID, create bool) (BootstrapCode, error) {
+func (r *Realms) issue(ctx context.Context, realm uuid.UUID, create bool) (BootstrapCode, error) {
 	code := domain.NewInvitationCode()
 	issued := BootstrapCode{RealmID: realm, Code: code, ExpiresAt: r.now().Add(domain.CodeLifetime)}
 
@@ -384,15 +406,24 @@ func (r *Realms) issueBootstrap(ctx context.Context, realm uuid.UUID, create boo
 			return ErrUnknownRealm
 		}
 
-		_, err := r.invitations.Execute(ctx, tx, BootstrapInvitationID(realm), domain.IssueInvitation{
+		bootstrap := domain.IssueInvitation{
 			Kind:      domain.KindBootstrap,
 			CodeHash:  domain.HashCode(code),
 			ExpiresAt: issued.ExpiresAt,
 			IssuedBy:  domain.IssuedByOperator,
-		})
-		if errors.Is(err, domain.ErrInvitationAlreadyRedeemed) {
-			return ErrBootstrapRefused
 		}
+
+		_, err := r.invitations.Execute(ctx, tx, BootstrapInvitationID(realm), bootstrap)
+		if !errors.Is(err, domain.ErrInvitationAlreadyRedeemed) {
+			return err //nolint:wrapcheck // wrapped below
+		}
+
+		// The Realm has an Operator: recover it instead.
+		issued.Recovery = true
+		recovery := bootstrap
+		recovery.Kind = domain.KindRecovery
+
+		_, err = r.invitations.Execute(ctx, tx, RecoveryInvitationID(realm), recovery)
 
 		return err //nolint:wrapcheck // wrapped below
 	})
@@ -401,6 +432,25 @@ func (r *Realms) issueBootstrap(ctx context.Context, realm uuid.UUID, create boo
 	}
 
 	return issued, nil
+}
+
+// Registry lists every Realm, oldest first, with its name, empty until it
+// is founded, and its creation time, for the realms run mode. It only
+// reads, in instance scope.
+func (r *Realms) Registry(ctx context.Context) ([]RegisteredRealm, error) {
+	var list []RegisteredRealm
+
+	err := r.store.InTx(ctx, eventstore.Scope{}, func(ctx context.Context, tx *eventstore.Tx) error {
+		var err error
+		list, err = r.lookups.Registry(ctx, tx)
+
+		return err //nolint:wrapcheck // the adapter's error
+	})
+	if err != nil {
+		return nil, fmt.Errorf("list realm registry: %w", err)
+	}
+
+	return list, nil
 }
 
 // realmFrom returns the Realm the request of ctx names in its path.

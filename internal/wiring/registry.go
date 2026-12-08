@@ -23,11 +23,12 @@ import (
 func NewUsers(pool *pgxpool.Pool, now func() time.Time) *householdsapp.Users {
 	return householdsapp.NewUsers(eventstore.NewStore(pool, eventstore.WithClock(now)),
 		householdsapp.UserAggregates{
-			Invitations: householdsapp.NewInvitationAggregate(householdspg.InvitationFolds{}),
-			Users:       householdsapp.NewUserAggregate(householdspg.UserFolds{}),
-			Households:  householdsapp.NewHouseholdAggregate(householdspg.HouseholdFolds{}),
-			Realms:      householdsapp.NewRealmAggregate(householdspg.RealmFolds{}),
-			Admissions:  householdsapp.NewAdmissionAggregate(householdspg.AdmissionFolds{}),
+			Invitations:   householdsapp.NewInvitationAggregate(householdspg.InvitationFolds{}),
+			Users:         householdsapp.NewUserAggregate(householdspg.UserFolds{}),
+			Households:    householdsapp.NewHouseholdAggregate(householdspg.HouseholdFolds{}),
+			Realms:        householdsapp.NewRealmAggregate(householdspg.RealmFolds{}),
+			Admissions:    householdsapp.NewAdmissionAggregate(householdspg.AdmissionFolds{}),
+			Notifications: householdsapp.NewNotificationAggregate(householdspg.NotificationFolds{}),
 		},
 		householdspg.Lookups{},
 		householdspg.RealmLookups{},
