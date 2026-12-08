@@ -200,3 +200,57 @@ func TestAMissingPaymentNotificationIsRaisedOnce(t *testing.T) {
 		When(domain.RaiseMissingPayment{AccountID: account, Occurrence: missing}).
 		ThenError(domain.ErrNotificationAlreadyRaised)
 }
+
+// Promotions and demotions tell every Operator of the Realm who was
+// promoted or demoted, and by whom (ADR-0030).
+
+func TestAPromotionRaisesAnOperatorPromotedNotificationNamingThePromoter(t *testing.T) {
+	t.Parallel()
+
+	decidertest.Given(t, domain.Notification).
+		When(domain.RaiseOperatorPromoted{MemberID: member, PromotedBy: creator}).
+		Then(domain.NotificationRaised{Kind: domain.OperatorPromoted, MemberID: member, PromotedBy: creator})
+}
+
+func TestADemotionRaisesAnOperatorDemotedNotificationNamingTheDemoter(t *testing.T) {
+	t.Parallel()
+
+	decidertest.Given(t, domain.Notification).
+		When(domain.RaiseOperatorDemoted{MemberID: member, DemotedBy: creator}).
+		Then(domain.NotificationRaised{Kind: domain.OperatorDemoted, MemberID: member, DemotedBy: creator})
+}
+
+func TestAnOperatorNotificationKeepsWhoItIsAboutAndWhoDidIt(t *testing.T) {
+	t.Parallel()
+
+	var promoted domain.NotificationEvent = domain.NotificationRaised{
+		Kind: domain.OperatorPromoted, MemberID: member, PromotedBy: creator,
+	}
+
+	s := decidertest.Given(t, domain.Notification, promoted).State()
+	if !s.Raised || s.Kind != domain.OperatorPromoted || s.MemberID != member || s.PromotedBy != creator {
+		t.Errorf("state = %+v, want %s promoted by %s", s, member, creator)
+	}
+
+	var demoted domain.NotificationEvent = domain.NotificationRaised{
+		Kind: domain.OperatorDemoted, MemberID: member, DemotedBy: creator,
+	}
+
+	s = decidertest.Given(t, domain.Notification, demoted).State()
+	if !s.Raised || s.Kind != domain.OperatorDemoted || s.MemberID != member || s.DemotedBy != creator {
+		t.Errorf("state = %+v, want %s demoted by %s", s, member, creator)
+	}
+}
+
+func TestAnOperatorNotificationIsRaisedOnce(t *testing.T) {
+	t.Parallel()
+
+	var raised domain.NotificationEvent = domain.NotificationRaised{Kind: domain.OperatorPromoted, MemberID: member}
+
+	for _, c := range []domain.NotificationCommand{
+		domain.RaiseOperatorPromoted{MemberID: member, PromotedBy: creator},
+		domain.RaiseOperatorDemoted{MemberID: member, DemotedBy: creator},
+	} {
+		decidertest.Given(t, domain.Notification, raised).When(c).ThenError(domain.ErrNotificationAlreadyRaised)
+	}
+}

@@ -13,6 +13,7 @@ import (
 	"github.com/mumia/wallet-accountant/internal/platform/authn"
 	"github.com/mumia/wallet-accountant/internal/platform/eventstore"
 	"github.com/mumia/wallet-accountant/internal/platform/tenancy"
+	"github.com/mumia/wallet-accountant/internal/sharedkernel"
 )
 
 var (
@@ -26,6 +27,14 @@ var (
 	// ErrBootstrapRefused is returned for reissuing a Realm's bootstrap
 	// Invitation once it was redeemed: the Realm has its first Operator.
 	ErrBootstrapRefused = errors.New("the bootstrap Invitation was already redeemed: the Realm has an Operator")
+	// ErrNotAdmitted is returned for promoting a User who has no Admission
+	// to the Realm: whether or not they exist, they aren't found.
+	ErrNotAdmitted = errors.New("user not admitted to the realm")
+	// ErrNotAnOperator is returned for demoting a User who isn't an
+	// Operator of the Realm.
+	ErrNotAnOperator = errors.New("user is not an operator of the realm")
+	// ErrLastOperator is returned for demoting the Realm's last Operator.
+	ErrLastOperator = errors.New("the realm's last operator can't be demoted")
 )
 
 // Realm is a Realm as the API sees it.
@@ -51,6 +60,17 @@ type RealmLookups interface {
 	// sees it, with when they were admitted, if they have an Admission to
 	// it.
 	AdmittedTo(ctx context.Context, tx *eventstore.Tx, user uuid.UUID) (AdmittedRealm, bool, error)
+	// Admissions lists every User admitted to the Realm the transaction is
+	// set to, oldest Admission first, with their display names.
+	Admissions(ctx context.Context, tx *eventstore.Tx) ([]Admission, error)
+}
+
+// Admission is a User admitted to a Realm, as its Operators see it.
+type Admission struct {
+	User       UserRef
+	AdmittedAt time.Time
+	// IsOperator is whether the User is an Operator of the Realm.
+	IsOperator bool
 }
 
 // AdmittedRealm is a Realm a User is admitted to, with when they were.
@@ -80,23 +100,43 @@ func AdmissionID(realm, user uuid.UUID) uuid.UUID {
 }
 
 // Realms creates Realms and issues their bootstrap Invitations, for the
-// bootstrap run mode, and lists, reads and renames them for their Users
-// (ADR-0030).
+// bootstrap run mode, and lists, reads and renames them for their Users,
+// lists their Admissions, and promotes and demotes their Operators, raising
+// Realm Notifications (ADR-0030).
 type Realms struct {
-	store       *eventstore.Store
-	realms      RealmAggregate
-	invitations InvitationAggregate
-	users       Lookups
-	lookups     RealmLookups
-	now         func() time.Time
+	store         *eventstore.Store
+	realms        RealmAggregate
+	invitations   InvitationAggregate
+	notifications NotificationAggregate
+	users         Lookups
+	lookups       RealmLookups
+	now           func() time.Time
 }
 
 // NewRealms returns the Realms service. now is the clock bootstrap codes
 // expire by.
-func NewRealms(store *eventstore.Store, realms RealmAggregate, invitations InvitationAggregate, users Lookups,
-	lookups RealmLookups, now func() time.Time,
+func NewRealms(store *eventstore.Store, realms RealmAggregate, invitations InvitationAggregate,
+	notifications NotificationAggregate, users Lookups, lookups RealmLookups, now func() time.Time,
 ) *Realms {
-	return &Realms{store: store, realms: realms, invitations: invitations, users: users, lookups: lookups, now: now}
+	return &Realms{
+		store: store, realms: realms, invitations: invitations, notifications: notifications, users: users,
+		lookups: lookups, now: now,
+	}
+}
+
+// raise raises a Realm Notification in tx, which is set to the Realm and
+// no Household, so it is raised with the change it tells about.
+func (r *Realms) raise(ctx context.Context, tx *eventstore.Tx, raise domain.NotificationCommand) error {
+	id, err := sharedkernel.NewID()
+	if err != nil {
+		return err //nolint:wrapcheck // already wrapped by the shared kernel
+	}
+
+	if _, err := r.notifications.Execute(ctx, tx, id, raise); err != nil {
+		return fmt.Errorf("raise realm notification: %w", err)
+	}
+
+	return nil
 }
 
 func (r *Realms) access() realmAccess {
@@ -219,6 +259,82 @@ func (r *Realms) Rename(ctx context.Context, id authn.Identity, name string) (Re
 	}
 
 	return renamed, nil
+}
+
+// Admissions lists everyone admitted to the Realm the request names,
+// oldest first, for one of its Operators. A caller who isn't one gets
+// ErrOperatorRequired.
+func (r *Realms) Admissions(ctx context.Context, id authn.Identity) ([]Admission, error) {
+	var list []Admission
+
+	err := r.access().asOperator(ctx, id, func(ctx context.Context, tx *eventstore.Tx, _, _ uuid.UUID) error {
+		var err error
+		list, err = r.lookups.Admissions(ctx, tx)
+
+		return err //nolint:wrapcheck // the adapter's error
+	})
+	if err != nil {
+		return nil, fmt.Errorf("list admissions: %w", err)
+	}
+
+	return list, nil
+}
+
+// Promote makes the User an Operator of the Realm the request names, as
+// one of its Operators (consistency map: Promote Operator). A User with
+// no Admission to it gets ErrNotAdmitted; promoting an Operator again
+// records nothing.
+func (r *Realms) Promote(ctx context.Context, id authn.Identity, user uuid.UUID) error {
+	err := r.access().asOperator(ctx, id, func(ctx context.Context, tx *eventstore.Tx, realm, operator uuid.UUID) error {
+		admitted, err := r.lookups.IsAdmitted(ctx, tx, user)
+		if err != nil {
+			return err //nolint:wrapcheck // the adapter's error
+		}
+
+		res, err := r.realms.Execute(ctx, tx, realm, domain.PromoteOperator{UserID: user, Admitted: admitted})
+
+		switch {
+		case errors.Is(err, domain.ErrNotAdmitted):
+			return ErrNotAdmitted
+		case err != nil:
+			return err //nolint:wrapcheck // the runtime's error
+		case len(res.Events) == 0:
+			return nil
+		}
+
+		return r.raise(ctx, tx, domain.RaiseOperatorPromoted{MemberID: user, PromotedBy: operator})
+	})
+	if err != nil {
+		return fmt.Errorf("promote %s: %w", user, err)
+	}
+
+	return nil
+}
+
+// Demote makes an Operator of the Realm the request names an admitted
+// User only, as one of its Operators, who may be that Operator
+// (consistency map: Demote Operator). A User who isn't one gets
+// ErrNotAnOperator, and the last one ErrLastOperator.
+func (r *Realms) Demote(ctx context.Context, id authn.Identity, user uuid.UUID) error {
+	err := r.access().asOperator(ctx, id, func(ctx context.Context, tx *eventstore.Tx, realm, operator uuid.UUID) error {
+		_, err := r.realms.Execute(ctx, tx, realm, domain.DemoteOperator{UserID: user})
+
+		switch {
+		case errors.Is(err, domain.ErrNotAnOperator):
+			return ErrNotAnOperator
+		case errors.Is(err, domain.ErrLastOperator):
+			return ErrLastOperator
+		case err != nil:
+			return err //nolint:wrapcheck // the runtime's error
+		}
+
+		return r.raise(ctx, tx, domain.RaiseOperatorDemoted{MemberID: user, DemotedBy: operator})
+	})
+	if err != nil {
+		return fmt.Errorf("demote %s: %w", user, err)
+	}
+
+	return nil
 }
 
 // BootstrapCode is a Realm's bootstrap Invitation code as the bootstrap run

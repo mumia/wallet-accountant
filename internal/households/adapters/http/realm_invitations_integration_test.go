@@ -224,7 +224,7 @@ func TestAnyOperatorRevokesARealmInvitation(t *testing.T) {
 	costas := foundRealm(t, app, ana, "The Costas")
 	bea := app.Register(t, "https://issuer.example", "bea")
 	join(app, t, bea, issueRealmInvitation(t, app, ana, costas).Code).AssertJSON(t, http.StatusCreated, &redemption{})
-	app.MakeOperator(t, costas, "https://issuer.example", "bea")
+	app.Put(t, costas.Path+"/operators/"+userID(t, app, bea), ana, nil).AssertStatus(t, http.StatusNoContent)
 
 	revoked := issueRealmInvitation(t, app, ana, costas)
 	kept := issueRealmInvitation(t, app, ana, costas)

@@ -82,9 +82,7 @@ func TestEveryOperationUnderAnotherRealmIsNotFound(t *testing.T) {
 // pendingOperations answer 501 until their ticket of .scratch/realms lands;
 // each ticket removes its own.
 var pendingOperations = map[string]bool{
-	"listAdmissions": true, "revokeAdmission": true,
-	"promoteOperator": true, "demoteOperator": true, "listRealmNotifications": true,
-	"markRealmNotificationRead": true,
+	"revokeAdmission": true,
 }
 
 func createHousehold(t *testing.T, app *apitest.App, realm apitest.Realm, token string) string {

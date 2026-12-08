@@ -10,6 +10,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/mumia/wallet-accountant/internal/households/domain"
+	"github.com/mumia/wallet-accountant/internal/platform/authn"
 	"github.com/mumia/wallet-accountant/internal/platform/eventstore"
 	"github.com/mumia/wallet-accountant/internal/sharedkernel"
 )
@@ -31,6 +32,10 @@ type Notification struct {
 	// them, with their current display names.
 	Member    UserRef
 	RemovedBy UserRef
+	// PromotedBy and DemotedBy are the Operators who promoted or demoted
+	// the member, in a Realm Notification.
+	PromotedBy UserRef
+	DemotedBy  UserRef
 	// Missing is the Overdue Occurrence of a "missing payment" one.
 	Missing  *domain.MissingOccurrence
 	RaisedAt time.Time
@@ -41,7 +46,8 @@ type Notification struct {
 // NotificationReader reads the Notification folds.
 type NotificationReader interface {
 	// NotificationsFor lists the Notifications of the Household the
-	// transaction is set to, newest first, each read or not by user.
+	// transaction is set to, newest first, each read or not by user. A
+	// transaction set to a Realm and no Household lists the Realm's.
 	NotificationsFor(ctx context.Context, tx *eventstore.Tx, user uuid.UUID) ([]Notification, error)
 	// NotificationFor returns one of them, false when the Household has no
 	// such Notification.
@@ -83,22 +89,8 @@ func (n *Notifications) MarkRead(ctx context.Context, household, notification uu
 	var read Notification
 
 	err := n.households.InHousehold(ctx, household, func(ctx context.Context, tx *eventstore.Tx, user uuid.UUID) error {
-		_, err := n.notifications.Execute(ctx, tx, notification, domain.MarkNotificationRead{UserID: user})
-		if errors.Is(err, domain.ErrNotificationNotRaised) {
-			return ErrNotificationNotFound
-		}
-
-		if err != nil {
-			return err //nolint:wrapcheck // already wrapped by the runtime
-		}
-
-		// Read back, so the response names its Users as the list does.
-		var found bool
-
-		read, found, err = n.reader.NotificationFor(ctx, tx, user, notification)
-		if err == nil && !found {
-			err = ErrNotificationNotFound
-		}
+		var err error
+		read, err = n.markRead(ctx, tx, user, notification)
 
 		return err
 	})
@@ -107,6 +99,73 @@ func (n *Notifications) MarkRead(ctx context.Context, household, notification uu
 	}
 
 	return read, nil
+}
+
+// ListRealm returns the Notifications of the Realm the request names,
+// newest first, with the caller's read state, for one of its Operators. A
+// caller who isn't one gets ErrOperatorRequired.
+func (n *Notifications) ListRealm(ctx context.Context, id authn.Identity) ([]Notification, error) {
+	var list []Notification
+
+	err := n.access().asOperator(ctx, id, func(ctx context.Context, tx *eventstore.Tx, _, operator uuid.UUID) error {
+		var err error
+		list, err = n.reader.NotificationsFor(ctx, tx, operator)
+
+		return err //nolint:wrapcheck // the adapter's error
+	})
+	if err != nil {
+		return nil, fmt.Errorf("list realm notifications: %w", err)
+	}
+
+	return list, nil
+}
+
+// MarkRealmRead marks the Realm Notification read for the calling Operator
+// only.
+func (n *Notifications) MarkRealmRead(ctx context.Context, id authn.Identity, notification uuid.UUID,
+) (Notification, error) {
+	var read Notification
+
+	err := n.access().asOperator(ctx, id, func(ctx context.Context, tx *eventstore.Tx, _, operator uuid.UUID) error {
+		var err error
+		read, err = n.markRead(ctx, tx, operator, notification)
+
+		return err
+	})
+	if err != nil {
+		return Notification{}, fmt.Errorf("mark realm notification %s read: %w", notification, err)
+	}
+
+	return read, nil
+}
+
+func (n *Notifications) access() realmAccess {
+	h := n.households
+
+	return realmAccess{store: h.store, users: h.users, realms: h.realms}
+}
+
+// markRead marks the Notification of the transaction's Household, or of
+// its Realm when it is set to no Household, read for user, and reads it
+// back.
+func (n *Notifications) markRead(ctx context.Context, tx *eventstore.Tx, user, notification uuid.UUID,
+) (Notification, error) {
+	_, err := n.notifications.Execute(ctx, tx, notification, domain.MarkNotificationRead{UserID: user})
+	if errors.Is(err, domain.ErrNotificationNotRaised) {
+		return Notification{}, ErrNotificationNotFound
+	}
+
+	if err != nil {
+		return Notification{}, err //nolint:wrapcheck // already wrapped by the runtime
+	}
+
+	// Read back, so the response names its Users as the list does.
+	read, found, err := n.reader.NotificationFor(ctx, tx, user, notification)
+	if err == nil && !found {
+		err = ErrNotificationNotFound
+	}
+
+	return read, err
 }
 
 // SuspectedDuplicatesFound is a Statement import that brought Suspected

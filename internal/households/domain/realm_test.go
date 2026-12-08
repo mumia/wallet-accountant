@@ -143,6 +143,56 @@ func TestTheRealmHoldsItsOperators(t *testing.T) {
 	}
 }
 
+func TestDemotingAnOperator(t *testing.T) {
+	t.Parallel()
+
+	givenRealm(t, domain.RealmCreated{}, domain.RealmOperatorPromoted{UserID: ana},
+		domain.RealmOperatorPromoted{UserID: bea}).
+		When(domain.DemoteOperator{UserID: ana}).
+		Then(domain.RealmOperatorDemoted{UserID: ana})
+}
+
+func TestTheLastOperatorCantBeDemoted(t *testing.T) {
+	t.Parallel()
+
+	givenRealm(t, domain.RealmCreated{}, domain.RealmOperatorPromoted{UserID: ana},
+		domain.RealmOperatorPromoted{UserID: bea}, domain.RealmOperatorDemoted{UserID: bea}).
+		When(domain.DemoteOperator{UserID: ana}).
+		ThenError(domain.ErrLastOperator)
+}
+
+func TestDemotingSomeoneWhoIsNotAnOperatorIsRefused(t *testing.T) {
+	t.Parallel()
+
+	givenRealm(t, domain.RealmCreated{}, domain.RealmOperatorPromoted{UserID: ana}).
+		When(domain.DemoteOperator{UserID: bea}).
+		ThenError(domain.ErrNotAnOperator)
+}
+
+func TestADemotedOperatorIsNoLongerOne(t *testing.T) {
+	t.Parallel()
+
+	s := givenRealm(t, domain.RealmCreated{}, domain.RealmOperatorPromoted{UserID: ana},
+		domain.RealmOperatorPromoted{UserID: bea}, domain.RealmOperatorDemoted{UserID: ana}).State()
+
+	if s.IsOperator(ana) || !s.IsOperator(bea) || len(s.Operators) != 1 {
+		t.Errorf("state = %+v, want Bea as the only Operator", s)
+	}
+
+	if _, ok := s.PromotedAt[ana]; ok {
+		t.Error("the demoted Operator still has a promotion time")
+	}
+}
+
+func TestADemotedOperatorCanBePromotedAgain(t *testing.T) {
+	t.Parallel()
+
+	givenRealm(t, domain.RealmCreated{}, domain.RealmOperatorPromoted{UserID: ana},
+		domain.RealmOperatorPromoted{UserID: bea}, domain.RealmOperatorDemoted{UserID: ana}).
+		When(domain.PromoteOperator{UserID: ana, Admitted: true}).
+		Then(domain.RealmOperatorPromoted{UserID: ana})
+}
+
 func TestAdmittingAUser(t *testing.T) {
 	t.Parallel()
 

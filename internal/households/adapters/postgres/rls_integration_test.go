@@ -125,6 +125,40 @@ func TestRealmLevelInvitationsAreIsolatedByRealm(t *testing.T) {
 	})
 }
 
+// insertRealmNotification inserts a Realm Notification whose ID is the
+// Realm's, so its read rows can refer to it.
+func insertRealmNotification(ctx context.Context, tx pgx.Tx, realm uuid.UUID) error {
+	_, err := tx.Exec(ctx, `INSERT INTO realm_notifications (realm_id, notification_id, kind, member_id, raised_at,
+			version, schema_version)
+		VALUES ($1, $1, 'operator_promoted', $2, now(), 1, 1) ON CONFLICT DO NOTHING`, realm, uuid.New())
+
+	return err
+}
+
+func TestRealmNotificationsAreIsolatedByRealm(t *testing.T) {
+	t.Parallel()
+
+	databasetest.AssertRealmIsolation(t, databasetest.New(t), databasetest.RealmTable{
+		Name:   "realm_notifications",
+		Insert: insertRealmNotification,
+	})
+}
+
+func TestRealmNotificationReadsAreIsolatedByRealm(t *testing.T) {
+	t.Parallel()
+
+	databasetest.AssertRealmIsolation(t, databasetest.New(t), databasetest.RealmTable{
+		Name:  "realm_notification_reads",
+		Setup: insertRealmNotification,
+		Insert: func(ctx context.Context, tx pgx.Tx, realm uuid.UUID) error {
+			_, err := tx.Exec(ctx, `INSERT INTO realm_notification_reads (realm_id, notification_id, user_id)
+				VALUES ($1, $1, $2)`, realm, uuid.New())
+
+			return err
+		},
+	})
+}
+
 // insertNotification inserts the Household's Notification, whose ID is the
 // Household's, so its read rows can refer to it.
 func insertNotification(ctx context.Context, tx pgx.Tx, household uuid.UUID) error {
