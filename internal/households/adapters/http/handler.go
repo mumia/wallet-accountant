@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"net/http"
 
+	"github.com/google/uuid"
+
 	"github.com/mumia/wallet-accountant/internal/households/app"
 	"github.com/mumia/wallet-accountant/internal/households/domain"
 	"github.com/mumia/wallet-accountant/internal/platform/authn"
@@ -93,7 +95,11 @@ func (h *Handler) CreateRegistration(ctx context.Context, req *oas.Registration,
 		return nil, errNoIdentity
 	}
 
-	user, err := h.users.Register(ctx, id, string(req.InvitationCode), string(req.DisplayName))
+	if req.RealmName.Set {
+		return nil, httpapi.ErrNotImplemented // naming a Realm comes with ticket 02
+	}
+
+	_, joined, err := h.users.Register(ctx, id, string(req.InvitationCode), string(req.DisplayName))
 
 	switch {
 	case errors.Is(err, app.ErrInvalidInvitation):
@@ -109,11 +115,17 @@ func (h *Handler) CreateRegistration(ctx context.Context, req *oas.Registration,
 		return nil, fmt.Errorf("create registration: %w", err)
 	}
 
-	return meResponse(user), nil
+	if joined.ID != uuid.Nil {
+		// The response holds the Household's data, so a replay of it is
+		// stored in that Household's scope.
+		httpapi.ResponseBelongsTo(ctx, joined.ID)
+	}
+
+	return redemptionResponse(joined), nil
 }
 
 func meResponse(u app.User) *oas.Me {
-	me := &oas.Me{UserID: u.ID, IsInstanceAdministrator: u.IsInstanceAdministrator}
+	me := &oas.Me{UserID: u.ID}
 	if u.DisplayName != "" {
 		me.DisplayName = oas.NewOptDisplayNameOut(oas.DisplayNameOut(u.DisplayName))
 	}
@@ -155,7 +167,7 @@ func (h *Handler) CreateHousehold(ctx context.Context, req *oas.HouseholdCreatio
 }
 
 // ListHouseholds implements listHouseholds.
-func (h *Handler) ListHouseholds(ctx context.Context) (oas.ListHouseholdsRes, error) {
+func (h *Handler) ListHouseholds(ctx context.Context, _ oas.ListHouseholdsParams) (oas.ListHouseholdsRes, error) {
 	id, ok := authn.IdentityFrom(ctx)
 	if !ok {
 		return nil, errNoIdentity

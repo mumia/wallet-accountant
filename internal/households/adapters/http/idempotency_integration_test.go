@@ -19,8 +19,8 @@ func TestReplayingCreateHouseholdReturnsTheStoredResponse(t *testing.T) {
 	token := app.Register(t, "https://issuer.example", "alice")
 	body := map[string]string{"name": "Home", "base_currency": "EUR"}
 
-	first := app.PostWithKey(t, "/api/households", token, "key-1", body)
-	replay := app.PostWithKey(t, "/api/households", token, "key-1", body)
+	first := app.PostWithKey(t, apitest.RealmPath+"/households", token, "key-1", body)
+	replay := app.PostWithKey(t, apitest.RealmPath+"/households", token, "key-1", body)
 
 	var created, replayed household
 	first.AssertJSON(t, http.StatusCreated, &created)
@@ -31,7 +31,7 @@ func TestReplayingCreateHouseholdReturnsTheStoredResponse(t *testing.T) {
 	}
 
 	var list householdList
-	app.Get(t, "/api/households", token).AssertJSON(t, http.StatusOK, &list)
+	app.Get(t, apitest.RealmPath+"/households", token).AssertJSON(t, http.StatusOK, &list)
 
 	if len(list.Items) != 1 {
 		t.Errorf("Households after a replay: %+v, want only %+v", list.Items, created)
@@ -50,13 +50,15 @@ func TestConcurrentRequestsWithOneKeyRunOnce(t *testing.T) {
 
 	var wg sync.WaitGroup
 	for i := range n {
-		wg.Go(func() { responses[i] = app.PostWithKey(t, "/api/households", token, "double-click", body) })
+		wg.Go(func() {
+			responses[i] = app.PostWithKey(t, apitest.RealmPath+"/households", token, "double-click", body)
+		})
 	}
 
 	wg.Wait()
 
 	var list householdList
-	app.Get(t, "/api/households", token).AssertJSON(t, http.StatusOK, &list)
+	app.Get(t, apitest.RealmPath+"/households", token).AssertJSON(t, http.StatusOK, &list)
 
 	if len(list.Items) != 1 {
 		t.Fatalf("Households: %+v, want exactly one", list.Items)
@@ -83,14 +85,14 @@ func TestTheSameKeyWithADifferentBodyIsRefused(t *testing.T) {
 	app := apitest.Start(t)
 	token := app.Register(t, "https://issuer.example", "alice")
 
-	app.PostWithKey(t, "/api/households", token, "key-1", map[string]string{"name": "Home", "base_currency": "EUR"}).
+	app.PostWithKey(t, apitest.RealmPath+"/households", token, "key-1", map[string]string{"name": "Home", "base_currency": "EUR"}).
 		AssertJSON(t, http.StatusCreated, &household{})
 
-	app.PostWithKey(t, "/api/households", token, "key-1", map[string]string{"name": "Other", "base_currency": "EUR"}).
+	app.PostWithKey(t, apitest.RealmPath+"/households", token, "key-1", map[string]string{"name": "Other", "base_currency": "EUR"}).
 		AssertProblem(t, http.StatusUnprocessableEntity, "/problems/idempotency-key-mismatch")
 
 	var list householdList
-	app.Get(t, "/api/households", token).AssertJSON(t, http.StatusOK, &list)
+	app.Get(t, apitest.RealmPath+"/households", token).AssertJSON(t, http.StatusOK, &list)
 
 	if len(list.Items) != 1 || list.Items[0].Name != "Home" {
 		t.Errorf("Households: %+v, want only Home", list.Items)
@@ -105,8 +107,8 @@ func TestKeysBelongToTheirCaller(t *testing.T) {
 	body := map[string]string{"name": "Home", "base_currency": "EUR"}
 
 	var alices, bobs household
-	app.PostWithKey(t, "/api/households", alice, "shared-key", body).AssertJSON(t, http.StatusCreated, &alices)
-	app.PostWithKey(t, "/api/households", bob, "shared-key", body).AssertJSON(t, http.StatusCreated, &bobs)
+	app.PostWithKey(t, apitest.RealmPath+"/households", alice, "shared-key", body).AssertJSON(t, http.StatusCreated, &alices)
+	app.PostWithKey(t, apitest.RealmPath+"/households", bob, "shared-key", body).AssertJSON(t, http.StatusCreated, &bobs)
 
 	if alices.HouseholdID == bobs.HouseholdID {
 		t.Errorf("Bob got Alice's stored response %+v", alices)
@@ -118,11 +120,11 @@ func TestARefusedRequestIsNotStored(t *testing.T) {
 	app := apitest.Start(t)
 	token := app.Register(t, "https://issuer.example", "alice")
 
-	app.PostWithKey(t, "/api/households", token, "key-1", map[string]string{"name": " ", "base_currency": "EUR"}).
+	app.PostWithKey(t, apitest.RealmPath+"/households", token, "key-1", map[string]string{"name": " ", "base_currency": "EUR"}).
 		AssertProblem(t, http.StatusUnprocessableEntity, "/problems/invalid-household")
 
 	// Corrected and sent again with the same key, it runs.
-	app.PostWithKey(t, "/api/households", token, "key-1", map[string]string{"name": "Home", "base_currency": "EUR"}).
+	app.PostWithKey(t, apitest.RealmPath+"/households", token, "key-1", map[string]string{"name": "Home", "base_currency": "EUR"}).
 		AssertJSON(t, http.StatusCreated, &household{})
 }
 
@@ -132,11 +134,11 @@ func TestReplayingARegistrationReturnsTheStoredUser(t *testing.T) {
 	token := app.TokenFor("https://issuer.example", "alice")
 	body := map[string]string{"invitation_code": app.SeedInvitation(t), "display_name": "Ana"}
 
-	var registered, replayed me
+	var registered, replayed redemption
 	app.PostWithKey(t, "/api/registrations", token, "key-1", body).AssertJSON(t, http.StatusCreated, &registered)
 	app.PostWithKey(t, "/api/registrations", token, "key-1", body).AssertJSON(t, http.StatusCreated, &replayed)
 
-	if replayed != registered {
+	if replayed.Realm != registered.Realm || replayed.Household != nil {
 		t.Errorf("replay = %+v, want the stored %+v", replayed, registered)
 	}
 

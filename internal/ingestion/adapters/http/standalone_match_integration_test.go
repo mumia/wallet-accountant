@@ -17,7 +17,7 @@ import (
 func (f acceptFixture) matchLegs(t *testing.T, ids ...string) *apitest.Response {
 	t.Helper()
 
-	return f.app.Post(t, "/api/households/"+f.household+"/matches", f.token, map[string]any{"transaction_ids": ids})
+	return f.app.Post(t, apitest.RealmPath+"/households/"+f.household+"/matches", f.token, map[string]any{"transaction_ids": ids})
 }
 
 // matched Matches the two legs and checks the answer: 201 with a Location
@@ -30,7 +30,7 @@ func (f acceptFixture) matched(t *testing.T, first, second string) match {
 	res := f.matchLegs(t, first, second)
 	res.AssertJSON(t, http.StatusCreated, &m)
 
-	if want := "/households/" + f.household + "/matches/" + m.MatchID; res.Header.Get("Location") != want {
+	if want := "/realms/" + apitest.RealmID + "/households/" + f.household + "/matches/" + m.MatchID; res.Header.Get("Location") != want {
 		t.Errorf("Location = %q, want %s", res.Header.Get("Location"), want)
 	}
 
@@ -97,7 +97,7 @@ func TestMatchingTwoInTransitStatementLegs(t *testing.T) {
 	f.app.Get(t, "/api/me", f.token).AssertJSON(t, http.StatusOK, &me)
 
 	var got match
-	f.app.Get(t, "/api/households/"+f.household+"/matches/"+m.MatchID, f.token).AssertJSON(t, http.StatusOK, &got)
+	f.app.Get(t, apitest.RealmPath+"/households/"+f.household+"/matches/"+m.MatchID, f.token).AssertJSON(t, http.StatusOK, &got)
 
 	if got.Kind != "ACCOUNT_TRANSFER" || got.ConfirmedBy != me.UserID || len(got.Legs) != 2 {
 		t.Errorf("match = %+v, want an Account transfer confirmed by %s", got, me.UserID)
@@ -287,7 +287,7 @@ func TestMatchingTransferLegsIsRefused(t *testing.T) {
 	}
 
 	t.Run("a Household the caller isn't a member of", func(t *testing.T) {
-		f.app.Post(t, "/api/households/"+bob.household+"/matches", f.token, map[string]any{
+		f.app.Post(t, apitest.RealmPath+"/households/"+bob.household+"/matches", f.token, map[string]any{
 			"transaction_ids": []string{rent.TransactionID, payment.TransactionID},
 		}).AssertStatus(t, http.StatusNotFound)
 	})
@@ -354,7 +354,7 @@ func TestAMatchsLegsCarryTheirBookingDates(t *testing.T) {
 	created := f.matched(t, rent.TransactionID, payment.TransactionID)
 
 	var read match
-	f.app.Get(t, "/api/households/"+f.household+"/matches/"+created.MatchID, f.token).
+	f.app.Get(t, apitest.RealmPath+"/households/"+f.household+"/matches/"+created.MatchID, f.token).
 		AssertJSON(t, http.StatusOK, &read)
 
 	want := map[string]string{rent.TransactionID: "2026-01-01", payment.TransactionID: "2026-01-02"}

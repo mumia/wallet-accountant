@@ -1,9 +1,9 @@
 info:
   name: Notifications
   type: folder
-  seq: 14
+  seq: 15
 request:
   auth: inherit
 docs:
-  content: Household-level messages every member sees
+  content: Household-level messages every member sees, and Realm-level ones every Operator sees
   type: text/markdown

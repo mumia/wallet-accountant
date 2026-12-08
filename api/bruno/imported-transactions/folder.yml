@@ -1,7 +1,7 @@
 info:
   name: Imported transactions
   type: folder
-  seq: 12
+  seq: 13
 request:
   auth: inherit
 docs:

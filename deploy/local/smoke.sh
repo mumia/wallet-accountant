@@ -91,7 +91,7 @@ api() { # api <method> <path> [json] -> the HTTP status; the body in $body
 status=$(api POST /api/registrations "{\"invitation_code\":\"$code\",\"display_name\":\"Smoke test\"}")
 [ "$status" = 201 ] || fail "redeeming the code answered $status: $(cat "$body")"
 status=$(api GET /api/me)
-[ "$status" = 200 ] && jq -e '.is_instance_administrator == true and .display_name == "Smoke test"' "$body" >/dev/null ||
+[ "$status" = 200 ] && jq -e '.display_name == "Smoke test"' "$body" >/dev/null ||
 	fail "/api/me answered $status: $(cat "$body")"
 rm -f "$body"
 

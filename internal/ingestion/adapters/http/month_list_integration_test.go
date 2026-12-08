@@ -69,7 +69,7 @@ func TestAnAccountsMonthsFromItsCreation(t *testing.T) {
 	}
 
 	f.app.Get(t, f.monthPath("2025-12"), f.token).AssertProblem(t, http.StatusNotFound, "about:blank")
-	f.app.Get(t, "/api/households/"+f.household+"/accounts/"+f.connection+"/months", f.token).
+	f.app.Get(t, apitest.RealmPath+"/households/"+f.household+"/accounts/"+f.connection+"/months", f.token).
 		AssertProblem(t, http.StatusNotFound, "about:blank")
 }
 

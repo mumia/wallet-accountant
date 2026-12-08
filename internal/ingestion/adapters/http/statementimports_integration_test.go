@@ -128,11 +128,11 @@ func newImportFixture(t *testing.T, app *apitest.App, subject string) importFixt
 }
 
 func (f importFixture) imports() string {
-	return "/api/households/" + f.household + "/connections/" + f.connection + "/statement-imports"
+	return apitest.RealmPath + "/households/" + f.household + "/connections/" + f.connection + "/statement-imports"
 }
 
 func (f importFixture) accountPath() string {
-	return "/api/households/" + f.household + "/accounts/" + f.account
+	return apitest.RealmPath + "/households/" + f.household + "/accounts/" + f.account
 }
 
 func (f importFixture) preview(t *testing.T, file, balance, confirmation string) *apitest.Response {

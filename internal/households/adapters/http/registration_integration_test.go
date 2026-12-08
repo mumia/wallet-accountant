@@ -16,9 +16,21 @@ import (
 )
 
 type me struct {
-	UserID                  string `json:"user_id"`
-	IsInstanceAdministrator bool   `json:"is_instance_administrator"`
-	DisplayName             string `json:"display_name,omitempty"`
+	UserID      string `json:"user_id"`
+	DisplayName string `json:"display_name,omitempty"`
+}
+
+type realm struct {
+	ID         string `json:"id"`
+	Name       string `json:"name"`
+	IsOperator bool   `json:"is_operator"`
+}
+
+// redemption is what redeeming an Invitation answers: the Realm and, for an
+// Invitation to a Household, the Household.
+type redemption struct {
+	Realm     realm      `json:"realm"`
+	Household *household `json:"household"`
 }
 
 func TestRedeemingASeededInvitationRegistersTheCaller(t *testing.T) {
@@ -29,18 +41,20 @@ func TestRedeemingASeededInvitationRegistersTheCaller(t *testing.T) {
 
 	res := app.Post(t, "/api/registrations", token, map[string]string{"invitation_code": code, "display_name": "Ana"})
 
-	var registered me
+	var registered redemption
 	res.AssertJSON(t, http.StatusCreated, &registered)
 
-	if registered.UserID == "" || registered.IsInstanceAdministrator || registered.DisplayName != "Ana" {
-		t.Errorf("registered = %+v, want a User named Ana who is not Instance administrator", registered)
+	// Until codes have a Realm (ticket 02), every redemption answers with
+	// the placeholder Realm.
+	if registered.Realm.ID != apitest.RealmID || registered.Household != nil {
+		t.Errorf("registered = %+v, want the placeholder Realm and no Household", registered)
 	}
 
 	var got me
 	app.Get(t, "/api/me", token).AssertJSON(t, http.StatusOK, &got)
 
-	if got != registered {
-		t.Errorf("GET /me = %+v, want %+v", got, registered)
+	if got.UserID == "" || got.DisplayName != "Ana" {
+		t.Errorf("GET /me = %+v, want a User named Ana", got)
 	}
 }
 
@@ -52,7 +66,7 @@ func TestEveryInvalidCodeGetsTheSameGenericError(t *testing.T) {
 
 	used := app.SeedInvitation(t)
 	app.Post(t, "/api/registrations", app.TokenFor("https://issuer.example", "first"),
-		map[string]string{"invitation_code": used, "display_name": "Ana"}).AssertJSON(t, http.StatusCreated, &me{})
+		map[string]string{"invitation_code": used, "display_name": "Ana"}).AssertJSON(t, http.StatusCreated, &redemption{})
 
 	superseded, err := app.RunBootstrap(t)
 	if err != nil {
@@ -101,10 +115,12 @@ func TestTheDisplayNameIsTrimmed(t *testing.T) {
 	app := apitest.Start(t)
 	token := app.TokenFor("https://issuer.example", "subject-1")
 
-	var registered me
 	app.Post(t, "/api/registrations", token,
 		map[string]string{"invitation_code": app.SeedInvitation(t), "display_name": "  Ana Lopes "}).
-		AssertJSON(t, http.StatusCreated, &registered)
+		AssertJSON(t, http.StatusCreated, &redemption{})
+
+	var registered me
+	app.Get(t, "/api/me", token).AssertJSON(t, http.StatusOK, &registered)
 
 	if registered.DisplayName != "Ana Lopes" {
 		t.Errorf("display name = %q, want %q", registered.DisplayName, "Ana Lopes")
@@ -121,7 +137,7 @@ func TestADisplayNameOfOnlySpacesIsRefusedAndTheCodeStaysUnused(t *testing.T) {
 		AssertProblem(t, http.StatusUnprocessableEntity, "/problems/invalid-user")
 
 	app.Post(t, "/api/registrations", token, map[string]string{"invitation_code": code, "display_name": "Ana"}).
-		AssertJSON(t, http.StatusCreated, &me{})
+		AssertJSON(t, http.StatusCreated, &redemption{})
 }
 
 func TestAMissingEmptyOrTooLongDisplayNameIsABadRequest(t *testing.T) {
@@ -169,7 +185,7 @@ func TestARegisteredUserCannotRedeemASecondInvitation(t *testing.T) {
 
 	// The refused redemption left the second code unused.
 	app.Post(t, "/api/registrations", app.TokenFor("https://issuer.example", "subject-2"),
-		map[string]string{"invitation_code": second, "display_name": "Ana"}).AssertJSON(t, http.StatusCreated, &me{})
+		map[string]string{"invitation_code": second, "display_name": "Ana"}).AssertJSON(t, http.StatusCreated, &redemption{})
 }
 
 func TestConcurrentRedemptionsOfOneCodeAdmitOneIdentity(t *testing.T) {
@@ -271,29 +287,29 @@ func TestRegisteringWithAHouseholdCodeJoinsTheHousehold(t *testing.T) {
 	var account struct {
 		AccountID string `json:"account_id"`
 	}
-	app.Post(t, "/api/households/"+home.HouseholdID+"/accounts", alice, map[string]string{
+	app.Post(t, apitest.RealmPath+"/households/"+home.HouseholdID+"/accounts", alice, map[string]string{
 		"name": "Main", "kind": "BANK_ACCOUNT", "currency": "EUR", "start_date": "2026-01-01",
 	}).AssertJSON(t, http.StatusCreated, &account)
 
 	issued := issueInvitation(t, app, alice, home.HouseholdID)
 	bea := app.TokenFor("https://issuer.example", "bea")
 
-	var registered me
+	var registered redemption
 	register(app, t, bea, issued.Code).AssertJSON(t, http.StatusCreated, &registered)
 
-	if registered.UserID == "" || registered.IsInstanceAdministrator || registered.DisplayName != "Bea" {
-		t.Errorf("registered = %+v, want a User named Bea who is not Instance administrator", registered)
+	if registered.Realm.ID != apitest.RealmID || registered.Household == nil || *registered.Household != home {
+		t.Errorf("registered = %+v, want the placeholder Realm and %+v", registered, home)
 	}
 
 	var got me
 	app.Get(t, "/api/me", bea).AssertJSON(t, http.StatusOK, &got)
 
-	if got != registered {
-		t.Errorf("GET /me = %+v, want %+v", got, registered)
+	if got.UserID == "" || got.DisplayName != "Bea" {
+		t.Errorf("GET /me = %+v, want a User named Bea", got)
 	}
 
 	var list householdList
-	app.Get(t, "/api/households", bea).AssertJSON(t, http.StatusOK, &list)
+	app.Get(t, apitest.RealmPath+"/households", bea).AssertJSON(t, http.StatusOK, &list)
 
 	if len(list.Items) != 1 || list.Items[0] != home {
 		t.Errorf("bea's Households = %+v, want only %+v", list.Items, home)
@@ -304,7 +320,7 @@ func TestRegisteringWithAHouseholdCodeJoinsTheHousehold(t *testing.T) {
 			AccountID string `json:"account_id"`
 		} `json:"items"`
 	}
-	app.Get(t, "/api/households/"+home.HouseholdID+"/accounts", bea).AssertJSON(t, http.StatusOK, &accounts)
+	app.Get(t, apitest.RealmPath+"/households/"+home.HouseholdID+"/accounts", bea).AssertJSON(t, http.StatusOK, &accounts)
 
 	if len(accounts.Items) != 1 || accounts.Items[0].AccountID != account.AccountID {
 		t.Errorf("bea sees Accounts %+v, want alice's %s", accounts.Items, account.AccountID)
@@ -391,7 +407,7 @@ func TestConcurrentRegistrationsWithOneHouseholdCodeAdmitOneMember(t *testing.T)
 			registered++
 
 			var list householdList
-			app.Get(t, "/api/households", tokens[i]).AssertJSON(t, http.StatusOK, &list)
+			app.Get(t, apitest.RealmPath+"/households", tokens[i]).AssertJSON(t, http.StatusOK, &list)
 
 			if len(list.Items) != 1 || list.Items[0] != home {
 				t.Errorf("racer %d's Households = %+v, want only %+v", i, list.Items, home)

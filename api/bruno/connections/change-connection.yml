@@ -4,8 +4,12 @@ info:
   seq: 3
 http:
   method: PATCH
-  url: '{{baseUrl}}/households/:household_id/accounts/:account_id/connections/:connection_id'
+  url: '{{baseUrl}}/realms/:realm_id/households/:household_id/accounts/:account_id/connections/:connection_id'
   params:
+    - name: realm_id
+      value: '{{realm_id}}'
+      type: path
+      description: The Realm's ID
     - name: household_id
       value: '{{household_id}}'
       type: path

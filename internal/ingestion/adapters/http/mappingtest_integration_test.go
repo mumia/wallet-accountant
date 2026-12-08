@@ -34,7 +34,7 @@ type mappingTest struct {
 }
 
 func (f fixture) mappingTests() string {
-	return "/api/households/" + f.household + "/accounts/" + f.account + "/csv-mapping-tests"
+	return apitest.RealmPath + "/households/" + f.household + "/accounts/" + f.account + "/csv-mapping-tests"
 }
 
 // testMapping posts the mapping and the file to the mapping test, checking

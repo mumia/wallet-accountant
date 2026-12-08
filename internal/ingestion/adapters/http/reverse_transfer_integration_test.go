@@ -13,7 +13,7 @@ import (
 func (f acceptFixture) matchStatus(t *testing.T, matchID string) int {
 	t.Helper()
 
-	return f.app.Get(t, "/api/households/"+f.household+"/matches/"+matchID, f.token).Status
+	return f.app.Get(t, apitest.RealmPath+"/households/"+f.household+"/matches/"+matchID, f.token).Status
 }
 
 // stateOf is the state of the row with the description.
@@ -40,7 +40,7 @@ func (f acceptFixture) liveLegs(t *testing.T, account string) []legLine {
 
 		ReversedBy string `json:"reversed_by_transaction_id"`
 	}]
-	f.app.Get(t, "/api/households/"+f.household+"/accounts/"+account+"/transactions", f.token).
+	f.app.Get(t, apitest.RealmPath+"/households/"+f.household+"/accounts/"+account+"/transactions", f.token).
 		AssertJSON(t, http.StatusOK, &p)
 
 	var live []legLine
@@ -178,7 +178,7 @@ func TestReversingALegInAClosedMonthIsRefusedWhole(t *testing.T) {
 	wallet := f.addCash(t, "Wallet", "EUR", "20.00")
 	bank, cash := f.transferred(t, wallet, map[string]any{"transfer_account_id": wallet})
 
-	f.app.Post(t, "/api/households/"+f.household+"/accounts/"+wallet+"/months/2026-01/close", f.token,
+	f.app.Post(t, apitest.RealmPath+"/households/"+f.household+"/accounts/"+wallet+"/months/2026-01/close", f.token,
 		map[string]any{
 			"statement_balance": map[string]any{"amount": json.Number("120.00"), "currency": "EUR"},
 			"counted_on":        "2026-02-01",

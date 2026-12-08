@@ -14,7 +14,7 @@ import (
 )
 
 func memberPath(household, user string) string {
-	return "/api/households/" + household + "/members/" + user
+	return apitest.RealmPath + "/households/" + household + "/members/" + user
 }
 
 func removeMember(app *apitest.App, t *testing.T, token, household, user string) *apitest.Response {
@@ -37,14 +37,14 @@ func joinedBy(t *testing.T, app *apitest.App, inviter, joiner, householdID strin
 	t.Helper()
 
 	join(app, t, joiner, issueInvitation(t, app, inviter, householdID).Code).
-		AssertJSON(t, http.StatusCreated, &household{})
+		AssertJSON(t, http.StatusCreated, &redemption{})
 }
 
 func householdsOf(t *testing.T, app *apitest.App, token string) []household {
 	t.Helper()
 
 	var list householdList
-	app.Get(t, "/api/households", token).AssertJSON(t, http.StatusOK, &list)
+	app.Get(t, apitest.RealmPath+"/households", token).AssertJSON(t, http.StatusOK, &list)
 
 	return list.Items
 }
@@ -69,8 +69,8 @@ func TestRemovingAnotherMember(t *testing.T) {
 
 	// Bob loses access with his next request, and stays a User with no
 	// Household.
-	app.Get(t, "/api/households/"+home.HouseholdID, bob).AssertProblem(t, http.StatusNotFound, "about:blank")
-	app.Get(t, "/api/households/"+home.HouseholdID+"/members", bob).
+	app.Get(t, apitest.RealmPath+"/households/"+home.HouseholdID, bob).AssertProblem(t, http.StatusNotFound, "about:blank")
+	app.Get(t, apitest.RealmPath+"/households/"+home.HouseholdID+"/members", bob).
 		AssertProblem(t, http.StatusNotFound, "about:blank")
 
 	if got := householdsOf(t, app, bob); len(got) != 0 {
@@ -99,7 +99,7 @@ func TestLeavingAHousehold(t *testing.T) {
 		t.Errorf("memberremoved actors = %v, want [%s]", got, bobID)
 	}
 
-	app.Get(t, "/api/households/"+home.HouseholdID, bob).AssertProblem(t, http.StatusNotFound, "about:blank")
+	app.Get(t, apitest.RealmPath+"/households/"+home.HouseholdID, bob).AssertProblem(t, http.StatusNotFound, "about:blank")
 
 	if got := householdsOf(t, app, bob); len(got) != 0 {
 		t.Errorf("bob's households = %v, want none", got)
@@ -191,7 +191,7 @@ func TestAnInvitationFromARemovedMemberStillWorks(t *testing.T) {
 
 	assertRemoved(t, removeMember(app, t, alice, home.HouseholdID, bobID))
 
-	join(app, t, carol, fromBob.Code).AssertJSON(t, http.StatusCreated, &household{})
+	join(app, t, carol, fromBob.Code).AssertJSON(t, http.StatusCreated, &redemption{})
 
 	members := listMembers(t, app, alice, home.HouseholdID)
 	if !slices.ContainsFunc(members, func(m member) bool { return m.UserID == carolID }) {

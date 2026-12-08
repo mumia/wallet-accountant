@@ -1,0 +1,33 @@
+info:
+  name: Revoke a User's Admission
+  type: http
+  seq: 5
+http:
+  method: DELETE
+  url: '{{baseUrl}}/realms/:realm_id/admissions/:user_id'
+  params:
+    - name: realm_id
+      value: '{{realm_id}}'
+      type: path
+      description: The Realm's ID
+    - name: user_id
+      value: '{{user_id}}'
+      type: path
+      description: The User's ID
+  auth: inherit
+docs: |-
+  Revokes the User's Admission to the Realm, which removes them from
+  every Household of theirs in it at once (ADR-0030). Each of those
+  Households' members gets the usual `MEMBER_REMOVED` Notification,
+  with the Operator as `removed_by`, and every Operator gets an
+  `ADMISSION_REVOKED` one. The User stays a User, and can be admitted
+  again only through a new Invitation.
+
+  Operators only: any other User admitted to the Realm gets 403
+  `/problems/operator-required`. It is refused as a whole, changing
+  nothing, for an Operator, who must be demoted first (409
+  `/problems/operator-admission`), and for the last member of any
+  Household (409 `/problems/last-member`, whose `detail` names the
+  Household). A User who isn't admitted gets 404.
+
+  Operation `revokeAdmission`.
