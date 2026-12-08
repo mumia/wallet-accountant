@@ -4,4 +4,4 @@ The backend never stores passwords. The API accepts OAuth2 bearer tokens (JWTs) 
 
 ## Status
 
-Accepted. Amended by ADR-0019 and ADR-0022: Zitadel is a platform service, not shipped by Compose.
+Accepted. Amended by ADR-0019 and ADR-0022: Zitadel is a platform service, not shipped by Compose. Amended by ADR-0031: the backend may create identities in the IdP through an optional adapter, and still never sees a credential.

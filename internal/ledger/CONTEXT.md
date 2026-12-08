@@ -97,7 +97,7 @@ A Transfer's Match whose legs can't be Unmatched, because reversing either leg r
 _Avoid_: Locked, permanent, unmatchable
 
 **Household transfer**:
-Money moving between two Households. Each Household records its own side against an Internal Category, and the two sides are linked by a Match.
+Money moving between two Households in the same Realm. Each Household records its own side against an Internal Category, and the two sides are linked by a Match.
 _Avoid_: Contribution, inter-household payment
 
 ## Closing a month

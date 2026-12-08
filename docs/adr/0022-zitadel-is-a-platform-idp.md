@@ -18,3 +18,5 @@ We chose a shared IdP because the homelab's other apps will sign in through it t
 Single sign-on for Grafana and Headlamp makes them depend on Zitadel. When Zitadel is down, access goes through these, all stored in 1Password: `kubectl` with the admin kubeconfig over Tailscale, Grafana's local admin, Headlamp's token login, and Zitadel's own first-instance admin.
 
 This amends ADR-0010: Zitadel is no longer shipped by Compose; it is a platform service.
+
+*Amended by ADR-0031:* app users live in a **dedicated Zitadel organisation**, not the platform org, and its login policy requires MFA (a password, then TOTP or a security key at the first sign-in). The app holds a machine user's token that can manage users in that org only, so it can create accounts when an Invitation is accepted. The deploy repo creates the org, its policy and the machine user.
