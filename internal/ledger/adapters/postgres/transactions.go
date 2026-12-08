@@ -199,10 +199,12 @@ func (TransactionReader) AccountTransactions(ctx context.Context, tx *eventstore
 			COALESCE(t.imported_transaction_id, '00000000-0000-0000-0000-000000000000'),
 			COALESCE(t.counterpart_account_id, '00000000-0000-0000-0000-000000000000'),
 			COALESCE(t.match_id, '00000000-0000-0000-0000-000000000000'),
-			t.created_by_transfer
+			t.created_by_transfer,
+			`+matchInseparableColumn+`
 		FROM account_postings p
 		JOIN ledger_transactions t ON t.household_id = p.household_id AND t.id = p.transaction_id
 		LEFT JOIN categories c ON c.household_id = p.household_id AND c.id = p.category_id
+		`+matchInseparableJoins+`
 		WHERE p.household_id = $1 AND p.account_id = $2
 		  AND ($3::date IS NULL OR (p.booking_date >= $3 AND p.booking_date < $4))
 		  AND ($5::date IS NULL OR (p.booking_date, p.transaction_id, p.ordinal) > ($5, $6::uuid, $7))
@@ -223,7 +225,7 @@ func (TransactionReader) AccountTransactions(ctx context.Context, tx *eventstore
 
 		if err := r.Scan(&t.TransactionID, &t.Ordinal, &t.BookingDate, &t.TransactionDate, &t.Description, &amount,
 			&t.Currency, &t.CategoryID, &t.CategoryName, &t.ReversalOf, &t.ReversedBy, &t.ImportedTransactionID,
-			&t.CounterpartAccountID, &t.MatchID, &t.CreatedByTransfer); err != nil {
+			&t.CounterpartAccountID, &t.MatchID, &t.CreatedByTransfer, &t.MatchInseparable); err != nil {
 			return t, err //nolint:wrapcheck // wrapped below
 		}
 
@@ -299,6 +301,23 @@ func (TransactionReader) TransferCounterparts(ctx context.Context, tx *eventstor
 	return list, nil
 }
 
+// matchInseparableColumn is whether the row's Match is Inseparable, as
+// app.Transactions.inseparable decides it: either leg is a cash leg an
+// Accept as Transfer recorded, or both are on cash Accounts. The other
+// leg is on the Counterpart Account, as the Match checked. It reads the
+// Posting p, its Transaction t and matchInseparableJoins; false without a
+// Match.
+const matchInseparableColumn = `t.match_id IS NOT NULL AND (t.created_by_transfer
+				OR COALESCE(o.created_by_transfer, false)
+				OR (COALESCE(a.kind = 'cash', false) AND COALESCE(ca.kind = 'cash', false)))`
+
+// matchInseparableJoins are the other leg o and the two Accounts a and ca
+// that matchInseparableColumn reads.
+const matchInseparableJoins = `LEFT JOIN ledger_transactions o ON o.household_id = t.household_id
+			AND o.match_id = t.match_id AND o.id <> t.id
+		LEFT JOIN accounts a ON a.household_id = p.household_id AND a.id = p.account_id
+		LEFT JOIN accounts ca ON ca.household_id = t.household_id AND ca.id = t.counterpart_account_id`
+
 // BookedTransactions implements app.TransactionReader with the Account
 // Posting lookup rows, named with their Category.
 func (TransactionReader) BookedTransactions(ctx context.Context, tx *eventstore.Tx, accounts []uuid.UUID,
@@ -310,10 +329,12 @@ func (TransactionReader) BookedTransactions(ctx context.Context, tx *eventstore.
 			COALESCE(t.imported_transaction_id, '00000000-0000-0000-0000-000000000000'),
 			COALESCE(t.counterpart_account_id, '00000000-0000-0000-0000-000000000000'),
 			COALESCE(t.match_id, '00000000-0000-0000-0000-000000000000'),
-			t.created_by_transfer
+			t.created_by_transfer,
+			`+matchInseparableColumn+`
 		FROM account_postings p
 		JOIN ledger_transactions t ON t.household_id = p.household_id AND t.id = p.transaction_id
 		LEFT JOIN categories c ON c.household_id = p.household_id AND c.id = p.category_id
+		`+matchInseparableJoins+`
 		WHERE p.household_id = $1 AND p.account_id = ANY($2::uuid[])
 		  AND p.transaction_date BETWEEN $3::date AND $4::date
 		  AND t.reversal_of_transaction_id IS NULL AND t.reversed_by_transaction_id IS NULL
@@ -332,7 +353,7 @@ func (TransactionReader) BookedTransactions(ctx context.Context, tx *eventstore.
 
 		if err := r.Scan(&d.ID, &d.AccountID, &amount, &d.Currency, &d.BookingDate, &d.TransactionDate, &valueDate,
 			&d.Description, &d.Party, &d.CategoryID, &d.CategoryName, &d.ImportedTransactionID,
-			&d.CounterpartAccountID, &d.MatchID, &d.CreatedByTransfer); err != nil {
+			&d.CounterpartAccountID, &d.MatchID, &d.CreatedByTransfer, &d.MatchInseparable); err != nil {
 			return d, err //nolint:wrapcheck // wrapped below
 		}
 

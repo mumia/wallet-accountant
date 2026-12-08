@@ -115,6 +115,9 @@ type AccountTransaction struct {
 	CounterpartAccountID uuid.UUID
 	MatchID              uuid.UUID
 	CreatedByTransfer    bool
+	// MatchInseparable says its Match is Inseparable: Unmatching it is
+	// refused. False while it has no Match.
+	MatchInseparable bool
 	// ScheduledMatch is the Occurrence of a Scheduled transaction it is
 	// Matched to, read through TransactionAnnotations; nil while it is
 	// Matched to none.

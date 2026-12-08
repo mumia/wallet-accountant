@@ -347,3 +347,130 @@ func TestReversingAnUnmatchedStatementLeg(t *testing.T) {
 
 	assertRemovalReasons(t, app, "user")
 }
+
+// matchedLeg is a Matched Transfer leg: the Account it is on and its
+// Transaction.
+type matchedLeg struct{ account, transaction string }
+
+// lineOf is the leg's line in its Account's Transaction list.
+func (f acceptFixture) lineOf(t *testing.T, l matchedLeg) legLine {
+	t.Helper()
+
+	for _, line := range f.legsOf(t, l.account, "") {
+		if line.TransactionID == l.transaction {
+			return line
+		}
+	}
+
+	t.Fatalf("no line for %s on %s", l.transaction, l.account)
+
+	return legLine{}
+}
+
+// Both legs' lines say whether their Match is inseparable, and that is
+// exactly whether Unmatch refuses it: an automatic cash leg and cash ↔
+// cash are, a manual cash leg and two statement legs aren't. A line with
+// no Match doesn't say.
+func TestAListSaysWhetherAMatchIsInseparable(t *testing.T) {
+	t.Parallel()
+
+	for name, c := range map[string]struct {
+		inseparable bool
+		matched     func(t *testing.T, f acceptFixture, wallet string) (string, [2]matchedLeg)
+	}{
+		"an automatic cash leg": {true, func(t *testing.T, f acceptFixture, wallet string) (string, [2]matchedLeg) {
+			t.Helper()
+
+			bank, cash := f.transferred(t, wallet, map[string]any{"transfer_account_id": wallet})
+
+			return bank.MatchID, [2]matchedLeg{{f.account, bank.TransactionID}, {wallet, cash.TransactionID}}
+		}},
+		"cash ↔ cash": {true, func(t *testing.T, f acceptFixture, wallet string) (string, [2]matchedLeg) {
+			t.Helper()
+
+			purse := f.addCash(t, "Purse", "EUR", "0.00")
+			out := f.recordLeg(t, purse, wallet, "2026-01-02", "-10.00")
+			in := f.liveLegs(t, wallet)[0]
+
+			return out.MatchID, [2]matchedLeg{{purse, out.TransactionID}, {wallet, in.TransactionID}}
+		}},
+		"a manual cash leg": {false, func(t *testing.T, f acceptFixture, wallet string) (string, [2]matchedLeg) {
+			t.Helper()
+
+			manual := f.recordLeg(t, wallet, f.account, "2026-01-02", "100.00")
+			bank, _ := f.transferred(t, wallet, map[string]any{
+				"transfer_account_id": wallet, "match_transaction_id": manual.TransactionID,
+			})
+
+			return bank.MatchID, [2]matchedLeg{{f.account, bank.TransactionID}, {wallet, manual.TransactionID}}
+		}},
+		"two statement legs": {false, func(t *testing.T, f acceptFixture, _ string) (string, [2]matchedLeg) {
+			t.Helper()
+
+			bank, card := twoByTwo(t, f)
+			out := bank.accepted(t, "Out one", map[string]any{"transfer_account_id": card.account})
+			in := card.accepted(t, "In one", map[string]any{"transfer_account_id": bank.account})
+
+			return f.matched(t, out.TransactionID, in.TransactionID).MatchID,
+				[2]matchedLeg{{bank.account, out.TransactionID}, {card.account, in.TransactionID}}
+		}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			f := newTransferFixture(t, apitest.Start(t))
+			wallet := f.addCash(t, "Wallet", "EUR", "20.00")
+			match, legs := c.matched(t, f, wallet)
+
+			for _, l := range legs {
+				line := f.lineOf(t, l)
+				if line.MatchID != match || line.MatchInseparable == nil || *line.MatchInseparable != c.inseparable {
+					t.Errorf("line %+v, want Match %s with match_inseparable %t", line, match, c.inseparable)
+				}
+			}
+
+			want := http.StatusNoContent
+			if c.inseparable {
+				want = http.StatusConflict
+			}
+
+			if s := f.unmatch(t, match).Status; s != want {
+				t.Fatalf("unmatchTransferLegs = %d, want %d", s, want)
+			}
+
+			if c.inseparable {
+				return
+			}
+
+			for _, l := range legs {
+				if line := f.lineOf(t, l); line.MatchID != "" || line.MatchInseparable != nil {
+					t.Errorf("line %+v after Unmatch, want no Match and no match_inseparable", line)
+				}
+			}
+		})
+	}
+}
+
+// Recording a cash ↔ cash Transfer answers its leg already Matched, and
+// Inseparable, as the list says; a cash leg to a bank Account answers In
+// transit, with neither.
+func TestARecordedLegSaysWhetherItsMatchIsInseparable(t *testing.T) {
+	t.Parallel()
+	f := newTransferFixture(t, apitest.Start(t))
+	wallet := f.addCash(t, "Wallet", "EUR", "20.00")
+	purse := f.addCash(t, "Purse", "EUR", "0.00")
+
+	moved := f.recordLeg(t, purse, wallet, "2026-01-02", "-10.00")
+	if moved.MatchID == "" || moved.MatchInseparable == nil || !*moved.MatchInseparable {
+		t.Errorf("cash ↔ cash leg = %+v, want Matched with match_inseparable true", moved)
+	}
+
+	if listed := f.lineOf(t, matchedLeg{purse, moved.TransactionID}); listed.MatchInseparable == nil ||
+		!*listed.MatchInseparable {
+		t.Errorf("listed leg = %+v, want match_inseparable true, as recorded", listed)
+	}
+
+	inTransit := f.recordLeg(t, wallet, f.account, "2026-01-03", "100.00")
+	if inTransit.MatchID != "" || inTransit.MatchInseparable != nil {
+		t.Errorf("leg to the bank = %+v, want In transit with no match_inseparable", inTransit)
+	}
+}

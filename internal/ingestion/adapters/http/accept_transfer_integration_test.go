@@ -22,6 +22,7 @@ type legLine struct {
 	CounterpartAccountID  string `json:"counterpart_account_id"`
 	MatchID               string `json:"match_id"`
 	CreatedByTransfer     bool   `json:"created_by_transfer"`
+	MatchInseparable      *bool  `json:"match_inseparable"`
 	ImportedTransactionID string `json:"imported_transaction_id"`
 }
 
@@ -31,6 +32,7 @@ type match struct {
 	Legs    []struct {
 		TransactionID string `json:"transaction_id"`
 		AccountID     string `json:"account_id"`
+		BookingDate   string `json:"booking_date"`
 	} `json:"legs"`
 	ConfirmedBy string `json:"confirmed_by"`
 	ConfirmedAt string `json:"confirmed_at"`

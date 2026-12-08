@@ -92,6 +92,10 @@ _Avoid_: Target account, other side, destination
 The state of a Transfer leg that has no Match yet and isn't reversed, such as cash withdrawn on the 31st whose bank row arrives in the next statement. It never stops a Month close.
 _Avoid_: Pending (Ingestion's word), unmatched, open
 
+**Inseparable**:
+A Transfer's Match whose legs can't be Unmatched, because reversing either leg reverses the other: one leg is the cash leg an Accept as Transfer recorded, or both legs are on cash Accounts. Only reversing a leg removes it. The Transaction reads say so on each leg (`match_inseparable`), and Unmatching it is refused (`/problems/match-inseparable`).
+_Avoid_: Locked, permanent, unmatchable
+
 **Household transfer**:
 Money moving between two Households. Each Household records its own side against an Internal Category, and the two sides are linked by a Match.
 _Avoid_: Contribution, inter-household payment

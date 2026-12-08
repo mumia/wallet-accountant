@@ -339,3 +339,35 @@ func TestTwoMatchesRacingForOneLeg(t *testing.T) {
 		t.Errorf("card legs In transit = %+v, want the one that lost", l)
 	}
 }
+
+// Each leg of a Match carries its own Transaction's booking date, so a
+// link to the other leg can open its month: the bank's Rent leg on 1
+// January, the card's Payment leg on 2 January. matchTransferLegs and
+// getMatch answer the same.
+func TestAMatchsLegsCarryTheirBookingDates(t *testing.T) {
+	t.Parallel()
+	f := newAcceptFixture(t, apitest.Start(t), "alice")
+	card := f.addStatementAccount(t, "Card", "CREDIT_CARD", "2026-01-01",
+		"Date;Description;Amount\n02/01/2026;Payment;1.000,00\n", "1000.00")
+	rent, payment := inTransitRentAndPayment(t, f, card)
+
+	created := f.matched(t, rent.TransactionID, payment.TransactionID)
+
+	var read match
+	f.app.Get(t, "/api/households/"+f.household+"/matches/"+created.MatchID, f.token).
+		AssertJSON(t, http.StatusOK, &read)
+
+	want := map[string]string{rent.TransactionID: "2026-01-01", payment.TransactionID: "2026-01-02"}
+
+	for name, m := range map[string]match{"matchTransferLegs": created, "getMatch": read} {
+		got := map[string]string{}
+		for _, l := range m.Legs {
+			got[l.TransactionID] = l.BookingDate
+		}
+
+		if len(got) != 2 || got[rent.TransactionID] != want[rent.TransactionID] ||
+			got[payment.TransactionID] != want[payment.TransactionID] {
+			t.Errorf("%s legs = %+v, want booking dates %v", name, m.Legs, want)
+		}
+	}
+}
