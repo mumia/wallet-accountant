@@ -1,22 +1,24 @@
 #!/bin/sh
-# Runs an operator run mode, bootstrap or rebuild (ADR-0017, ADR-0019), as a
-# one-off pod in a cluster: the chart's pod spec (operator-pod.yaml) with the
+# Runs an operator run mode, bootstrap, realms or rebuild (ADR-0017, ADR-0019),
+# as a one-off pod in a cluster: the chart's pod spec (operator-pod.yaml) with the
 # installed release's chart version and values, as the chart's README
 # ("Operator commands") describes. The pod's output goes only to this
 # terminal, and the pod is deleted with its log, also when this script fails
 # or is interrupted.
 #
-# Usage: operator-pod.sh bootstrap|rebuild. bootstrap creates a Realm; with
-# REALM set to a Realm's ID it reissues that Realm's code instead (ADR-0030).
+# Usage: operator-pod.sh bootstrap|realms|rebuild. bootstrap creates a Realm;
+# with REALM set to a Realm's ID it reissues that Realm's code instead, or its
+# recovery code once it has an Operator (ADR-0030). realms lists every Realm.
 # Needs HELM, and either
 # - LOCAL_CLUSTER and LOCAL_REGISTRY_PORT: the local cluster, whose chart is
-#   in its own registry (make local-bootstrap, make local-rebuild); or
+#   in its own registry (make local-bootstrap, make local-realms,
+#   make local-rebuild); or
 # - KUBE_CONTEXT and CHART_REPO: another cluster, such as production, and
-#   the OCI repository its chart was released to (make prod-bootstrap, with
-#   KUBECONFIG set to its kubeconfig).
+#   the OCI repository its chart was released to (make prod-bootstrap,
+#   make prod-realms, with KUBECONFIG set to its kubeconfig).
 set -eu
 
-mode=${1:?usage: operator-pod.sh bootstrap|rebuild}
+mode=${1:?usage: operator-pod.sh bootstrap|realms|rebuild}
 realm=${REALM:-}
 : "${HELM:?}"
 if [ -n "$realm" ] && [ "$mode" != bootstrap ]; then

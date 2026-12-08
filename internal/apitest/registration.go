@@ -197,10 +197,12 @@ func (a *App) RemoveFromEveryRealm(t testing.TB, issuer, subject string) {
 	}
 }
 
-// Bootstrap is what the bootstrap run mode printed: the Realm and its code.
+// Bootstrap is what the bootstrap run mode printed: the Realm and its code,
+// and whether that is a recovery code rather than a bootstrap one.
 type Bootstrap struct {
-	RealmID string
-	Code    string
+	RealmID  string
+	Code     string
+	Recovery bool
 }
 
 // RunBootstrap runs the bootstrap run mode with args against the app's
@@ -233,7 +235,21 @@ func (a *App) RunBootstrap(t testing.TB, args ...string) (Bootstrap, error) {
 		t.Fatalf("bootstrap printed no Realm or no code: %q", out.String())
 	}
 
+	printed.Recovery = strings.Contains(out.String(), "Recovery Invitation code")
+
 	return printed, nil
+}
+
+// RunRealms runs the realms run mode with args against the app's database
+// and returns what it printed.
+func (a *App) RunRealms(t testing.TB, args ...string) (string, error) {
+	t.Helper()
+
+	var out bytes.Buffer
+
+	err := wiring.Run(t.Context(), wiring.ModeRealms, a.cfg, a.tel, wiring.Options{Stdout: &out, Args: args})
+
+	return out.String(), err
 }
 
 // Rebuild runs the rebuild run mode against the app's database.

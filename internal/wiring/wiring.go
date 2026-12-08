@@ -13,6 +13,8 @@ import (
 	"net/http"
 	"os"
 	"slices"
+	"strings"
+	"text/tabwriter"
 	"time"
 
 	"github.com/google/uuid"
@@ -46,10 +48,11 @@ const (
 	ModeMigrate   Mode = "migrate"
 	ModeRebuild   Mode = "rebuild"
 	ModeBootstrap Mode = "bootstrap"
+	ModeRealms    Mode = "realms"
 )
 
 // Modes lists every run mode.
-var Modes = []Mode{ModeAPI, ModeWorker, ModeAll, ModeMigrate, ModeRebuild, ModeBootstrap}
+var Modes = []Mode{ModeAPI, ModeWorker, ModeAll, ModeMigrate, ModeRebuild, ModeBootstrap, ModeRealms}
 
 var (
 	// ErrUnknownMode is returned by ParseMode for a name that is not a run mode.
@@ -79,7 +82,7 @@ type Options struct {
 	// none is pending (default 1s).
 	PollInterval time.Duration
 	// Stdout replaces os.Stdout, where the bootstrap run mode prints the
-	// Realm and its Invitation code.
+	// Realm and its Invitation code, and the realms run mode the Realms.
 	Stdout io.Writer
 	// Args are the command-line arguments after the run mode. Only
 	// bootstrap takes any: --realm <id>.
@@ -122,6 +125,8 @@ func Run(ctx context.Context, mode Mode, cfg config.Config, tel *telemetry.Telem
 		return runRebuild(ctx, cfg, tel)
 	case ModeBootstrap:
 		return runBootstrap(ctx, cfg, tel, opts)
+	case ModeRealms:
+		return runRealms(ctx, cfg, opts)
 	default:
 		return fmt.Errorf("%w %q", ErrUnknownMode, mode)
 	}
@@ -325,8 +330,10 @@ func runRebuild(ctx context.Context, cfg config.Config, tel *telemetry.Telemetry
 
 // runBootstrap creates a Realm and issues its bootstrap Invitation, or,
 // with --realm <id>, reissues that Realm's code with a new one while it is
-// unredeemed, and prints the Realm's ID and the code with fmt. The code is
-// never logged, so it can't reach telemetry (ADR-0017, ADR-0030).
+// unredeemed and, once the Realm has an Operator, issues or reissues its
+// recovery code instead. It prints the Realm's ID and the code with fmt.
+// The code is never logged, so it can't reach telemetry (ADR-0017,
+// ADR-0030).
 func runBootstrap(ctx context.Context, cfg config.Config, tel *telemetry.Telemetry, opts Options) error {
 	realm, err := bootstrapRealm(opts.Args)
 	if err != nil {
@@ -345,32 +352,76 @@ func runBootstrap(ctx context.Context, cfg config.Config, tel *telemetry.Telemet
 	if realm == uuid.Nil {
 		issued, err = realms.Create(ctx)
 	} else {
-		issued, err = realms.ReissueBootstrap(ctx, realm)
+		issued, err = realms.Reissue(ctx, realm)
 	}
 
 	if err != nil {
 		return fmt.Errorf("bootstrap: %w", err)
 	}
 
-	tel.Logger.InfoContext(ctx, "bootstrap Invitation issued", "realm", issued.RealmID.String(),
-		"expires_at", issued.ExpiresAt)
-
-	out := opts.Stdout
-	if out == nil {
-		out = os.Stdout
+	kind, use := "Bootstrap", "naming the Realm, to become its first Operator. "+
+		"Keep the Realm's ID: recovering the Realm needs it."
+	if issued.Recovery {
+		kind, use = "Recovery", "to become an Operator of the Realm. Nobody is demoted, "+
+			"and every Operator is notified."
 	}
 
-	_, err = fmt.Fprintf(out, "realm: %s\n\n"+
-		"Bootstrap Invitation code (valid until %s, single use; any earlier code for this Realm no longer works):\n\n"+
+	tel.Logger.InfoContext(ctx, strings.ToLower(kind)+" Invitation issued", "realm", issued.RealmID.String(),
+		"expires_at", issued.ExpiresAt)
+
+	_, err = fmt.Fprintf(stdout(opts), "realm: %s\n\n"+
+		"%s Invitation code (valid until %s, single use; any earlier code for this Realm no longer works):\n\n"+
 		"    %s\n\n"+
-		"Sign in, then redeem it with POST /registrations (or POST /redemptions, if you already use another Realm),\n"+
-		"naming the Realm, to become its first Operator. Keep the Realm's ID: recovering the Realm needs it.\n",
-		issued.RealmID, issued.ExpiresAt.UTC().Format(time.RFC3339), issued.Code)
+		"Sign in, then redeem it with POST /registrations (or POST /redemptions, if you already use a Realm),\n%s\n",
+		issued.RealmID, kind, issued.ExpiresAt.UTC().Format(time.RFC3339), issued.Code, use)
 	if err != nil {
-		return fmt.Errorf("print bootstrap code: %w", err)
+		return fmt.Errorf("print %s code: %w", strings.ToLower(kind), err)
 	}
 
 	return nil
+}
+
+// runRealms lists every Realm with its ID, name ("(unnamed)" until its
+// bootstrap code is redeemed) and creation time, so whoever runs the
+// deployment can find the ID bootstrap --realm needs. It only reads, in
+// instance scope (ADR-0030).
+func runRealms(ctx context.Context, cfg config.Config, opts Options) error {
+	pool, err := database.Open(ctx, cfg.DatabaseURL)
+	if err != nil {
+		return err //nolint:wrapcheck // already wrapped by database
+	}
+	defer pool.Close()
+
+	list, err := NewRealms(pool, time.Now).Registry(ctx)
+	if err != nil {
+		return fmt.Errorf("realms: %w", err)
+	}
+
+	w := tabwriter.NewWriter(stdout(opts), 0, 0, 2, ' ', 0)
+	_, _ = fmt.Fprintln(w, "ID\tNAME\tCREATED")
+
+	for _, realm := range list {
+		name := realm.Name
+		if name == "" {
+			name = "(unnamed)"
+		}
+
+		_, _ = fmt.Fprintf(w, "%s\t%s\t%s\n", realm.ID, name, realm.CreatedAt.UTC().Format(time.RFC3339))
+	}
+
+	if err := w.Flush(); err != nil {
+		return fmt.Errorf("print realms: %w", err)
+	}
+
+	return nil
+}
+
+func stdout(opts Options) io.Writer {
+	if opts.Stdout == nil {
+		return os.Stdout
+	}
+
+	return opts.Stdout
 }
 
 // ErrInvalidRealmArgument is returned for bootstrap arguments other than

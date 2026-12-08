@@ -118,7 +118,8 @@ type (
 
 	// IssueInvitation issues a Realm-level Invitation to the Realm of the
 	// command's transaction, or reissues it with a new code and expiry while
-	// it is unredeemed.
+	// it is unredeemed. A recovery Invitation is reissued even once
+	// redeemed.
 	IssueInvitation struct {
 		Kind      Kind
 		CodeHash  CodeHash
@@ -211,7 +212,10 @@ var Invitation = decider.Decider[InvitationState, InvitationCommand, InvitationE
 func decideInvitation(s InvitationState, c InvitationCommand) ([]InvitationEvent, error) {
 	switch c := c.(type) {
 	case IssueInvitation:
-		if s.Redeemed() {
+		// A Realm's recovery Invitation is one stream that is issued again
+		// whenever the Realm needs recovering, even after it was redeemed
+		// (ADR-0030). A bootstrap one is redeemed once and for all.
+		if s.Redeemed() && s.Kind != KindRecovery {
 			return nil, ErrInvitationAlreadyRedeemed
 		}
 
@@ -277,7 +281,10 @@ func evolveInvitation(s InvitationState, e decider.Envelope[InvitationEvent]) In
 			s.IssuedBy, s.IssuedAt = e.ActorID, e.Time
 		}
 	case InvitationReissued:
+		// A reissued recovery Invitation is unredeemed again, with its new
+		// code.
 		s.CodeHash, s.ExpiresAt = ev.CodeHash, ev.ExpiresAt
+		s.RedeemedBy, s.RedeemedAt = sharedkernel.NilID, time.Time{}
 	case InvitationRedeemed:
 		s.RedeemedBy, s.RedeemedAt = ev.UserID, e.Time
 	case InvitationRevoked:

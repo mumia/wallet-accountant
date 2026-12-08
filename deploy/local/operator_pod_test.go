@@ -1,5 +1,5 @@
 // Package localtest checks deploy/local/operator-pod.sh, which runs the
-// operator run modes (bootstrap, rebuild) as one-off pods: in the local
+// operator run modes (bootstrap, realms, rebuild) as one-off pods: in the local
 // cluster (make local-bootstrap) and in production (make prod-bootstrap).
 // helm and kubectl are stand-ins that record their arguments, so no cluster
 // or registry is contacted.
@@ -159,9 +159,23 @@ func TestBootstrapForARealmRendersItsID(t *testing.T) {
 		t.Errorf("a bootstrap without REALM names a Realm: %s", template)
 	}
 
-	if res := runOperatorPod(t, "rebuild", append(local, "REALM="+realm)...); res.err == nil {
-		t.Error("rebuild with REALM succeeded, want it refused")
+	for _, mode := range []string{"rebuild", "realms"} {
+		if res := runOperatorPod(t, mode, append(local, "REALM="+realm)...); res.err == nil {
+			t.Errorf("%s with REALM succeeded, want it refused", mode)
+		}
 	}
+}
+
+// realms lists the Realms (ADR-0030) in a pod of its own.
+func TestRealmsRunsItsOwnPod(t *testing.T) {
+	calls := operatorPod(t, "realms", local...)
+
+	template := call(t, calls, "helm template ")
+	if !strings.Contains(template, "--set operatorPod.mode=realms") || strings.Contains(template, "operatorPod.realm") {
+		t.Errorf("template call does not render the realms pod alone: %s", template)
+	}
+	call(t, calls, "kubectl --context k3d-wallet-accountant -n wallet-accountant run wallet-accountant-realms --restart=Never")
+	call(t, calls, "kubectl --context k3d-wallet-accountant -n wallet-accountant logs wallet-accountant-realms")
 }
 
 // The pod runs detached and its log is read once it has finished: attaching

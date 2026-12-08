@@ -298,7 +298,8 @@ type Handler interface {
 	//  - a bootstrap Invitation also makes them the Realm's first Operator, and needs `realm_name`, which
 	//    names the Realm. Without it the answer is 422 `/problems/realm-name-required` and the code stays
 	//    unused;
-	//  - a recovery Invitation also makes them an Operator of the Realm;
+	//  - a recovery Invitation also makes them an Operator of the Realm, demoting nobody, and tells every
+	//    Operator (`OPERATOR_PROMOTED` with no `promoted_by`);
 	//  - an Invitation to a Household also makes them a member of that Household (ADR-0025);
 	//  - an Invitation to the Realm admits them only.
 	//
@@ -309,7 +310,8 @@ type Handler interface {
 	// `/problems/invalid-invitation`, one generic problem, so codes can't be probed. A User who is already
 	// a member of the Household gets 409 `/problems/already-a-member`, and the code stays unused. A User
 	// already admitted to the Realm of an Invitation to the Realm alone gets 409
-	// `/problems/already-admitted`, and the code stays unused too. An Unregistered caller gets 403
+	// `/problems/already-admitted`, and an Operator of the Realm of its recovery Invitation 409
+	// `/problems/already-operator`; either code stays unused too. An Unregistered caller gets 403
 	// `/problems/registration-required`, and redeems the code with `createRegistration` instead.
 	//
 	// It replaces `createMembership` (`POST /memberships`).
@@ -325,7 +327,8 @@ type Handler interface {
 	//  - a bootstrap Invitation also makes them the Realm's first Operator, and needs `realm_name`, which
 	//    names the Realm. Without it the answer is 422 `/problems/realm-name-required` and the code stays
 	//    unused;
-	//  - a recovery Invitation also makes them an Operator of the Realm;
+	//  - a recovery Invitation also makes them an Operator of the Realm, demoting nobody, and tells every
+	//    Operator (`OPERATOR_PROMOTED` with no `promoted_by`);
 	//  - an Invitation to a Household also makes them a member of that Household, in the same step
 	//    (ADR-0025);
 	//  - an Invitation to the Realm admits them only.

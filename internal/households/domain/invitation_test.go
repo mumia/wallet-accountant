@@ -257,3 +257,53 @@ func TestRedeemingARevokedInvitationIsRefusedLikeAWrongCode(t *testing.T) {
 		When(domain.RedeemInvitation{CodeHash: firstHash, UserID: user, At: issuedAt.Add(time.Hour)}).
 		ThenError(domain.ErrWrongInvitationCode)
 }
+
+func TestARedeemedRecoveryInvitationIsReissuedWithANewCode(t *testing.T) {
+	t.Parallel()
+
+	redeemer := sharedkernel.MustParseID("019a8b2c-0000-7000-8000-000000000003")
+	later := expiresAt.Add(time.Hour)
+
+	past := []domain.InvitationEvent{recoveryIssued(), domain.InvitationRedeemed{UserID: redeemer}}
+
+	decidertest.Given(t, domain.Invitation, past...).
+		When(domain.IssueInvitation{
+			Kind:      domain.KindRecovery,
+			CodeHash:  domain.HashCode("second-code"),
+			ExpiresAt: later,
+			IssuedBy:  domain.IssuedByOperator,
+		}).
+		Then(domain.InvitationReissued{
+			CodeHash:  domain.HashCode("second-code"),
+			ExpiresAt: later,
+			IssuedBy:  domain.IssuedByOperator,
+		})
+}
+
+func TestAReissuedRecoveryInvitationCanBeRedeemedAgain(t *testing.T) {
+	t.Parallel()
+
+	first := sharedkernel.MustParseID("019a8b2c-0000-7000-8000-000000000003")
+	second := sharedkernel.MustParseID("019a8b2c-0000-7000-8000-000000000004")
+	secondHash := domain.HashCode("second-code")
+	later := expiresAt.Add(time.Hour)
+
+	past := []domain.InvitationEvent{
+		recoveryIssued(),
+		domain.InvitationRedeemed{UserID: first},
+		domain.InvitationReissued{CodeHash: secondHash, ExpiresAt: later, IssuedBy: domain.IssuedByOperator},
+	}
+
+	decidertest.Given(t, domain.Invitation, past...).
+		When(domain.RedeemInvitation{CodeHash: secondHash, UserID: second, At: later.Add(-time.Minute)}).
+		Then(domain.InvitationRedeemed{UserID: second})
+}
+
+func recoveryIssued() domain.InvitationEvent {
+	return domain.InvitationIssued{
+		Kind:      domain.KindRecovery,
+		CodeHash:  firstHash,
+		ExpiresAt: expiresAt,
+		IssuedBy:  domain.IssuedByOperator,
+	}
+}

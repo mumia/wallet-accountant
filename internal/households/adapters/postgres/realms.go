@@ -222,6 +222,28 @@ func (RealmLookups) AllRealms(ctx context.Context, tx *eventstore.Tx) ([]uuid.UU
 	return ids, nil
 }
 
+// Registry implements app.RealmLookups. Realm IDs are UUIDv7, so ordering
+// by them is ordering by creation.
+func (RealmLookups) Registry(ctx context.Context, tx *eventstore.Tx) ([]app.RegisteredRealm, error) {
+	rows, err := tx.Query(ctx, `SELECT realm_id, COALESCE(name, ''), created_at FROM realms ORDER BY realm_id`)
+	if err != nil {
+		return nil, fmt.Errorf("list realm registry: %w", err)
+	}
+
+	list, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (app.RegisteredRealm, error) {
+		var realm app.RegisteredRealm
+		err := r.Scan(&realm.ID, &realm.Name, &realm.CreatedAt)
+		realm.CreatedAt = realm.CreatedAt.UTC()
+
+		return realm, err //nolint:wrapcheck // wrapped below
+	})
+	if err != nil {
+		return nil, fmt.Errorf("list realm registry: %w", err)
+	}
+
+	return list, nil
+}
+
 // IsAdmitted implements app.RealmLookups.
 func (RealmLookups) IsAdmitted(ctx context.Context, tx *eventstore.Tx, user uuid.UUID) (bool, error) {
 	var admitted bool

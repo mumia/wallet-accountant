@@ -125,12 +125,31 @@ for i in $(seq 24); do
 done
 [ "$status" = 1 ] || fail "the Invitation code is in these logs, or grep failed ($status): $found"
 
-step "make local-bootstrap REALM=<id> again: refused once redeemed"
-# ADR-0030 (ticket 07 of .scratch/realms turns this into a recovery code);
-# it also shows a failed run's exit code reaches make. The output is not
-# printed: were it to succeed, it would hold a code.
-if make_local -s local-bootstrap REALM="$realm" >/dev/null 2>&1; then
-	fail "make local-bootstrap REALM=$realm succeeded after the code was redeemed"
+step "make local-realms: the Realm, named"
+out=$(make_local -s local-realms) || fail "make local-realms failed"
+echo "$out" | grep -E "^$realm +Smoke test +[0-9]{4}-[0-9]{2}-[0-9]{2}T" >/dev/null ||
+	fail "make local-realms did not list $realm named Smoke test: $out"
+! $KUBECTL -n $NS get pod wallet-accountant-realms >/dev/null 2>&1 || fail "the realms pod was left behind"
+
+step "make local-bootstrap REALM=<id> again: a recovery code once redeemed"
+# ADR-0030: the Realm has an Operator, so bootstrap --realm issues its
+# recovery code. Redeeming it as that Operator changes nothing: 409, and the
+# code stays unused. The output is not printed: it holds a code.
+out=$(make_local -s local-bootstrap REALM="$realm") || fail "make local-bootstrap REALM=$realm failed"
+echo "$out" | grep -q "Recovery Invitation code" || fail "make local-bootstrap REALM=$realm printed no recovery code"
+recovery=$(echo "$out" | bootstrap_code)
+[ -n "$recovery" ] || fail "make local-bootstrap REALM=$realm printed no Invitation code"
+! $KUBECTL -n $NS get pod wallet-accountant-bootstrap >/dev/null 2>&1 || fail "the recovery bootstrap's pod was left behind"
+body=$(mktemp)
+status=$(api POST /api/redemptions "{\"invitation_code\":\"$recovery\"}")
+[ "$status" = 409 ] && jq -e '.type == "/problems/already-operator"' "$body" >/dev/null ||
+	fail "redeeming the recovery code as the Realm's Operator answered $status: $(cat "$body")"
+rm -f "$body"
+
+step "make local-bootstrap REALM=<unknown id>: refused"
+# A failed run's exit code reaches make.
+if make_local -s local-bootstrap REALM="$(uuidgen | tr 'A-Z' 'a-z')" >/dev/null 2>&1; then
+	fail "make local-bootstrap with an unknown Realm succeeded"
 fi
 ! $KUBECTL -n $NS get pod wallet-accountant-bootstrap >/dev/null 2>&1 || fail "the refused bootstrap's pod was left behind"
 
