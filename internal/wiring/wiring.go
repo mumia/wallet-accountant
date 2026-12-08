@@ -440,7 +440,10 @@ func bootstrapRealm(args []string) (uuid.UUID, error) {
 		return uuid.Nil, fmt.Errorf("%w: %v", ErrInvalidRealmArgument, args)
 	}
 
-	if *realm == "" {
+	given := false
+	flags.Visit(func(f *flag.Flag) { given = given || f.Name == "realm" })
+
+	if !given {
 		return uuid.Nil, nil
 	}
 

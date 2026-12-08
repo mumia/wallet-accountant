@@ -53,6 +53,13 @@ type RealmLookups interface {
 	// IsOperator reports whether the User is an Operator of the Realm the
 	// transaction is set to.
 	IsOperator(ctx context.Context, tx *eventstore.Tx, user uuid.UUID) (bool, error)
+	// LockAdmission locks the User's Admission to the Realm the
+	// transaction is set to, if they have one or had one, until the
+	// transaction ends, so that changes which check it and write elsewhere
+	// are serialized (consistency map: Revoke Admission). It is exclusive
+	// for revoking it and promoting its User, and shared for redeeming a
+	// code that leaves it as it is.
+	LockAdmission(ctx context.Context, tx *eventstore.Tx, user uuid.UUID, mode LockMode) error
 	// AdmittedTo returns the Realm the transaction is set to as the User
 	// sees it, with when they were admitted, if they have an Admission to
 	// it.
@@ -64,6 +71,16 @@ type RealmLookups interface {
 	// time. It runs in instance scope.
 	Registry(ctx context.Context, tx *eventstore.Tx) ([]RegisteredRealm, error)
 }
+
+// LockMode is how LockAdmission locks an Admission.
+type LockMode int
+
+// The modes of LockAdmission: shared locks only conflict with exclusive
+// ones.
+const (
+	LockShared LockMode = iota
+	LockExclusive
+)
 
 // RegisteredRealm is a Realm as the realms run mode lists it, from the
 // instance-scope registry.
@@ -182,6 +199,8 @@ func (r *Realms) List(ctx context.Context, id authn.Identity) ([]Realm, error) {
 	var admitted []AdmittedRealm
 
 	err := r.store.InTx(ctx, eventstore.Scope{}, func(ctx context.Context, tx *eventstore.Tx) error {
+		admitted = nil // a retried attempt starts afresh
+
 		user, ok, err := r.users.UserByIdentity(ctx, tx, id)
 		if err != nil {
 			return err //nolint:wrapcheck // the adapter's error
@@ -316,6 +335,11 @@ func (r *Realms) Admissions(ctx context.Context, id authn.Identity) ([]Admission
 // records nothing.
 func (r *Realms) Promote(ctx context.Context, id authn.Identity, user uuid.UUID) error {
 	err := r.access().asOperator(ctx, id, func(ctx context.Context, tx *eventstore.Tx, realm, operator uuid.UUID) error {
+		// Serialized with a revocation, which checks the Realm's Operators.
+		if err := r.lookups.LockAdmission(ctx, tx, user, LockExclusive); err != nil {
+			return err //nolint:wrapcheck // the adapter's error
+		}
+
 		admitted, err := r.lookups.IsAdmitted(ctx, tx, user)
 		if err != nil {
 			return err //nolint:wrapcheck // the adapter's error

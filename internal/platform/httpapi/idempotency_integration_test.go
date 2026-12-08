@@ -210,3 +210,78 @@ func TestAResponseUnderAHouseholdsPathIsStoredInItsScope(t *testing.T) {
 			inHousehold, withKey)
 	}
 }
+
+// The response to a POST under a Realm's path and no Household's, such as
+// issuing a Realm Invitation, whose body holds its code, is stored in that
+// Realm's scope, never with the key in instance scope (ADR-0030). So is one
+// a handler names a Realm alone for with ResponseBelongsTo. Its replay is
+// read back from there.
+func TestAResponseUnderARealmsPathIsStoredInItsScope(t *testing.T) {
+	t.Parallel()
+
+	realm := uuid.New()
+
+	for name, tc := range map[string]struct {
+		path string
+		next func(runs *atomic.Int32) http.HandlerFunc
+	}{
+		"in the path": {
+			path: PathPrefix + "/realms/" + realm.String() + "/invitations",
+			next: created,
+		},
+		"named by the handler": {
+			path: PathPrefix + "/redemptions",
+			next: func(runs *atomic.Int32) http.HandlerFunc {
+				return func(w http.ResponseWriter, r *http.Request) {
+					ResponseBelongsTo(r.Context(), realm, uuid.Nil)
+					created(runs)(w, r)
+				}
+			},
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			var runs atomic.Int32
+
+			k := newKeyed(t, time.Hour, tc.next(&runs))
+			databasetest.SeedRealm(t, k.urls, realm)
+
+			if res, _ := k.postTo(t, tc.path); res.Code != http.StatusCreated {
+				t.Fatalf("first request = %d %s, want 201", res.Code, res.Body)
+			}
+
+			if res, _ := k.postTo(t, tc.path); res.Code != http.StatusCreated || res.Body.String() != `{"run":1}` {
+				t.Fatalf("replay = %d %s, want the stored response", res.Code, res.Body)
+			}
+
+			var inRealm, withKey int
+
+			err := pgx.BeginFunc(t.Context(), k.idem.pool, func(tx pgx.Tx) error {
+				if err := setScope(t.Context(), tx, responseScope{realm: realm}); err != nil {
+					return err
+				}
+
+				if err := tx.QueryRow(t.Context(), `SELECT count(*) FROM realm_idempotency_responses`).
+					Scan(&inRealm); err != nil {
+					return err
+				}
+
+				if err := setScope(t.Context(), tx, responseScope{}); err != nil {
+					return err
+				}
+
+				return tx.QueryRow(t.Context(), `SELECT count(*) FROM idempotency_keys
+					WHERE realm_id = $1 AND household_id IS NULL AND body IS NULL`, realm).Scan(&withKey)
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			if inRealm != 1 || withKey != 1 {
+				t.Errorf("responses in the Realm's scope = %d, keys naming it without a body = %d, want 1 and 1",
+					inRealm, withKey)
+			}
+		})
+	}
+}
