@@ -6,31 +6,8 @@ import (
 	"net/http"
 	"testing"
 
-	"github.com/google/uuid"
-
 	"github.com/mumia/wallet-accountant/internal/apitest"
 )
-
-// The Realms contract (ticket 01 of .scratch/realms) is wired before it is
-// built: every new operation answers 501 until its ticket lands. Each
-// ticket deletes its cases here.
-func TestRealmOperationsAnswerNotImplementedYet(t *testing.T) {
-	t.Parallel()
-	app := apitest.Start(t)
-	token := app.Register(t, "https://issuer.example", "alice")
-	base := apitest.RealmPath
-	anID := uuid.NewString()
-
-	for name, send := range map[string]func() *apitest.Response{
-		"revokeAdmission (06)": func() *apitest.Response {
-			return app.Do(t, http.MethodDelete, base+"/admissions/"+anID, token, nil)
-		},
-	} {
-		t.Run(name, func(t *testing.T) {
-			send().AssertProblem(t, http.StatusNotImplemented, "/problems/not-implemented")
-		})
-	}
-}
 
 // createRedemption replaces createMembership: POST /memberships is gone.
 func TestJoiningThroughMembershipsIsGone(t *testing.T) {

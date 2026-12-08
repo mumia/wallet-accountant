@@ -79,7 +79,7 @@ func (a *App) found(t testing.TB, realm Realm) {
 		return
 	}
 
-	founder := a.TokenFor("https://founder.example", realm.ID.String())
+	founder := a.Founder(realm)
 	res := a.Post(t, "/api/registrations", founder,
 		map[string]string{"invitation_code": code, "display_name": "Founder", "realm_name": "Realm"})
 
@@ -173,28 +173,11 @@ func (a *App) RegisterWithoutDisplayName(t testing.TB, issuer, subject string) s
 	return token
 }
 
-// RemoveFromEveryRealm deletes every Admission of the identity's User
-// behind the app's back, as wa_owner, leaving the User: a stand-in for
-// revoking them (ticket 06 of .scratch/realms), for tests of a User who is
-// Unregistered again.
-func (a *App) RemoveFromEveryRealm(t testing.TB, issuer, subject string) {
-	t.Helper()
-
-	conn, err := pgx.Connect(t.Context(), a.ownerURL)
-	if err != nil {
-		t.Fatalf("connect as owner: %v", err)
-	}
-	defer conn.Close(context.WithoutCancel(t.Context()))
-
-	// The Admissions' streams go too: until revoking exists, granting
-	// again starts them afresh.
-	_, err = conn.Exec(t.Context(), `WITH u AS (
-		    SELECT user_id FROM user_identities WHERE oidc_issuer = $1 AND oidc_subject = $2),
-		  a AS (DELETE FROM admissions WHERE user_id = (SELECT user_id FROM u) RETURNING id)
-		DELETE FROM event_store WHERE subject IN (SELECT id FROM a)`, issuer, subject)
-	if err != nil {
-		t.Fatalf("remove from every realm: %v", err)
-	}
+// Founder returns a bearer token for the founder of a Realm the harness
+// founded itself (RealmID's, or one of NewRealm's once an Invitation to it
+// was seeded): its first Operator.
+func (a *App) Founder(realm Realm) string {
+	return a.TokenFor("https://founder.example", realm.ID.String())
 }
 
 // Bootstrap is what the bootstrap run mode printed: the Realm and its code.

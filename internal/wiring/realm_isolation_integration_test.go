@@ -66,23 +66,12 @@ func TestEveryOperationUnderAnotherRealmIsNotFound(t *testing.T) {
 		for _, c := range cases {
 			res := req.send(t, app, c.token, c.realm, c.household)
 
-			want := http.StatusNotFound
-			if pendingOperations[req.operation] {
-				want = http.StatusNotImplemented
-			}
-
-			if res.Status != want {
-				t.Errorf("%s %s (%s) for %s: status %d, want %d; body: %s",
-					req.Method, req.URL, req.operation, c.who, res.Status, want, res.Body)
+			if res.Status != http.StatusNotFound {
+				t.Errorf("%s %s (%s) for %s: status %d, want 404; body: %s",
+					req.Method, req.URL, req.operation, c.who, res.Status, res.Body)
 			}
 		}
 	}
-}
-
-// pendingOperations answer 501 until their ticket of .scratch/realms lands;
-// each ticket removes its own.
-var pendingOperations = map[string]bool{
-	"revokeAdmission": true,
 }
 
 func createHousehold(t *testing.T, app *apitest.App, realm apitest.Realm, token string) string {

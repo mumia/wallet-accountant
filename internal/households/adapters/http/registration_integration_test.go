@@ -437,7 +437,9 @@ func TestAUserWithNoAdmissionIsUnregisteredAndCanRegisterAgain(t *testing.T) {
 	var before me
 	app.Get(t, "/api/me", ana).AssertJSON(t, http.StatusOK, &before)
 
-	app.RemoveFromEveryRealm(t, "https://issuer.example", "ana")
+	// Ana is admitted to the default Realm only, whose founder revokes it.
+	app.Do(t, http.MethodDelete, apitest.RealmPath+"/admissions/"+before.UserID, app.Founder(app.DefaultRealm()), nil).
+		AssertStatus(t, http.StatusNoContent)
 
 	app.Get(t, "/api/me", ana).AssertProblem(t, http.StatusForbidden, "/problems/registration-required")
 	app.Get(t, apitest.RealmPath+"/households", ana).AssertProblem(t, http.StatusForbidden, "/problems/registration-required")

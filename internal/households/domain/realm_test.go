@@ -209,6 +209,47 @@ func TestGrantingAnAdmissionTwiceIsRefused(t *testing.T) {
 		ThenError(domain.ErrAlreadyAdmitted)
 }
 
+func TestRevokingAnAdmission(t *testing.T) {
+	t.Parallel()
+
+	givenAdmission(t, domain.AdmissionGranted{UserID: ana}).
+		When(domain.RevokeAdmission{}).
+		Then(domain.AdmissionRevoked{UserID: ana})
+}
+
+func TestRevokingAnAdmissionTwiceIsRefused(t *testing.T) {
+	t.Parallel()
+
+	givenAdmission(t, domain.AdmissionGranted{UserID: ana}, domain.AdmissionRevoked{UserID: ana}).
+		When(domain.RevokeAdmission{}).
+		ThenError(domain.ErrNotAdmitted)
+}
+
+func TestRevokingAnAdmissionThatWasNeverGrantedIsRefused(t *testing.T) {
+	t.Parallel()
+
+	givenAdmission(t).When(domain.RevokeAdmission{}).ThenError(domain.ErrNotAdmitted)
+}
+
+// An Operator must be demoted before their Admission can be revoked
+// (ADR-0030).
+func TestAnOperatorsAdmissionIsNotRevoked(t *testing.T) {
+	t.Parallel()
+
+	givenAdmission(t, domain.AdmissionGranted{UserID: ana}).
+		When(domain.RevokeAdmission{Operator: true}).
+		ThenError(domain.ErrOperatorAdmission)
+}
+
+// A revoked Admission is granted again by redeeming a new code.
+func TestARevokedAdmissionCanBeGrantedAgain(t *testing.T) {
+	t.Parallel()
+
+	givenAdmission(t, domain.AdmissionGranted{UserID: ana}, domain.AdmissionRevoked{UserID: ana}).
+		When(domain.GrantAdmission{UserID: ana}).
+		Then(domain.AdmissionGranted{UserID: ana})
+}
+
 func givenRealm(t *testing.T, past ...domain.RealmEvent,
 ) *decidertest.Scenario[domain.RealmState, domain.RealmCommand, domain.RealmEvent] {
 	t.Helper()

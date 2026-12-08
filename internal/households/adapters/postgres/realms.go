@@ -140,7 +140,9 @@ func (RealmFolds) Save(ctx context.Context, tx *eventstore.Tx, id uuid.UUID, f e
 	return nil
 }
 
-// AdmissionFolds stores Admission folds in their Realm's scope.
+// AdmissionFolds stores Admission folds in their Realm's scope. A revoked
+// Admission keeps its row, with revoked_at set, so that granting it again
+// continues its stream; every lookup of who is admitted leaves it out.
 type AdmissionFolds struct{}
 
 var _ eventstore.FoldStore[domain.AdmissionState] = AdmissionFolds{}
@@ -151,9 +153,11 @@ func (AdmissionFolds) Load(ctx context.Context, tx *eventstore.Tx, id uuid.UUID,
 ) (eventstore.Fold[domain.AdmissionState], bool, error) {
 	var f eventstore.Fold[domain.AdmissionState]
 
-	err := tx.QueryRow(ctx, `SELECT user_id, granted_at, version, schema_version FROM admissions
+	var revokedAt *time.Time
+
+	err := tx.QueryRow(ctx, `SELECT user_id, granted_at, revoked_at, version, schema_version FROM admissions
 		WHERE realm_id = $1 AND id = $2`, tx.RealmID(), id).
-		Scan(&f.State.UserID, &f.State.GrantedAt, &f.Version, &f.SchemaVersion)
+		Scan(&f.State.UserID, &f.State.GrantedAt, &revokedAt, &f.Version, &f.SchemaVersion)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return eventstore.Fold[domain.AdmissionState]{}, false, nil
 	}
@@ -162,7 +166,10 @@ func (AdmissionFolds) Load(ctx context.Context, tx *eventstore.Tx, id uuid.UUID,
 		return eventstore.Fold[domain.AdmissionState]{}, false, fmt.Errorf("load admission: %w", err)
 	}
 
-	f.State.Granted, f.State.GrantedAt = true, f.State.GrantedAt.UTC()
+	f.State.Granted, f.State.GrantedAt = revokedAt == nil, f.State.GrantedAt.UTC()
+	if revokedAt != nil {
+		f.State.RevokedAt = revokedAt.UTC()
+	}
 
 	return f, true, nil
 }
@@ -179,14 +186,19 @@ func (AdmissionFolds) Save(ctx context.Context, tx *eventstore.Tx, id uuid.UUID,
 
 	s := f.State
 
-	args := []any{realm, id, s.UserID, s.GrantedAt, f.Version, f.SchemaVersion}
-	q := `INSERT INTO admissions (realm_id, id, user_id, granted_at, version, schema_version)
-	      VALUES ($1, $2, $3, $4, $5, $6) ON CONFLICT (id) DO NOTHING`
+	var revokedAt *time.Time
+	if !s.Granted {
+		revokedAt = &s.RevokedAt
+	}
+
+	args := []any{realm, id, s.UserID, s.GrantedAt, revokedAt, f.Version, f.SchemaVersion}
+	q := `INSERT INTO admissions (realm_id, id, user_id, granted_at, revoked_at, version, schema_version)
+	      VALUES ($1, $2, $3, $4, $5, $6, $7) ON CONFLICT (id) DO NOTHING`
 
 	if expected != 0 {
 		args = append(args, expected)
-		q = `UPDATE admissions SET user_id = $3, granted_at = $4, version = $5, schema_version = $6
-		     WHERE realm_id = $1 AND id = $2 AND version = $7`
+		q = `UPDATE admissions SET user_id = $3, granted_at = $4, revoked_at = $5, version = $6, schema_version = $7
+		     WHERE realm_id = $1 AND id = $2 AND version = $8`
 	}
 
 	tag, err := tx.Exec(ctx, q, args...)
@@ -226,7 +238,8 @@ func (RealmLookups) AllRealms(ctx context.Context, tx *eventstore.Tx) ([]uuid.UU
 func (RealmLookups) IsAdmitted(ctx context.Context, tx *eventstore.Tx, user uuid.UUID) (bool, error) {
 	var admitted bool
 
-	err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM admissions WHERE realm_id = $1 AND user_id = $2)`,
+	err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM admissions
+		WHERE realm_id = $1 AND user_id = $2 AND revoked_at IS NULL)`,
 		tx.RealmID(), user).Scan(&admitted)
 	if err != nil {
 		return false, fmt.Errorf("check admission: %w", err)
@@ -258,7 +271,7 @@ func (RealmLookups) AdmittedTo(ctx context.Context, tx *eventstore.Tx, user uuid
 	err := tx.QueryRow(ctx, `SELECT r.realm_id, r.name, a.granted_at,
 			EXISTS (SELECT 1 FROM operators o WHERE o.realm_id = a.realm_id AND o.user_id = a.user_id)
 		FROM admissions a JOIN realm_folds r ON r.realm_id = a.realm_id
-		WHERE a.realm_id = $1 AND a.user_id = $2`, tx.RealmID(), user).
+		WHERE a.realm_id = $1 AND a.user_id = $2 AND a.revoked_at IS NULL`, tx.RealmID(), user).
 		Scan(&got.ID, &name, &got.AdmittedAt, &got.IsOperator)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return app.AdmittedRealm{}, false, nil
@@ -282,7 +295,8 @@ func (RealmLookups) AdmittedTo(ctx context.Context, tx *eventstore.Tx, user uuid
 func (RealmLookups) Admissions(ctx context.Context, tx *eventstore.Tx) ([]app.Admission, error) {
 	rows, err := tx.Query(ctx, `SELECT a.user_id, a.granted_at,
 			EXISTS (SELECT 1 FROM operators o WHERE o.realm_id = a.realm_id AND o.user_id = a.user_id)
-		FROM admissions a WHERE a.realm_id = $1 ORDER BY a.granted_at, a.user_id`, tx.RealmID())
+		FROM admissions a WHERE a.realm_id = $1 AND a.revoked_at IS NULL
+		ORDER BY a.granted_at, a.user_id`, tx.RealmID())
 	if err != nil {
 		return nil, fmt.Errorf("list admissions: %w", err)
 	}

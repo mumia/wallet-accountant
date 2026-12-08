@@ -101,26 +101,39 @@ func AdmissionID(realm, user uuid.UUID) uuid.UUID {
 
 // Realms creates Realms and issues their bootstrap Invitations, for the
 // bootstrap run mode, and lists, reads and renames them for their Users,
-// lists their Admissions, and promotes and demotes their Operators, raising
-// Realm Notifications (ADR-0030).
+// lists and revokes their Admissions, and promotes and demotes their
+// Operators, raising Realm Notifications (ADR-0030).
 type Realms struct {
 	store         *eventstore.Store
 	realms        RealmAggregate
 	invitations   InvitationAggregate
 	notifications NotificationAggregate
+	admissions    AdmissionAggregate
+	households    HouseholdAggregate
 	users         Lookups
 	lookups       RealmLookups
+	memberships   HouseholdLookups
 	now           func() time.Time
+}
+
+// RealmAggregates are the aggregates the Realms service changes besides
+// the Realm: revoking an Admission removes its User from their Households.
+type RealmAggregates struct {
+	Invitations   InvitationAggregate
+	Notifications NotificationAggregate
+	Admissions    AdmissionAggregate
+	Households    HouseholdAggregate
 }
 
 // NewRealms returns the Realms service. now is the clock bootstrap codes
 // expire by.
-func NewRealms(store *eventstore.Store, realms RealmAggregate, invitations InvitationAggregate,
-	notifications NotificationAggregate, users Lookups, lookups RealmLookups, now func() time.Time,
+func NewRealms(store *eventstore.Store, realms RealmAggregate, aggs RealmAggregates, users Lookups,
+	lookups RealmLookups, memberships HouseholdLookups, now func() time.Time,
 ) *Realms {
 	return &Realms{
-		store: store, realms: realms, invitations: invitations, notifications: notifications, users: users,
-		lookups: lookups, now: now,
+		store: store, realms: realms, invitations: aggs.Invitations, notifications: aggs.Notifications,
+		admissions: aggs.Admissions, households: aggs.Households, users: users, lookups: lookups,
+		memberships: memberships, now: now,
 	}
 }
 

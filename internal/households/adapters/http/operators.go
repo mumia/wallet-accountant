@@ -86,6 +86,40 @@ func (h *Handler) DemoteOperator(ctx context.Context, params oas.DemoteOperatorP
 	return &oas.DemoteOperatorNoContent{}, nil
 }
 
+// RevokeAdmission implements revokeAdmission.
+func (h *Handler) RevokeAdmission(ctx context.Context, params oas.RevokeAdmissionParams) (oas.RevokeAdmissionRes, error) {
+	id, ok := authn.IdentityFrom(ctx)
+	if !ok {
+		return nil, errNoIdentity
+	}
+
+	err := h.realms.Revoke(ctx, id, params.UserID)
+
+	var last *app.LastMemberError
+
+	switch {
+	case realmNotVisible(err), errors.Is(err, app.ErrNotAdmitted):
+		return new(oas.RevokeAdmissionNotFound(httpapi.NotFoundProblem())), nil
+	case errors.Is(err, app.ErrOperatorRequired):
+		return new(oas.RevokeAdmissionForbidden(operatorRequired())), nil
+	case errors.Is(err, app.ErrOperatorAdmission):
+		return new(oas.RevokeAdmissionConflict(httpapi.Problem(http.StatusConflict, OperatorAdmissionType,
+			"Operator's Admission", "An Operator's Admission can't be revoked: demote them first."))), nil
+	case errors.As(err, &last):
+		return new(oas.RevokeAdmissionConflict(httpapi.Problem(http.StatusConflict, LastMemberType, "Last member",
+			fmt.Sprintf("The User is the last member of the Household %q (%s): "+
+				"nothing was revoked, so it isn't left without members.", last.Name, last.HouseholdID)))), nil
+	case err != nil:
+		return nil, fmt.Errorf("revoke admission: %w", err)
+	}
+
+	return &oas.RevokeAdmissionNoContent{}, nil
+}
+
+// OperatorAdmissionType is for revoking an Operator's Admission, which
+// waits until they are demoted (ADR-0030).
+const OperatorAdmissionType = "/problems/operator-admission"
+
 // LastOperatorType is for demoting the Realm's last Operator: a Realm
 // always has one (ADR-0030).
 const LastOperatorType = "/problems/last-operator"
