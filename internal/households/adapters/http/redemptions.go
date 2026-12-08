@@ -18,6 +18,10 @@ import (
 // already belongs to.
 const AlreadyAMemberType = "/problems/already-a-member"
 
+// AlreadyAdmittedType is for redeeming an Invitation to a Realm alone that
+// the User is already admitted to.
+const AlreadyAdmittedType = "/problems/already-admitted"
+
 // CreateRedemption implements createRedemption: redeeming an Invitation of
 // any kind as a User.
 func (h *Handler) CreateRedemption(ctx context.Context, req *oas.RedemptionCreation, _ oas.CreateRedemptionParams,
@@ -37,6 +41,11 @@ func (h *Handler) CreateRedemption(ctx context.Context, req *oas.RedemptionCreat
 	case errors.Is(err, app.ErrAlreadyAMember):
 		p := httpapi.Problem(http.StatusConflict, AlreadyAMemberType, "Already a member",
 			"You are already a member of this Household. The Invitation code is still unused.")
+
+		return new(oas.CreateRedemptionConflict(p)), nil
+	case errors.Is(err, app.ErrAlreadyAdmitted):
+		p := httpapi.Problem(http.StatusConflict, AlreadyAdmittedType, "Already admitted",
+			"You are already admitted to this Realm. The Invitation code is still unused.")
 
 		return new(oas.CreateRedemptionConflict(p)), nil
 	case errors.Is(err, app.ErrRealmNameRequired):

@@ -84,8 +84,7 @@ func TestEveryOperationUnderAnotherRealmIsNotFound(t *testing.T) {
 var pendingOperations = map[string]bool{
 	"listAdmissions": true, "revokeAdmission": true,
 	"promoteOperator": true, "demoteOperator": true, "listRealmNotifications": true,
-	"markRealmNotificationRead": true, "createRealmInvitation": true, "listRealmInvitations": true,
-	"revokeRealmInvitation": true,
+	"markRealmNotificationRead": true,
 }
 
 func createHousehold(t *testing.T, app *apitest.App, realm apitest.Realm, token string) string {

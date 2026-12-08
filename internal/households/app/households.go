@@ -228,7 +228,11 @@ func (h *Households) InEachHousehold(ctx context.Context,
 func (h *Households) inRealm(ctx context.Context, id authn.Identity,
 	fn func(ctx context.Context, tx *eventstore.Tx, realm, user uuid.UUID) error,
 ) error {
-	return realmAccess{store: h.store, users: h.users, realms: h.realms}.inRealm(ctx, id, fn)
+	return h.access().inRealm(ctx, id, fn)
+}
+
+func (h *Households) access() realmAccess {
+	return realmAccess{store: h.store, users: h.users, realms: h.realms}
 }
 
 // Create creates a Household in the Realm the request names, with the

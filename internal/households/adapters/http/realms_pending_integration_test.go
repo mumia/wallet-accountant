@@ -34,15 +34,6 @@ func TestRealmOperationsAnswerNotImplementedYet(t *testing.T) {
 		"markRealmNotificationRead (04)": func() *apitest.Response {
 			return app.Post(t, base+"/notifications/"+anID+"/read", token, nil)
 		},
-		"createRealmInvitation (05)": func() *apitest.Response {
-			return app.Post(t, base+"/invitations", token, nil)
-		},
-		"listRealmInvitations (05)": func() *apitest.Response {
-			return app.Get(t, base+"/invitations", token)
-		},
-		"revokeRealmInvitation (05)": func() *apitest.Response {
-			return app.Do(t, http.MethodDelete, base+"/invitations/"+anID, token, nil)
-		},
 		"listAdmissions (04)": func() *apitest.Response {
 			return app.Get(t, base+"/admissions", token)
 		},

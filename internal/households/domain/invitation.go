@@ -98,9 +98,10 @@ type InvitationState struct {
 	// from its issue's envelope; sharedkernel.NilID for a Realm-level
 	// Invitation such as the bootstrap one.
 	HouseholdID sharedkernel.ID
-	// IssuedBy and IssuedAt are the member who issued an Invitation to a
-	// Household, and when, from its issue's envelope. They are kept only
-	// for an Invitation to a Household.
+	// IssuedBy and IssuedAt are the User who issued the Invitation, and
+	// when, from its issue's envelope: the Member who issued an Invitation
+	// to a Household, or the Operator who issued one to the Realm alone.
+	// They are kept only for those two kinds.
 	IssuedBy sharedkernel.ID
 	IssuedAt time.Time
 }
@@ -135,6 +136,16 @@ type IssueHouseholdInvitation struct {
 	At       time.Time
 }
 
+// IssueRealmInvitation issues an Invitation to the Realm alone, of the
+// command's transaction, as the Operator who is its actor (ADR-0030). Its
+// kind is realm and its code expires CodeLifetime after At, the command's
+// timestamp. Like an Invitation to a Household, each issue is a new
+// stream, never a reissue.
+type IssueRealmInvitation struct {
+	CodeHash CodeHash
+	At       time.Time
+}
+
 // RedeemInvitation redeems the Invitation for a new User. At is the
 // command's timestamp, which judges expiry, so no expiry event is needed.
 type RedeemInvitation struct {
@@ -150,6 +161,7 @@ type RevokeInvitation struct{}
 
 func (IssueInvitation) isInvitationCommand()          {}
 func (IssueHouseholdInvitation) isInvitationCommand() {}
+func (IssueRealmInvitation) isInvitationCommand()     {}
 func (RedeemInvitation) isInvitationCommand()         {}
 func (RevokeInvitation) isInvitationCommand()         {}
 
@@ -214,6 +226,12 @@ func decideInvitation(s InvitationState, c InvitationCommand) ([]InvitationEvent
 		}
 
 		return []InvitationEvent{InvitationIssued{Kind: KindHousehold, CodeHash: c.CodeHash, ExpiresAt: c.At.Add(CodeLifetime)}}, nil
+	case IssueRealmInvitation:
+		if s.Issued {
+			return nil, ErrInvitationAlreadyIssued
+		}
+
+		return []InvitationEvent{InvitationIssued{Kind: KindRealm, CodeHash: c.CodeHash, ExpiresAt: c.At.Add(CodeLifetime)}}, nil
 	case RedeemInvitation:
 		switch {
 		case !s.Issued:
@@ -251,8 +269,12 @@ func evolveInvitation(s InvitationState, e decider.Envelope[InvitationEvent]) In
 		s.Issued, s.Kind, s.CodeHash, s.ExpiresAt = true, ev.Kind, ev.CodeHash, ev.ExpiresAt
 		s.RealmID = e.RealmID
 
-		if e.HouseholdID != sharedkernel.NilID {
-			s.HouseholdID, s.IssuedBy, s.IssuedAt = e.HouseholdID, e.ActorID, e.Time
+		s.HouseholdID = e.HouseholdID
+
+		// A User issued it: a Member, or an Operator to the Realm alone,
+		// not the operator run mode.
+		if ev.IssuedBy != IssuedByOperator && (ev.Kind == KindHousehold || ev.Kind == KindRealm) {
+			s.IssuedBy, s.IssuedAt = e.ActorID, e.Time
 		}
 	case InvitationReissued:
 		s.CodeHash, s.ExpiresAt = ev.CodeHash, ev.ExpiresAt

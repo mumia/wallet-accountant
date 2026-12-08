@@ -31,6 +31,10 @@ var (
 	// Invitation without naming its Realm. Nothing is recorded, so the code
 	// stays unused.
 	ErrRealmNameRequired = errors.New("redeeming a bootstrap invitation names the realm")
+	// ErrAlreadyAdmitted is returned for redeeming an Invitation to a Realm
+	// alone that the User is already admitted to. Nothing is recorded, so
+	// the code stays unused.
+	ErrAlreadyAdmitted = errors.New("already admitted to the realm")
 	// ErrInvalidRealm is returned for a Realm name the domain refuses: one
 	// of only spaces.
 	ErrInvalidRealm = errors.New("invalid realm")
@@ -266,7 +270,9 @@ func (u *Users) Redeem(ctx context.Context, id authn.Identity, code, realmName s
 // instance-level events recorded. In the code's Realm it checks that a
 // Realm-level code can be redeemed before recording anything, grants the
 // Admission if the User has none, names the Realm and promotes the redeemer
-// for a bootstrap code, and marks the Invitation redeemed. An Invitation to
+// for a bootstrap code, and marks the Invitation redeemed. A code to the
+// Realm alone gets ErrAlreadyAdmitted from a User already admitted to it,
+// and the transaction's rollback leaves it unused. An Invitation to
 // a Household is then redeemed in that Household's scope (ADR-0025).
 func (u *Users) redeem(ctx context.Context, tx *eventstore.Tx, user uuid.UUID, hash domain.CodeHash, code InvitationCode,
 	realmName string,
@@ -301,8 +307,14 @@ func (u *Users) redeem(ctx context.Context, tx *eventstore.Tx, user uuid.UUID, h
 		kind = fold.State.Kind
 	}
 
-	if err := u.admit(ctx, tx, code.RealmID, user); err != nil {
+	admitted, err := u.admit(ctx, tx, code.RealmID, user)
+	if err != nil {
 		return Redeemed{}, err
+	}
+
+	if kind == domain.KindRealm && !admitted {
+		// The code would do nothing: leave it for someone it admits.
+		return Redeemed{}, ErrAlreadyAdmitted
 	}
 
 	var redeemed Redeemed
@@ -343,22 +355,24 @@ func (u *Users) redeem(ctx context.Context, tx *eventstore.Tx, user uuid.UUID, h
 }
 
 // admit grants the User an Admission to the Realm the transaction is set
-// to, unless they have one.
-func (u *Users) admit(ctx context.Context, tx *eventstore.Tx, realm, user uuid.UUID) error {
+// to, unless they have one, and reports whether it granted one.
+func (u *Users) admit(ctx context.Context, tx *eventstore.Tx, realm, user uuid.UUID) (bool, error) {
 	id := AdmissionID(realm, user)
 
 	admission, _, err := u.aggs.Admissions.Folds.Load(ctx, tx, id)
 	if err != nil {
-		return err //nolint:wrapcheck // the adapter's error
+		return false, err //nolint:wrapcheck // the adapter's error
 	}
 
 	if admission.State.Granted {
-		return nil
+		return false, nil
 	}
 
-	_, err = u.aggs.Admissions.Execute(ctx, tx, id, domain.GrantAdmission{UserID: user})
+	if _, err := u.aggs.Admissions.Execute(ctx, tx, id, domain.GrantAdmission{UserID: user}); err != nil {
+		return false, err //nolint:wrapcheck // already wrapped by the runtime
+	}
 
-	return err //nolint:wrapcheck // already wrapped by the runtime
+	return true, nil
 }
 
 // found names the Realm the transaction is set to and makes the User, who
@@ -444,8 +458,10 @@ func admittedAnywhere(ctx context.Context, tx *eventstore.Tx, lookups RealmLooku
 }
 
 // IssueInvitation issues a new Invitation to the Realm alone, expiring at
-// expiresAt, as the operator. Operators issue them through the API with
-// ticket 05 of .scratch/realms; tests use this to admit several identities.
+// expiresAt, as the operator, with no issuing User, so it is never listed
+// among the Realm's open Invitations. Operators issue theirs through
+// Invitations.IssueToRealm; tests use this to admit several identities
+// without one.
 func (u *Users) IssueInvitation(ctx context.Context, realm uuid.UUID, expiresAt time.Time) (string, error) {
 	id, err := uuid.NewV7()
 	if err != nil {

@@ -90,7 +90,7 @@ func (a *App) found(t testing.TB, realm Realm) {
 
 // SeedInvitation issues an Invitation to RealmID's Realm alone, valid for
 // 24 hours, and returns its code. Tests use it to register several
-// identities, since Realm invitations can't be issued through the API yet.
+// identities without an Operator of the Realm issuing each one.
 func (a *App) SeedInvitation(t testing.TB) string {
 	t.Helper()
 

@@ -8,7 +8,6 @@ import (
 	"net/http"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/google/uuid"
 	"go.opentelemetry.io/otel/attribute"
@@ -101,13 +100,11 @@ func TestBootstrapCreatesARealmWhoseCodeMakesItsFirstOperator(t *testing.T) {
 	app.Post(t, "/api/redemptions", owner, map[string]string{"invitation_code": created.Code, "realm_name": "Again"}).
 		AssertProblem(t, http.StatusUnprocessableEntity, "/problems/invalid-invitation")
 
-	silvas := apitest.Realm{ID: uuid.MustParse(created.RealmID), Path: "/api/realms/" + created.RealmID}
-	app.Post(t, "/api/redemptions", owner, map[string]string{
-		"invitation_code": app.SeedInvitationTo(t, silvas, time.Now().Add(time.Hour)),
-	}).AssertJSON(t, http.StatusCreated, &redeemed)
+	var rebuilt realm
+	app.Get(t, "/api/realms/"+created.RealmID, owner).AssertJSON(t, http.StatusOK, &rebuilt)
 
-	if want := (realm{ID: created.RealmID, Name: "The Silvas", IsOperator: true}); redeemed.Realm != want {
-		t.Errorf("after a rebuild, the Realm is %+v, want %+v", redeemed.Realm, want)
+	if want := (realm{ID: created.RealmID, Name: "The Silvas", IsOperator: true}); rebuilt != want {
+		t.Errorf("after a rebuild, the Realm is %+v, want %+v", rebuilt, want)
 	}
 
 	assertNotLogged(t, app, created.Code, another.Code)
