@@ -23,7 +23,7 @@ type notification struct {
 }
 
 func (f fixture) notificationsPath() string {
-	return "/api/households/" + f.household + "/notifications"
+	return apitest.RealmPath + "/households/" + f.household + "/notifications"
 }
 
 func (f fixture) notifications(t *testing.T) []notification {

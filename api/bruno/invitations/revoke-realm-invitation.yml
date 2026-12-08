@@ -1,0 +1,25 @@
+info:
+  name: Revoke an Invitation to the Realm
+  type: http
+  seq: 3
+http:
+  method: DELETE
+  url: '{{baseUrl}}/realms/:realm_id/invitations/:invitation_id'
+  params:
+    - name: realm_id
+      value: '{{realm_id}}'
+      type: path
+      description: The Realm's ID
+    - name: invitation_id
+      value: '{{invitation_id}}'
+      type: path
+      description: The Invitation's ID
+  auth: inherit
+docs: |-
+  Revokes an open Invitation to the Realm, whichever Operator issued
+  it. Its code then gets the same 422 as any invalid code. An
+  Invitation that isn't open (redeemed, revoked or expired) gets 404.
+  Operators only: any other User admitted to the Realm gets 403
+  `/problems/operator-required`.
+
+  Operation `revokeRealmInvitation`.

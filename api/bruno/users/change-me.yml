@@ -14,7 +14,8 @@ http:
   auth: inherit
 docs: |-
   Changes the caller's display name, the name other members of their
-  Households see. A User who registered before display names existed
+  Households and the Operators of their Realms see; it is the same in
+  every Realm. A User who registered before display names existed
   has none until they set one here. A name of only spaces gets 422
   `/problems/invalid-user`, and an empty or too long one 400. Names
   needn't be unique. The same name again records nothing.

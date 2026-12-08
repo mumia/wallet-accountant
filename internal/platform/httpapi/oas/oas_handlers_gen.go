@@ -86,17 +86,17 @@ func (c *codeRecorder) Unwrap() http.ResponseWriter {
 //
 // Retrying with the same Idempotency-Key and body returns the original result and never books twice.
 //
-// POST /households/{household_id}/imported-transactions/{imported_transaction_id}/accept
-func (s *Server) handleAcceptImportedTransactionRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+// POST /realms/{realm_id}/households/{household_id}/imported-transactions/{imported_transaction_id}/accept
+func (s *Server) handleAcceptImportedTransactionRequest(args [3]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
 	// Set the matched route, so that instrumentation like otelhttp can use it
 	// as http.route.
-	r.Pattern = "/households/{household_id}/imported-transactions/{imported_transaction_id}/accept"
+	r.Pattern = "/realms/{realm_id}/households/{household_id}/imported-transactions/{imported_transaction_id}/accept"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("acceptImportedTransaction"),
 		semconv.HTTPRequestMethodKey.String("POST"),
-		semconv.HTTPRouteKey.String("/households/{household_id}/imported-transactions/{imported_transaction_id}/accept"),
+		semconv.HTTPRouteKey.String("/realms/{realm_id}/households/{household_id}/imported-transactions/{imported_transaction_id}/accept"),
 	}
 	// Add attributes from config.
 	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
@@ -246,6 +246,10 @@ func (s *Server) handleAcceptImportedTransactionRequest(args [2]string, argsEsca
 			RawBody:          rawBody,
 			Params: middleware.Parameters{
 				{
+					Name: "realm_id",
+					In:   "path",
+				}: params.RealmID,
+				{
 					Name: "household_id",
 					In:   "path",
 				}: params.HouseholdID,
@@ -322,17 +326,17 @@ func (s *Server) handleAcceptImportedTransactionRequest(args [2]string, argsEsca
 // places than it has, or a count sent for any other kind gets 422 with the problem type
 // `/problems/invalid-account`.
 //
-// POST /households/{household_id}/accounts
-func (s *Server) handleAddAccountRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+// POST /realms/{realm_id}/households/{household_id}/accounts
+func (s *Server) handleAddAccountRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
 	// Set the matched route, so that instrumentation like otelhttp can use it
 	// as http.route.
-	r.Pattern = "/households/{household_id}/accounts"
+	r.Pattern = "/realms/{realm_id}/households/{household_id}/accounts"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("addAccount"),
 		semconv.HTTPRequestMethodKey.String("POST"),
-		semconv.HTTPRouteKey.String("/households/{household_id}/accounts"),
+		semconv.HTTPRouteKey.String("/realms/{realm_id}/households/{household_id}/accounts"),
 	}
 	// Add attributes from config.
 	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
@@ -482,6 +486,10 @@ func (s *Server) handleAddAccountRequest(args [1]string, argsEscaped bool, w htt
 			RawBody:          rawBody,
 			Params: middleware.Parameters{
 				{
+					Name: "realm_id",
+					In:   "path",
+				}: params.RealmID,
+				{
 					Name: "household_id",
 					In:   "path",
 				}: params.HouseholdID,
@@ -547,17 +555,17 @@ func (s *Server) handleAddAccountRequest(args [1]string, argsEscaped bool, w htt
 // A name of only spaces gets 422 `/problems/invalid-account`, and an empty or too long one 400. Names
 // needn't be unique. The same name again records nothing.
 //
-// PATCH /households/{household_id}/accounts/{account_id}
-func (s *Server) handleChangeAccountRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+// PATCH /realms/{realm_id}/households/{household_id}/accounts/{account_id}
+func (s *Server) handleChangeAccountRequest(args [3]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
 	// Set the matched route, so that instrumentation like otelhttp can use it
 	// as http.route.
-	r.Pattern = "/households/{household_id}/accounts/{account_id}"
+	r.Pattern = "/realms/{realm_id}/households/{household_id}/accounts/{account_id}"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("changeAccount"),
 		semconv.HTTPRequestMethodKey.String("PATCH"),
-		semconv.HTTPRouteKey.String("/households/{household_id}/accounts/{account_id}"),
+		semconv.HTTPRouteKey.String("/realms/{realm_id}/households/{household_id}/accounts/{account_id}"),
 	}
 	// Add attributes from config.
 	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
@@ -707,6 +715,10 @@ func (s *Server) handleChangeAccountRequest(args [2]string, argsEscaped bool, w 
 			RawBody:          rawBody,
 			Params: middleware.Parameters{
 				{
+					Name: "realm_id",
+					In:   "path",
+				}: params.RealmID,
+				{
 					Name: "household_id",
 					In:   "path",
 				}: params.HouseholdID,
@@ -784,17 +796,17 @@ func (s *Server) handleChangeAccountRequest(args [2]string, argsEscaped bool, w 
 // monthly Budget, a switch to yearly or an end, drops that month's override: `dropped_overrides` lists
 // them.
 //
-// POST /households/{household_id}/budgets/{category_id}/changes
-func (s *Server) handleChangeBudgetRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+// POST /realms/{realm_id}/households/{household_id}/budgets/{category_id}/changes
+func (s *Server) handleChangeBudgetRequest(args [3]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
 	// Set the matched route, so that instrumentation like otelhttp can use it
 	// as http.route.
-	r.Pattern = "/households/{household_id}/budgets/{category_id}/changes"
+	r.Pattern = "/realms/{realm_id}/households/{household_id}/budgets/{category_id}/changes"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("changeBudget"),
 		semconv.HTTPRequestMethodKey.String("POST"),
-		semconv.HTTPRouteKey.String("/households/{household_id}/budgets/{category_id}/changes"),
+		semconv.HTTPRouteKey.String("/realms/{realm_id}/households/{household_id}/budgets/{category_id}/changes"),
 	}
 	// Add attributes from config.
 	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
@@ -944,6 +956,10 @@ func (s *Server) handleChangeBudgetRequest(args [2]string, argsEscaped bool, w h
 			RawBody:          rawBody,
 			Params: middleware.Parameters{
 				{
+					Name: "realm_id",
+					In:   "path",
+				}: params.RealmID,
+				{
 					Name: "household_id",
 					In:   "path",
 				}: params.HouseholdID,
@@ -1016,17 +1032,17 @@ func (s *Server) handleChangeBudgetRequest(args [2]string, argsEscaped bool, w h
 // A name already used by a sibling in the place the Category ends up gets 409
 // (`/problems/category-name-taken`); any other refusal is 422 (`/problems/invalid-category`).
 //
-// PATCH /households/{household_id}/categories/{category_id}
-func (s *Server) handleChangeCategoryRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+// PATCH /realms/{realm_id}/households/{household_id}/categories/{category_id}
+func (s *Server) handleChangeCategoryRequest(args [3]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
 	// Set the matched route, so that instrumentation like otelhttp can use it
 	// as http.route.
-	r.Pattern = "/households/{household_id}/categories/{category_id}"
+	r.Pattern = "/realms/{realm_id}/households/{household_id}/categories/{category_id}"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("changeCategory"),
 		semconv.HTTPRequestMethodKey.String("PATCH"),
-		semconv.HTTPRouteKey.String("/households/{household_id}/categories/{category_id}"),
+		semconv.HTTPRouteKey.String("/realms/{realm_id}/households/{household_id}/categories/{category_id}"),
 	}
 	// Add attributes from config.
 	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
@@ -1176,6 +1192,10 @@ func (s *Server) handleChangeCategoryRequest(args [2]string, argsEscaped bool, w
 			RawBody:          rawBody,
 			Params: middleware.Parameters{
 				{
+					Name: "realm_id",
+					In:   "path",
+				}: params.RealmID,
+				{
 					Name: "household_id",
 					In:   "path",
 				}: params.HouseholdID,
@@ -1243,17 +1263,17 @@ func (s *Server) handleChangeCategoryRequest(args [2]string, argsEscaped bool, w
 // empty or too long one 400. The same name again records nothing. The CSV mapping is saved apart, by
 // `saveCsvMapping`.
 //
-// PATCH /households/{household_id}/accounts/{account_id}/connections/{connection_id}
-func (s *Server) handleChangeConnectionRequest(args [3]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+// PATCH /realms/{realm_id}/households/{household_id}/accounts/{account_id}/connections/{connection_id}
+func (s *Server) handleChangeConnectionRequest(args [4]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
 	// Set the matched route, so that instrumentation like otelhttp can use it
 	// as http.route.
-	r.Pattern = "/households/{household_id}/accounts/{account_id}/connections/{connection_id}"
+	r.Pattern = "/realms/{realm_id}/households/{household_id}/accounts/{account_id}/connections/{connection_id}"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("changeConnection"),
 		semconv.HTTPRequestMethodKey.String("PATCH"),
-		semconv.HTTPRouteKey.String("/households/{household_id}/accounts/{account_id}/connections/{connection_id}"),
+		semconv.HTTPRouteKey.String("/realms/{realm_id}/households/{household_id}/accounts/{account_id}/connections/{connection_id}"),
 	}
 	// Add attributes from config.
 	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
@@ -1403,6 +1423,10 @@ func (s *Server) handleChangeConnectionRequest(args [3]string, argsEscaped bool,
 			RawBody:          rawBody,
 			Params: middleware.Parameters{
 				{
+					Name: "realm_id",
+					In:   "path",
+				}: params.RealmID,
+				{
 					Name: "household_id",
 					In:   "path",
 				}: params.HouseholdID,
@@ -1468,10 +1492,10 @@ func (s *Server) handleChangeConnectionRequest(args [3]string, argsEscaped bool,
 
 // handleChangeMeRequest handles changeMe operation.
 //
-// Changes the caller's display name, the name other members of their Households see. A User who
-// registered before display names existed has none until they set one here. A name of only spaces gets
-// 422 `/problems/invalid-user`, and an empty or too long one 400. Names needn't be unique. The same
-// name again records nothing.
+// Changes the caller's display name, the name other members of their Households and the Operators of
+// their Realms see; it is the same in every Realm. A User who registered before display names existed
+// has none until they set one here. A name of only spaces gets 422 `/problems/invalid-user`, and an
+// empty or too long one 400. Names needn't be unique. The same name again records nothing.
 //
 // PATCH /me
 func (s *Server) handleChangeMeRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -1673,6 +1697,227 @@ func (s *Server) handleChangeMeRequest(args [0]string, argsEscaped bool, w http.
 	}
 }
 
+// handleChangeRealmRequest handles changeRealm operation.
+//
+// Renames the Realm. Operators only: any other User admitted to it gets 403
+// `/problems/operator-required`. A name of only spaces gets 422 `/problems/invalid-realm`, and an
+// empty or too long one 400. The same name again records nothing.
+//
+// PATCH /realms/{realm_id}
+func (s *Server) handleChangeRealmRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/realms/{realm_id}"
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("changeRealm"),
+		semconv.HTTPRequestMethodKey.String("PATCH"),
+		semconv.HTTPRouteKey.String("/realms/{realm_id}"),
+	}
+	// Add attributes from config.
+	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
+
+	// Start a span for this request.
+	ctx, span := s.cfg.Tracer.Start(r.Context(), ChangeRealmOperation,
+		trace.WithAttributes(otelAttrs...),
+		serverSpanKind,
+	)
+	defer span.End()
+
+	// Add Labeler to context.
+	labeler := &Labeler{attrs: otelAttrs}
+	ctx = contextWithLabeler(ctx, labeler)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		elapsedDuration := time.Since(startTime)
+
+		attrSet := labeler.AttributeSet()
+		attrs := attrSet.ToSlice()
+		code := statusWriter.status
+		if code != 0 {
+			codeAttr := semconv.HTTPResponseStatusCode(code)
+			attrs = append(attrs, codeAttr)
+			span.SetAttributes(attrs...)
+		}
+		attrOpt := metric.WithAttributes(attrs...)
+
+		// Increment request counter.
+		s.requests.Add(ctx, 1, attrOpt)
+
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		s.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), attrOpt)
+	}()
+
+	var (
+		recordError = func(stage string, err error) {
+			span.RecordError(err)
+
+			// https://opentelemetry.io/docs/specs/semconv/http/http-spans/#status
+			// Span Status MUST be left unset if HTTP status code was in the 1xx, 2xx or 3xx ranges,
+			// unless there was another error (e.g., network error receiving the response body; or 3xx codes with
+			// max redirects exceeded), in which case status MUST be set to Error.
+			code := statusWriter.status
+			if code < 100 || code >= 500 {
+				span.SetStatus(codes.Error, stage)
+			}
+
+			attrSet := labeler.AttributeSet()
+			attrs := attrSet.ToSlice()
+			if code != 0 {
+				attrs = append(attrs, semconv.HTTPResponseStatusCode(code))
+			}
+
+			s.errors.Add(ctx, 1, metric.WithAttributes(attrs...))
+		}
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: ChangeRealmOperation,
+			ID:   "changeRealm",
+		}
+	)
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			sctx, ok, err := s.securityBearerAuth(ctx, ChangeRealmOperation, r)
+			if err != nil {
+				err = &ogenerrors.SecurityError{
+					OperationContext: opErrContext,
+					Security:         "BearerAuth",
+					Err:              err,
+				}
+				if encodeErr := encodeErrorResponse(s.h.NewError(ctx, err), w, span); encodeErr != nil {
+					defer recordError("Security:BearerAuth", err)
+				}
+				return
+			}
+			if ok {
+				satisfied[0] |= 1 << 0
+				ctx = sctx
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			err = &ogenerrors.SecurityError{
+				OperationContext: opErrContext,
+				Err:              ogenerrors.ErrSecurityRequirementIsNotSatisfied,
+			}
+			if encodeErr := encodeErrorResponse(s.h.NewError(ctx, err), w, span); encodeErr != nil {
+				defer recordError("Security", err)
+			}
+			return
+		}
+	}
+	params, err := decodeChangeRealmParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	var rawBody []byte
+	request, rawBody, close, err := s.decodeChangeRealmRequest(r)
+	if err != nil {
+		err = &ogenerrors.DecodeRequestError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeRequest", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+	defer func() {
+		if err := close(); err != nil {
+			recordError("CloseRequest", err)
+		}
+	}()
+
+	var response ChangeRealmRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    ChangeRealmOperation,
+			OperationSummary: "Rename the Realm",
+			OperationID:      "changeRealm",
+			Body:             request,
+			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "realm_id",
+					In:   "path",
+				}: params.RealmID,
+			},
+			ParamsStruct: params,
+			Raw:          r,
+		}
+
+		type (
+			Request  = *RealmChange
+			Params   = ChangeRealmParams
+			Response = ChangeRealmRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackChangeRealmParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.ChangeRealm(ctx, request, params)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.ChangeRealm(ctx, request, params)
+	}
+	if err != nil {
+		if errRes, ok := errors.Into[*ProblemStatusCode](err); ok {
+			if err := encodeErrorResponse(errRes, w, span); err != nil {
+				defer recordError("Internal", err)
+			}
+			return
+		}
+		if errors.Is(err, ht.ErrNotImplemented) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+			return
+		}
+		if err := encodeErrorResponse(s.h.NewError(ctx, err), w, span); err != nil {
+			defer recordError("Internal", err)
+		}
+		return
+	}
+
+	if err := encodeChangeRealmResponse(response, w, span); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
 // handleChangeRuleRequest handles changeRule operation.
 //
 // Changes what is given and keeps the rest: renames the Rule, enables or disables it, or changes its
@@ -1688,17 +1933,17 @@ func (s *Server) handleChangeMeRequest(args [0]string, argsEscaped bool, w http.
 // stale one. A rename, enable or disable alone applies nothing, and `expected_count` with it is
 // refused (400).
 //
-// PATCH /households/{household_id}/rules/{rule_id}
-func (s *Server) handleChangeRuleRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+// PATCH /realms/{realm_id}/households/{household_id}/rules/{rule_id}
+func (s *Server) handleChangeRuleRequest(args [3]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
 	// Set the matched route, so that instrumentation like otelhttp can use it
 	// as http.route.
-	r.Pattern = "/households/{household_id}/rules/{rule_id}"
+	r.Pattern = "/realms/{realm_id}/households/{household_id}/rules/{rule_id}"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("changeRule"),
 		semconv.HTTPRequestMethodKey.String("PATCH"),
-		semconv.HTTPRouteKey.String("/households/{household_id}/rules/{rule_id}"),
+		semconv.HTTPRouteKey.String("/realms/{realm_id}/households/{household_id}/rules/{rule_id}"),
 	}
 	// Add attributes from config.
 	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
@@ -1848,6 +2093,10 @@ func (s *Server) handleChangeRuleRequest(args [2]string, argsEscaped bool, w htt
 			RawBody:          rawBody,
 			Params: middleware.Parameters{
 				{
+					Name: "realm_id",
+					In:   "path",
+				}: params.RealmID,
+				{
 					Name: "household_id",
 					In:   "path",
 				}: params.HouseholdID,
@@ -1922,17 +2171,17 @@ func (s *Server) handleChangeRuleRequest(args [2]string, argsEscaped bool, w htt
 // (`INVALID_RECURRENCE`), nor on or before the latest Matched or Skipped Occurrence
 // (`SETTLED_OCCURRENCE`), so a settled Occurrence never moves or changes amount.
 //
-// POST /households/{household_id}/scheduled-transactions/{scheduled_transaction_id}/changes
-func (s *Server) handleChangeScheduledTransactionRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+// POST /realms/{realm_id}/households/{household_id}/scheduled-transactions/{scheduled_transaction_id}/changes
+func (s *Server) handleChangeScheduledTransactionRequest(args [3]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
 	// Set the matched route, so that instrumentation like otelhttp can use it
 	// as http.route.
-	r.Pattern = "/households/{household_id}/scheduled-transactions/{scheduled_transaction_id}/changes"
+	r.Pattern = "/realms/{realm_id}/households/{household_id}/scheduled-transactions/{scheduled_transaction_id}/changes"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("changeScheduledTransaction"),
 		semconv.HTTPRequestMethodKey.String("POST"),
-		semconv.HTTPRouteKey.String("/households/{household_id}/scheduled-transactions/{scheduled_transaction_id}/changes"),
+		semconv.HTTPRouteKey.String("/realms/{realm_id}/households/{household_id}/scheduled-transactions/{scheduled_transaction_id}/changes"),
 	}
 	// Add attributes from config.
 	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
@@ -2082,6 +2331,10 @@ func (s *Server) handleChangeScheduledTransactionRequest(args [2]string, argsEsc
 			RawBody:          rawBody,
 			Params: middleware.Parameters{
 				{
+					Name: "realm_id",
+					In:   "path",
+				}: params.RealmID,
+				{
 					Name: "household_id",
 					In:   "path",
 				}: params.HouseholdID,
@@ -2161,17 +2414,17 @@ func (s *Server) handleChangeScheduledTransactionRequest(args [2]string, argsEsc
 // on money in, or an Income Category on money out, gets 422 `/problems/category-direction`, naming
 // `category_id`, `category_kind` and the amount's `direction`.
 //
-// PATCH /households/{household_id}/transactions/{transaction_id}
-func (s *Server) handleChangeTransactionRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+// PATCH /realms/{realm_id}/households/{household_id}/transactions/{transaction_id}
+func (s *Server) handleChangeTransactionRequest(args [3]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
 	// Set the matched route, so that instrumentation like otelhttp can use it
 	// as http.route.
-	r.Pattern = "/households/{household_id}/transactions/{transaction_id}"
+	r.Pattern = "/realms/{realm_id}/households/{household_id}/transactions/{transaction_id}"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("changeTransaction"),
 		semconv.HTTPRequestMethodKey.String("PATCH"),
-		semconv.HTTPRouteKey.String("/households/{household_id}/transactions/{transaction_id}"),
+		semconv.HTTPRouteKey.String("/realms/{realm_id}/households/{household_id}/transactions/{transaction_id}"),
 	}
 	// Add attributes from config.
 	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
@@ -2321,6 +2574,10 @@ func (s *Server) handleChangeTransactionRequest(args [2]string, argsEscaped bool
 			RawBody:          rawBody,
 			Params: middleware.Parameters{
 				{
+					Name: "realm_id",
+					In:   "path",
+				}: params.RealmID,
+				{
 					Name: "household_id",
 					In:   "path",
 				}: params.HouseholdID,
@@ -2386,17 +2643,17 @@ func (s *Server) handleChangeTransactionRequest(args [2]string, argsEscaped bool
 // month that has no override is also 204. A Category that isn't the Household's gets 422
 // `/problems/invalid-category`.
 //
-// DELETE /households/{household_id}/budgets/{category_id}/overrides/{month}
-func (s *Server) handleClearBudgetOverrideRequest(args [3]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+// DELETE /realms/{realm_id}/households/{household_id}/budgets/{category_id}/overrides/{month}
+func (s *Server) handleClearBudgetOverrideRequest(args [4]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
 	// Set the matched route, so that instrumentation like otelhttp can use it
 	// as http.route.
-	r.Pattern = "/households/{household_id}/budgets/{category_id}/overrides/{month}"
+	r.Pattern = "/realms/{realm_id}/households/{household_id}/budgets/{category_id}/overrides/{month}"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("clearBudgetOverride"),
 		semconv.HTTPRequestMethodKey.String("DELETE"),
-		semconv.HTTPRouteKey.String("/households/{household_id}/budgets/{category_id}/overrides/{month}"),
+		semconv.HTTPRouteKey.String("/realms/{realm_id}/households/{household_id}/budgets/{category_id}/overrides/{month}"),
 	}
 	// Add attributes from config.
 	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
@@ -2531,6 +2788,10 @@ func (s *Server) handleClearBudgetOverrideRequest(args [3]string, argsEscaped bo
 			RawBody:          rawBody,
 			Params: middleware.Parameters{
 				{
+					Name: "realm_id",
+					In:   "path",
+				}: params.RealmID,
+				{
 					Name: "household_id",
 					In:   "path",
 				}: params.HouseholdID,
@@ -2624,17 +2885,17 @@ func (s *Server) handleClearBudgetOverrideRequest(args [3]string, argsEscaped bo
 // the Account's, or with more decimal places than it has, or a month before the Account's start date
 // gets 422 `/problems/invalid-month-close`.
 //
-// POST /households/{household_id}/accounts/{account_id}/months/{booking_month}/close
-func (s *Server) handleCloseAccountMonthRequest(args [3]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+// POST /realms/{realm_id}/households/{household_id}/accounts/{account_id}/months/{booking_month}/close
+func (s *Server) handleCloseAccountMonthRequest(args [4]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
 	// Set the matched route, so that instrumentation like otelhttp can use it
 	// as http.route.
-	r.Pattern = "/households/{household_id}/accounts/{account_id}/months/{booking_month}/close"
+	r.Pattern = "/realms/{realm_id}/households/{household_id}/accounts/{account_id}/months/{booking_month}/close"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("closeAccountMonth"),
 		semconv.HTTPRequestMethodKey.String("POST"),
-		semconv.HTTPRouteKey.String("/households/{household_id}/accounts/{account_id}/months/{booking_month}/close"),
+		semconv.HTTPRouteKey.String("/realms/{realm_id}/households/{household_id}/accounts/{account_id}/months/{booking_month}/close"),
 	}
 	// Add attributes from config.
 	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
@@ -2784,6 +3045,10 @@ func (s *Server) handleCloseAccountMonthRequest(args [3]string, argsEscaped bool
 			RawBody:          rawBody,
 			Params: middleware.Parameters{
 				{
+					Name: "realm_id",
+					In:   "path",
+				}: params.RealmID,
+				{
 					Name: "household_id",
 					In:   "path",
 				}: params.HouseholdID,
@@ -2858,17 +3123,17 @@ func (s *Server) handleCloseAccountMonthRequest(args [3]string, argsEscaped bool
 // suggestion doesn't block the rest, and the response reports each one's `outcome`, in the order
 // given. At most 100 at once.
 //
-// POST /households/{household_id}/occurrence-matches
-func (s *Server) handleConfirmOccurrenceMatchesRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+// POST /realms/{realm_id}/households/{household_id}/occurrence-matches
+func (s *Server) handleConfirmOccurrenceMatchesRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
 	// Set the matched route, so that instrumentation like otelhttp can use it
 	// as http.route.
-	r.Pattern = "/households/{household_id}/occurrence-matches"
+	r.Pattern = "/realms/{realm_id}/households/{household_id}/occurrence-matches"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("confirmOccurrenceMatches"),
 		semconv.HTTPRequestMethodKey.String("POST"),
-		semconv.HTTPRouteKey.String("/households/{household_id}/occurrence-matches"),
+		semconv.HTTPRouteKey.String("/realms/{realm_id}/households/{household_id}/occurrence-matches"),
 	}
 	// Add attributes from config.
 	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
@@ -3018,6 +3283,10 @@ func (s *Server) handleConfirmOccurrenceMatchesRequest(args [1]string, argsEscap
 			RawBody:          rawBody,
 			Params: middleware.Parameters{
 				{
+					Name: "realm_id",
+					In:   "path",
+				}: params.RealmID,
+				{
 					Name: "household_id",
 					In:   "path",
 				}: params.HouseholdID,
@@ -3086,17 +3355,17 @@ func (s *Server) handleConfirmOccurrenceMatchesRequest(args [1]string, argsEscap
 // spaces) gets 409 with the problem type `/problems/category-name-taken`. Any other refusal is 422
 // with the problem type `/problems/invalid-category`.
 //
-// POST /households/{household_id}/categories
-func (s *Server) handleCreateCategoryRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+// POST /realms/{realm_id}/households/{household_id}/categories
+func (s *Server) handleCreateCategoryRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
 	// Set the matched route, so that instrumentation like otelhttp can use it
 	// as http.route.
-	r.Pattern = "/households/{household_id}/categories"
+	r.Pattern = "/realms/{realm_id}/households/{household_id}/categories"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("createCategory"),
 		semconv.HTTPRequestMethodKey.String("POST"),
-		semconv.HTTPRouteKey.String("/households/{household_id}/categories"),
+		semconv.HTTPRouteKey.String("/realms/{realm_id}/households/{household_id}/categories"),
 	}
 	// Add attributes from config.
 	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
@@ -3246,6 +3515,10 @@ func (s *Server) handleCreateCategoryRequest(args [1]string, argsEscaped bool, w
 			RawBody:          rawBody,
 			Params: middleware.Parameters{
 				{
+					Name: "realm_id",
+					In:   "path",
+				}: params.RealmID,
+				{
 					Name: "household_id",
 					In:   "path",
 				}: params.HouseholdID,
@@ -3315,17 +3588,17 @@ func (s *Server) handleCreateCategoryRequest(args [1]string, argsEscaped bool, w
 // mapping gets 422 with `/problems/invalid-csv-mapping`, and nothing is created. A cash Account is
 // kept by hand and takes no Connection: it gets 422 `/problems/invalid-connection`.
 //
-// POST /households/{household_id}/accounts/{account_id}/connections
-func (s *Server) handleCreateConnectionRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+// POST /realms/{realm_id}/households/{household_id}/accounts/{account_id}/connections
+func (s *Server) handleCreateConnectionRequest(args [3]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
 	// Set the matched route, so that instrumentation like otelhttp can use it
 	// as http.route.
-	r.Pattern = "/households/{household_id}/accounts/{account_id}/connections"
+	r.Pattern = "/realms/{realm_id}/households/{household_id}/accounts/{account_id}/connections"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("createConnection"),
 		semconv.HTTPRequestMethodKey.String("POST"),
-		semconv.HTTPRouteKey.String("/households/{household_id}/accounts/{account_id}/connections"),
+		semconv.HTTPRouteKey.String("/realms/{realm_id}/households/{household_id}/accounts/{account_id}/connections"),
 	}
 	// Add attributes from config.
 	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
@@ -3475,6 +3748,10 @@ func (s *Server) handleCreateConnectionRequest(args [2]string, argsEscaped bool,
 			RawBody:          rawBody,
 			Params: middleware.Parameters{
 				{
+					Name: "realm_id",
+					In:   "path",
+				}: params.RealmID,
+				{
 					Name: "household_id",
 					In:   "path",
 				}: params.HouseholdID,
@@ -3540,21 +3817,22 @@ func (s *Server) handleCreateConnectionRequest(args [2]string, argsEscaped bool,
 
 // handleCreateHouseholdRequest handles createHousehold operation.
 //
-// Creates a Household with a name and a Base currency. The caller becomes its first member, and its
-// Internal Categories (Opening balance, Household transfer, Uncategorised) are created with it. An
-// unregistered caller gets 403 with the problem type `/problems/registration-required`.
+// Creates a Household in the Realm with a name and a Base currency. Any User admitted to the Realm may
+// create one, and it belongs to that Realm for life (ADR-0030). The caller becomes its first member,
+// and its Internal Categories (Opening balance, Household transfer, Uncategorised) are created with
+// it. An Unregistered caller gets 403 with the problem type `/problems/registration-required`.
 //
-// POST /households
-func (s *Server) handleCreateHouseholdRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+// POST /realms/{realm_id}/households
+func (s *Server) handleCreateHouseholdRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
 	// Set the matched route, so that instrumentation like otelhttp can use it
 	// as http.route.
-	r.Pattern = "/households"
+	r.Pattern = "/realms/{realm_id}/households"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("createHousehold"),
 		semconv.HTTPRequestMethodKey.String("POST"),
-		semconv.HTTPRouteKey.String("/households"),
+		semconv.HTTPRouteKey.String("/realms/{realm_id}/households"),
 	}
 	// Add attributes from config.
 	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
@@ -3704,6 +3982,10 @@ func (s *Server) handleCreateHouseholdRequest(args [0]string, argsEscaped bool, 
 			RawBody:          rawBody,
 			Params: middleware.Parameters{
 				{
+					Name: "realm_id",
+					In:   "path",
+				}: params.RealmID,
+				{
 					Name: "Idempotency-Key",
 					In:   "header",
 				}: params.IdempotencyKey,
@@ -3761,23 +4043,23 @@ func (s *Server) handleCreateHouseholdRequest(args [0]string, argsEscaped bool, 
 
 // handleCreateInvitationRequest handles createInvitation operation.
 //
-// Issues an Invitation to the Household (ADR-0025). Whoever redeems its code becomes a member: someone
-// unregistered with `createRegistration`, which also makes them a User, and a User with
-// `createMembership`. The code is single-use, expires 24 hours after it is issued, and is returned
-// only in this response, never in a list. A replay with the same Idempotency-Key returns the same
-// code.
+// Issues an Invitation to the Household (ADR-0025). Whoever redeems its code becomes a member, and is
+// admitted to the Realm if they aren't yet (ADR-0030): someone Unregistered with `createRegistration`,
+// which also makes them a User, and a User with `createRedemption`. The code is single-use, expires 24
+// hours after it is issued, and is returned only in this response, never in a list. A replay with the
+// same Idempotency-Key returns the same code.
 //
-// POST /households/{household_id}/invitations
-func (s *Server) handleCreateInvitationRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+// POST /realms/{realm_id}/households/{household_id}/invitations
+func (s *Server) handleCreateInvitationRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
 	// Set the matched route, so that instrumentation like otelhttp can use it
 	// as http.route.
-	r.Pattern = "/households/{household_id}/invitations"
+	r.Pattern = "/realms/{realm_id}/households/{household_id}/invitations"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("createInvitation"),
 		semconv.HTTPRequestMethodKey.String("POST"),
-		semconv.HTTPRouteKey.String("/households/{household_id}/invitations"),
+		semconv.HTTPRouteKey.String("/realms/{realm_id}/households/{household_id}/invitations"),
 	}
 	// Add attributes from config.
 	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
@@ -3912,6 +4194,10 @@ func (s *Server) handleCreateInvitationRequest(args [1]string, argsEscaped bool,
 			RawBody:          rawBody,
 			Params: middleware.Parameters{
 				{
+					Name: "realm_id",
+					In:   "path",
+				}: params.RealmID,
+				{
 					Name: "household_id",
 					In:   "path",
 				}: params.HouseholdID,
@@ -3971,32 +4257,32 @@ func (s *Server) handleCreateInvitationRequest(args [1]string, argsEscaped bool,
 	}
 }
 
-// handleCreateMembershipRequest handles createMembership operation.
+// handleCreateRealmInvitationRequest handles createRealmInvitation operation.
 //
-// Redeems an Invitation to a Household as a User, making them a member of that Household (ADR-0025).
-// It answers with the Household joined. An unknown, expired, revoked or already used code, and any
-// code that names no Household, gets 422 `/problems/invalid-invitation`, one generic problem, so codes
-// can't be probed. A User who is already a member of the Household gets 409
-// `/problems/already-a-member`, and the code stays unused. An unregistered caller gets 403
-// `/problems/registration-required`, and redeems the code with `createRegistration` instead.
+// Issues an Invitation to the Realm alone (ADR-0030). Whoever redeems its code is admitted to the
+// Realm, and can then create their own Household or join others: someone Unregistered with
+// `createRegistration` and a User with `createRedemption`. The code is single-use, expires 24 hours
+// after it is issued, and is returned only in this response, never in a list. A replay with the same
+// Idempotency-Key returns the same code. Operators only: any other User admitted to the Realm gets 403
+// `/problems/operator-required`.
 //
-// POST /memberships
-func (s *Server) handleCreateMembershipRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+// POST /realms/{realm_id}/invitations
+func (s *Server) handleCreateRealmInvitationRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
 	// Set the matched route, so that instrumentation like otelhttp can use it
 	// as http.route.
-	r.Pattern = "/memberships"
+	r.Pattern = "/realms/{realm_id}/invitations"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
-		otelogen.OperationID("createMembership"),
+		otelogen.OperationID("createRealmInvitation"),
 		semconv.HTTPRequestMethodKey.String("POST"),
-		semconv.HTTPRouteKey.String("/memberships"),
+		semconv.HTTPRouteKey.String("/realms/{realm_id}/invitations"),
 	}
 	// Add attributes from config.
 	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
 
 	// Start a span for this request.
-	ctx, span := s.cfg.Tracer.Start(r.Context(), CreateMembershipOperation,
+	ctx, span := s.cfg.Tracer.Start(r.Context(), CreateRealmInvitationOperation,
 		trace.WithAttributes(otelAttrs...),
 		serverSpanKind,
 	)
@@ -4051,15 +4337,15 @@ func (s *Server) handleCreateMembershipRequest(args [0]string, argsEscaped bool,
 		}
 		err          error
 		opErrContext = ogenerrors.OperationContext{
-			Name: CreateMembershipOperation,
-			ID:   "createMembership",
+			Name: CreateRealmInvitationOperation,
+			ID:   "createRealmInvitation",
 		}
 	)
 	{
 		type bitset = [1]uint8
 		var satisfied bitset
 		{
-			sctx, ok, err := s.securityBearerAuth(ctx, CreateMembershipOperation, r)
+			sctx, ok, err := s.securityBearerAuth(ctx, CreateRealmInvitationOperation, r)
 			if err != nil {
 				err = &ogenerrors.SecurityError{
 					OperationContext: opErrContext,
@@ -4101,7 +4387,7 @@ func (s *Server) handleCreateMembershipRequest(args [0]string, argsEscaped bool,
 			return
 		}
 	}
-	params, err := decodeCreateMembershipParams(args, argsEscaped, r)
+	params, err := decodeCreateRealmInvitationParams(args, argsEscaped, r)
 	if err != nil {
 		err = &ogenerrors.DecodeParamsError{
 			OperationContext: opErrContext,
@@ -4113,32 +4399,21 @@ func (s *Server) handleCreateMembershipRequest(args [0]string, argsEscaped bool,
 	}
 
 	var rawBody []byte
-	request, rawBody, close, err := s.decodeCreateMembershipRequest(r)
-	if err != nil {
-		err = &ogenerrors.DecodeRequestError{
-			OperationContext: opErrContext,
-			Err:              err,
-		}
-		defer recordError("DecodeRequest", err)
-		s.cfg.ErrorHandler(ctx, w, r, err)
-		return
-	}
-	defer func() {
-		if err := close(); err != nil {
-			recordError("CloseRequest", err)
-		}
-	}()
 
-	var response CreateMembershipRes
+	var response CreateRealmInvitationRes
 	if m := s.cfg.Middleware; m != nil {
 		mreq := middleware.Request{
 			Context:          ctx,
-			OperationName:    CreateMembershipOperation,
-			OperationSummary: "Join a Household",
-			OperationID:      "createMembership",
-			Body:             request,
+			OperationName:    CreateRealmInvitationOperation,
+			OperationSummary: "Invite someone to the Realm",
+			OperationID:      "createRealmInvitation",
+			Body:             nil,
 			RawBody:          rawBody,
 			Params: middleware.Parameters{
+				{
+					Name: "realm_id",
+					In:   "path",
+				}: params.RealmID,
 				{
 					Name: "Idempotency-Key",
 					In:   "header",
@@ -4149,9 +4424,9 @@ func (s *Server) handleCreateMembershipRequest(args [0]string, argsEscaped bool,
 		}
 
 		type (
-			Request  = *MembershipCreation
-			Params   = CreateMembershipParams
-			Response = CreateMembershipRes
+			Request  = struct{}
+			Params   = CreateRealmInvitationParams
+			Response = CreateRealmInvitationRes
 		)
 		response, err = middleware.HookMiddleware[
 			Request,
@@ -4160,14 +4435,14 @@ func (s *Server) handleCreateMembershipRequest(args [0]string, argsEscaped bool,
 		](
 			m,
 			mreq,
-			unpackCreateMembershipParams,
+			unpackCreateRealmInvitationParams,
 			func(ctx context.Context, request Request, params Params) (response Response, err error) {
-				response, err = s.h.CreateMembership(ctx, request, params)
+				response, err = s.h.CreateRealmInvitation(ctx, params)
 				return response, err
 			},
 		)
 	} else {
-		response, err = s.h.CreateMembership(ctx, request, params)
+		response, err = s.h.CreateRealmInvitation(ctx, params)
 	}
 	if err != nil {
 		if errRes, ok := errors.Into[*ProblemStatusCode](err); ok {
@@ -4186,7 +4461,245 @@ func (s *Server) handleCreateMembershipRequest(args [0]string, argsEscaped bool,
 		return
 	}
 
-	if err := encodeCreateMembershipResponse(response, w, span); err != nil {
+	if err := encodeCreateRealmInvitationResponse(response, w, span); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
+// handleCreateRedemptionRequest handles createRedemption operation.
+//
+// Redeems an Invitation code of any kind as a User, admitting them to the code's Realm unless they
+// already are (ADR-0030):
+//
+//   - a bootstrap Invitation also makes them the Realm's first Operator, and needs `realm_name`, which
+//     names the Realm. Without it the answer is 422 `/problems/realm-name-required` and the code stays
+//     unused;
+//   - a recovery Invitation also makes them an Operator of the Realm;
+//   - an Invitation to a Household also makes them a member of that Household (ADR-0025);
+//   - an Invitation to the Realm admits them only.
+//
+// `realm_name` is ignored for every code but a bootstrap one. It answers with the Realm and, for an
+// Invitation to a Household, the Household joined.
+//
+// An unknown, expired, superseded, revoked or already used code gets 422
+// `/problems/invalid-invitation`, one generic problem, so codes can't be probed. A User who is already
+// a member of the Household gets 409 `/problems/already-a-member`, and the code stays unused. An
+// Unregistered caller gets 403 `/problems/registration-required`, and redeems the code with
+// `createRegistration` instead.
+//
+// It replaces `createMembership` (`POST /memberships`).
+//
+// POST /redemptions
+func (s *Server) handleCreateRedemptionRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/redemptions"
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("createRedemption"),
+		semconv.HTTPRequestMethodKey.String("POST"),
+		semconv.HTTPRouteKey.String("/redemptions"),
+	}
+	// Add attributes from config.
+	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
+
+	// Start a span for this request.
+	ctx, span := s.cfg.Tracer.Start(r.Context(), CreateRedemptionOperation,
+		trace.WithAttributes(otelAttrs...),
+		serverSpanKind,
+	)
+	defer span.End()
+
+	// Add Labeler to context.
+	labeler := &Labeler{attrs: otelAttrs}
+	ctx = contextWithLabeler(ctx, labeler)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		elapsedDuration := time.Since(startTime)
+
+		attrSet := labeler.AttributeSet()
+		attrs := attrSet.ToSlice()
+		code := statusWriter.status
+		if code != 0 {
+			codeAttr := semconv.HTTPResponseStatusCode(code)
+			attrs = append(attrs, codeAttr)
+			span.SetAttributes(attrs...)
+		}
+		attrOpt := metric.WithAttributes(attrs...)
+
+		// Increment request counter.
+		s.requests.Add(ctx, 1, attrOpt)
+
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		s.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), attrOpt)
+	}()
+
+	var (
+		recordError = func(stage string, err error) {
+			span.RecordError(err)
+
+			// https://opentelemetry.io/docs/specs/semconv/http/http-spans/#status
+			// Span Status MUST be left unset if HTTP status code was in the 1xx, 2xx or 3xx ranges,
+			// unless there was another error (e.g., network error receiving the response body; or 3xx codes with
+			// max redirects exceeded), in which case status MUST be set to Error.
+			code := statusWriter.status
+			if code < 100 || code >= 500 {
+				span.SetStatus(codes.Error, stage)
+			}
+
+			attrSet := labeler.AttributeSet()
+			attrs := attrSet.ToSlice()
+			if code != 0 {
+				attrs = append(attrs, semconv.HTTPResponseStatusCode(code))
+			}
+
+			s.errors.Add(ctx, 1, metric.WithAttributes(attrs...))
+		}
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: CreateRedemptionOperation,
+			ID:   "createRedemption",
+		}
+	)
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			sctx, ok, err := s.securityBearerAuth(ctx, CreateRedemptionOperation, r)
+			if err != nil {
+				err = &ogenerrors.SecurityError{
+					OperationContext: opErrContext,
+					Security:         "BearerAuth",
+					Err:              err,
+				}
+				if encodeErr := encodeErrorResponse(s.h.NewError(ctx, err), w, span); encodeErr != nil {
+					defer recordError("Security:BearerAuth", err)
+				}
+				return
+			}
+			if ok {
+				satisfied[0] |= 1 << 0
+				ctx = sctx
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			err = &ogenerrors.SecurityError{
+				OperationContext: opErrContext,
+				Err:              ogenerrors.ErrSecurityRequirementIsNotSatisfied,
+			}
+			if encodeErr := encodeErrorResponse(s.h.NewError(ctx, err), w, span); encodeErr != nil {
+				defer recordError("Security", err)
+			}
+			return
+		}
+	}
+	params, err := decodeCreateRedemptionParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	var rawBody []byte
+	request, rawBody, close, err := s.decodeCreateRedemptionRequest(r)
+	if err != nil {
+		err = &ogenerrors.DecodeRequestError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeRequest", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+	defer func() {
+		if err := close(); err != nil {
+			recordError("CloseRequest", err)
+		}
+	}()
+
+	var response CreateRedemptionRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    CreateRedemptionOperation,
+			OperationSummary: "Redeem an Invitation as a User",
+			OperationID:      "createRedemption",
+			Body:             request,
+			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "Idempotency-Key",
+					In:   "header",
+				}: params.IdempotencyKey,
+			},
+			ParamsStruct: params,
+			Raw:          r,
+		}
+
+		type (
+			Request  = *RedemptionCreation
+			Params   = CreateRedemptionParams
+			Response = CreateRedemptionRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackCreateRedemptionParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.CreateRedemption(ctx, request, params)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.CreateRedemption(ctx, request, params)
+	}
+	if err != nil {
+		if errRes, ok := errors.Into[*ProblemStatusCode](err); ok {
+			if err := encodeErrorResponse(errRes, w, span); err != nil {
+				defer recordError("Internal", err)
+			}
+			return
+		}
+		if errors.Is(err, ht.ErrNotImplemented) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+			return
+		}
+		if err := encodeErrorResponse(s.h.NewError(ctx, err), w, span); err != nil {
+			defer recordError("Internal", err)
+		}
+		return
+	}
+
+	if err := encodeCreateRedemptionResponse(response, w, span); err != nil {
 		defer recordError("EncodeResponse", err)
 		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
 			s.cfg.ErrorHandler(ctx, w, r, err)
@@ -4197,13 +4710,25 @@ func (s *Server) handleCreateMembershipRequest(args [0]string, argsEscaped bool,
 
 // handleCreateRegistrationRequest handles createRegistration operation.
 //
-// Redeems an Invitation code, making the signed-in identity a User with the role the Invitation grants
-// and the display name it gives (ADR-0017). An Invitation to a Household also makes the new User a
-// member of that Household, in the same step (ADR-0025). An unknown, expired, superseded, revoked or
-// already used code gets 422 with one generic problem, so codes can't be probed. A display name of
-// only spaces gets 422 `/problems/invalid-user`. An identity that is already a User gets 409
-// `/problems/already-registered`, and redeems an Invitation to a Household with `createMembership`
-// instead.
+// Redeems an Invitation code of any kind for an Unregistered caller, making the signed-in identity a
+// User with the display name it gives (ADR-0017), or giving that name to the User of one removed from
+// every Realm, and admitting them to the code's Realm (ADR-0030):
+//
+//   - a bootstrap Invitation also makes them the Realm's first Operator, and needs `realm_name`, which
+//     names the Realm. Without it the answer is 422 `/problems/realm-name-required` and the code stays
+//     unused;
+//   - a recovery Invitation also makes them an Operator of the Realm;
+//   - an Invitation to a Household also makes them a member of that Household, in the same step
+//     (ADR-0025);
+//   - an Invitation to the Realm admits them only.
+//
+// `realm_name` is ignored for every code but a bootstrap one. It answers with the Realm and, for an
+// Invitation to a Household, the Household joined.
+//
+// An unknown, expired, superseded, revoked or already used code gets 422
+// `/problems/invalid-invitation`, one generic problem, so codes can't be probed. A display name of
+// only spaces gets 422 `/problems/invalid-user`. A caller admitted to any Realm gets 409
+// `/problems/already-registered`, and redeems the code with `createRedemption` instead.
 //
 // `display_name` is required since `v0.4.0`.
 //
@@ -4361,7 +4886,7 @@ func (s *Server) handleCreateRegistrationRequest(args [0]string, argsEscaped boo
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    CreateRegistrationOperation,
-			OperationSummary: "Redeem an Invitation",
+			OperationSummary: "Redeem an Invitation to register",
 			OperationID:      "createRegistration",
 			Body:             request,
 			RawBody:          rawBody,
@@ -4439,17 +4964,17 @@ func (s *Server) handleCreateRegistrationRequest(args [0]string, argsEscaped boo
 // gets 409 with the problem type `/problems/rule-preview-stale`, `expected_count` and `count`, and
 // nothing is recorded: preview again.
 //
-// POST /households/{household_id}/rules
-func (s *Server) handleCreateRuleRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+// POST /realms/{realm_id}/households/{household_id}/rules
+func (s *Server) handleCreateRuleRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
 	// Set the matched route, so that instrumentation like otelhttp can use it
 	// as http.route.
-	r.Pattern = "/households/{household_id}/rules"
+	r.Pattern = "/realms/{realm_id}/households/{household_id}/rules"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("createRule"),
 		semconv.HTTPRequestMethodKey.String("POST"),
-		semconv.HTTPRouteKey.String("/households/{household_id}/rules"),
+		semconv.HTTPRouteKey.String("/realms/{realm_id}/households/{household_id}/rules"),
 	}
 	// Add attributes from config.
 	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
@@ -4599,6 +5124,10 @@ func (s *Server) handleCreateRuleRequest(args [1]string, argsEscaped bool, w htt
 			RawBody:          rawBody,
 			Params: middleware.Parameters{
 				{
+					Name: "realm_id",
+					In:   "path",
+				}: params.RealmID,
+				{
 					Name: "household_id",
 					In:   "path",
 				}: params.HouseholdID,
@@ -4672,17 +5201,17 @@ func (s *Server) handleCreateRuleRequest(args [1]string, argsEscaped bool, w htt
 // Household's `/problems/invalid-category`, and an Internal one `/problems/internal-category`. The
 // Category's kind must agree with the amount's sign (ADR-0004).
 //
-// POST /households/{household_id}/scheduled-transactions
-func (s *Server) handleCreateScheduledTransactionRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+// POST /realms/{realm_id}/households/{household_id}/scheduled-transactions
+func (s *Server) handleCreateScheduledTransactionRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
 	// Set the matched route, so that instrumentation like otelhttp can use it
 	// as http.route.
-	r.Pattern = "/households/{household_id}/scheduled-transactions"
+	r.Pattern = "/realms/{realm_id}/households/{household_id}/scheduled-transactions"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("createScheduledTransaction"),
 		semconv.HTTPRequestMethodKey.String("POST"),
-		semconv.HTTPRouteKey.String("/households/{household_id}/scheduled-transactions"),
+		semconv.HTTPRouteKey.String("/realms/{realm_id}/households/{household_id}/scheduled-transactions"),
 	}
 	// Add attributes from config.
 	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
@@ -4832,6 +5361,10 @@ func (s *Server) handleCreateScheduledTransactionRequest(args [1]string, argsEsc
 			RawBody:          rawBody,
 			Params: middleware.Parameters{
 				{
+					Name: "realm_id",
+					In:   "path",
+				}: params.RealmID,
+				{
 					Name: "household_id",
 					In:   "path",
 				}: params.HouseholdID,
@@ -4896,17 +5429,17 @@ func (s *Server) handleCreateScheduledTransactionRequest(args [1]string, argsEsc
 // Deletes the Rule: it suggests nothing from now on, and its name can be used again. Accepted
 // Transactions keep their Category, and their `category_source` keeps naming it.
 //
-// DELETE /households/{household_id}/rules/{rule_id}
-func (s *Server) handleDeleteRuleRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+// DELETE /realms/{realm_id}/households/{household_id}/rules/{rule_id}
+func (s *Server) handleDeleteRuleRequest(args [3]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
 	// Set the matched route, so that instrumentation like otelhttp can use it
 	// as http.route.
-	r.Pattern = "/households/{household_id}/rules/{rule_id}"
+	r.Pattern = "/realms/{realm_id}/households/{household_id}/rules/{rule_id}"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("deleteRule"),
 		semconv.HTTPRequestMethodKey.String("DELETE"),
-		semconv.HTTPRouteKey.String("/households/{household_id}/rules/{rule_id}"),
+		semconv.HTTPRouteKey.String("/realms/{realm_id}/households/{household_id}/rules/{rule_id}"),
 	}
 	// Add attributes from config.
 	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
@@ -5041,6 +5574,10 @@ func (s *Server) handleDeleteRuleRequest(args [2]string, argsEscaped bool, w htt
 			RawBody:          rawBody,
 			Params: middleware.Parameters{
 				{
+					Name: "realm_id",
+					In:   "path",
+				}: params.RealmID,
+				{
 					Name: "household_id",
 					In:   "path",
 				}: params.HouseholdID,
@@ -5110,17 +5647,17 @@ func (s *Server) handleDeleteRuleRequest(args [2]string, argsEscaped bool, w htt
 // any of its Occurrences was ever Matched or Skipped, even if that was later undone, it can't be
 // deleted (409 `/problems/scheduled-transaction-settled`): set its end date instead.
 //
-// DELETE /households/{household_id}/scheduled-transactions/{scheduled_transaction_id}
-func (s *Server) handleDeleteScheduledTransactionRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+// DELETE /realms/{realm_id}/households/{household_id}/scheduled-transactions/{scheduled_transaction_id}
+func (s *Server) handleDeleteScheduledTransactionRequest(args [3]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
 	// Set the matched route, so that instrumentation like otelhttp can use it
 	// as http.route.
-	r.Pattern = "/households/{household_id}/scheduled-transactions/{scheduled_transaction_id}"
+	r.Pattern = "/realms/{realm_id}/households/{household_id}/scheduled-transactions/{scheduled_transaction_id}"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("deleteScheduledTransaction"),
 		semconv.HTTPRequestMethodKey.String("DELETE"),
-		semconv.HTTPRouteKey.String("/households/{household_id}/scheduled-transactions/{scheduled_transaction_id}"),
+		semconv.HTTPRouteKey.String("/realms/{realm_id}/households/{household_id}/scheduled-transactions/{scheduled_transaction_id}"),
 	}
 	// Add attributes from config.
 	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
@@ -5255,6 +5792,10 @@ func (s *Server) handleDeleteScheduledTransactionRequest(args [2]string, argsEsc
 			RawBody:          rawBody,
 			Params: middleware.Parameters{
 				{
+					Name: "realm_id",
+					In:   "path",
+				}: params.RealmID,
+				{
 					Name: "household_id",
 					In:   "path",
 				}: params.HouseholdID,
@@ -5318,6 +5859,217 @@ func (s *Server) handleDeleteScheduledTransactionRequest(args [2]string, argsEsc
 	}
 }
 
+// handleDemoteOperatorRequest handles demoteOperator operation.
+//
+// Demotes an Operator of the Realm, the caller included; they stay admitted (ADR-0030). Every Operator
+// gets an `OPERATOR_DEMOTED` Notification. The Realm's last Operator gets 409
+// `/problems/last-operator`. Operators only: any other User admitted to the Realm gets 403
+// `/problems/operator-required`. A User who isn't an Operator gets 404.
+//
+// DELETE /realms/{realm_id}/operators/{user_id}
+func (s *Server) handleDemoteOperatorRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/realms/{realm_id}/operators/{user_id}"
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("demoteOperator"),
+		semconv.HTTPRequestMethodKey.String("DELETE"),
+		semconv.HTTPRouteKey.String("/realms/{realm_id}/operators/{user_id}"),
+	}
+	// Add attributes from config.
+	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
+
+	// Start a span for this request.
+	ctx, span := s.cfg.Tracer.Start(r.Context(), DemoteOperatorOperation,
+		trace.WithAttributes(otelAttrs...),
+		serverSpanKind,
+	)
+	defer span.End()
+
+	// Add Labeler to context.
+	labeler := &Labeler{attrs: otelAttrs}
+	ctx = contextWithLabeler(ctx, labeler)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		elapsedDuration := time.Since(startTime)
+
+		attrSet := labeler.AttributeSet()
+		attrs := attrSet.ToSlice()
+		code := statusWriter.status
+		if code != 0 {
+			codeAttr := semconv.HTTPResponseStatusCode(code)
+			attrs = append(attrs, codeAttr)
+			span.SetAttributes(attrs...)
+		}
+		attrOpt := metric.WithAttributes(attrs...)
+
+		// Increment request counter.
+		s.requests.Add(ctx, 1, attrOpt)
+
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		s.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), attrOpt)
+	}()
+
+	var (
+		recordError = func(stage string, err error) {
+			span.RecordError(err)
+
+			// https://opentelemetry.io/docs/specs/semconv/http/http-spans/#status
+			// Span Status MUST be left unset if HTTP status code was in the 1xx, 2xx or 3xx ranges,
+			// unless there was another error (e.g., network error receiving the response body; or 3xx codes with
+			// max redirects exceeded), in which case status MUST be set to Error.
+			code := statusWriter.status
+			if code < 100 || code >= 500 {
+				span.SetStatus(codes.Error, stage)
+			}
+
+			attrSet := labeler.AttributeSet()
+			attrs := attrSet.ToSlice()
+			if code != 0 {
+				attrs = append(attrs, semconv.HTTPResponseStatusCode(code))
+			}
+
+			s.errors.Add(ctx, 1, metric.WithAttributes(attrs...))
+		}
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: DemoteOperatorOperation,
+			ID:   "demoteOperator",
+		}
+	)
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			sctx, ok, err := s.securityBearerAuth(ctx, DemoteOperatorOperation, r)
+			if err != nil {
+				err = &ogenerrors.SecurityError{
+					OperationContext: opErrContext,
+					Security:         "BearerAuth",
+					Err:              err,
+				}
+				if encodeErr := encodeErrorResponse(s.h.NewError(ctx, err), w, span); encodeErr != nil {
+					defer recordError("Security:BearerAuth", err)
+				}
+				return
+			}
+			if ok {
+				satisfied[0] |= 1 << 0
+				ctx = sctx
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			err = &ogenerrors.SecurityError{
+				OperationContext: opErrContext,
+				Err:              ogenerrors.ErrSecurityRequirementIsNotSatisfied,
+			}
+			if encodeErr := encodeErrorResponse(s.h.NewError(ctx, err), w, span); encodeErr != nil {
+				defer recordError("Security", err)
+			}
+			return
+		}
+	}
+	params, err := decodeDemoteOperatorParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	var rawBody []byte
+
+	var response DemoteOperatorRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    DemoteOperatorOperation,
+			OperationSummary: "Demote an Operator",
+			OperationID:      "demoteOperator",
+			Body:             nil,
+			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "realm_id",
+					In:   "path",
+				}: params.RealmID,
+				{
+					Name: "user_id",
+					In:   "path",
+				}: params.UserID,
+			},
+			ParamsStruct: params,
+			Raw:          r,
+		}
+
+		type (
+			Request  = struct{}
+			Params   = DemoteOperatorParams
+			Response = DemoteOperatorRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackDemoteOperatorParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.DemoteOperator(ctx, params)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.DemoteOperator(ctx, params)
+	}
+	if err != nil {
+		if errRes, ok := errors.Into[*ProblemStatusCode](err); ok {
+			if err := encodeErrorResponse(errRes, w, span); err != nil {
+				defer recordError("Internal", err)
+			}
+			return
+		}
+		if errors.Is(err, ht.ErrNotImplemented) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+			return
+		}
+		if err := encodeErrorResponse(s.h.NewError(ctx, err), w, span); err != nil {
+			defer recordError("Internal", err)
+		}
+		return
+	}
+
+	if err := encodeDemoteOperatorResponse(response, w, span); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
 // handleDiscardImportedTransactionRequest handles discardImportedTransaction operation.
 //
 // Discards a pending Imported transaction, for example one whose Transaction was reversed, or a
@@ -5330,17 +6082,17 @@ func (s *Server) handleDeleteScheduledTransactionRequest(args [2]string, argsEsc
 // gets 409 `/problems/month-not-open-yet`, but a Suspected duplicate there can still be Discarded
 // (ADR-0024). Both problems name the `booking_month`, and the second also the Account's `open_month`.
 //
-// POST /households/{household_id}/imported-transactions/{imported_transaction_id}/discard
-func (s *Server) handleDiscardImportedTransactionRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+// POST /realms/{realm_id}/households/{household_id}/imported-transactions/{imported_transaction_id}/discard
+func (s *Server) handleDiscardImportedTransactionRequest(args [3]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
 	// Set the matched route, so that instrumentation like otelhttp can use it
 	// as http.route.
-	r.Pattern = "/households/{household_id}/imported-transactions/{imported_transaction_id}/discard"
+	r.Pattern = "/realms/{realm_id}/households/{household_id}/imported-transactions/{imported_transaction_id}/discard"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("discardImportedTransaction"),
 		semconv.HTTPRequestMethodKey.String("POST"),
-		semconv.HTTPRouteKey.String("/households/{household_id}/imported-transactions/{imported_transaction_id}/discard"),
+		semconv.HTTPRouteKey.String("/realms/{realm_id}/households/{household_id}/imported-transactions/{imported_transaction_id}/discard"),
 	}
 	// Add attributes from config.
 	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
@@ -5475,6 +6227,10 @@ func (s *Server) handleDiscardImportedTransactionRequest(args [2]string, argsEsc
 			RawBody:          rawBody,
 			Params: middleware.Parameters{
 				{
+					Name: "realm_id",
+					In:   "path",
+				}: params.RealmID,
+				{
 					Name: "household_id",
 					In:   "path",
 				}: params.HouseholdID,
@@ -5543,17 +6299,17 @@ func (s *Server) handleDiscardImportedTransactionRequest(args [2]string, argsEsc
 // Returns an Account of the Household with its current balance, or that it is awaiting its first
 // Statement import.
 //
-// GET /households/{household_id}/accounts/{account_id}
-func (s *Server) handleGetAccountRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+// GET /realms/{realm_id}/households/{household_id}/accounts/{account_id}
+func (s *Server) handleGetAccountRequest(args [3]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
 	// Set the matched route, so that instrumentation like otelhttp can use it
 	// as http.route.
-	r.Pattern = "/households/{household_id}/accounts/{account_id}"
+	r.Pattern = "/realms/{realm_id}/households/{household_id}/accounts/{account_id}"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("getAccount"),
 		semconv.HTTPRequestMethodKey.String("GET"),
-		semconv.HTTPRouteKey.String("/households/{household_id}/accounts/{account_id}"),
+		semconv.HTTPRouteKey.String("/realms/{realm_id}/households/{household_id}/accounts/{account_id}"),
 	}
 	// Add attributes from config.
 	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
@@ -5688,6 +6444,10 @@ func (s *Server) handleGetAccountRequest(args [2]string, argsEscaped bool, w htt
 			RawBody:          rawBody,
 			Params: middleware.Parameters{
 				{
+					Name: "realm_id",
+					In:   "path",
+				}: params.RealmID,
+				{
 					Name: "household_id",
 					In:   "path",
 				}: params.HouseholdID,
@@ -5758,17 +6518,17 @@ func (s *Server) handleGetAccountRequest(args [2]string, argsEscaped bool, w htt
 // month from the start date's month on can be read, a later one as `NOT_OPEN_YET`; a month before the
 // start date's month gets 404. It is always current: it is read in the request's own transaction.
 //
-// GET /households/{household_id}/accounts/{account_id}/months/{booking_month}
-func (s *Server) handleGetAccountMonthRequest(args [3]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+// GET /realms/{realm_id}/households/{household_id}/accounts/{account_id}/months/{booking_month}
+func (s *Server) handleGetAccountMonthRequest(args [4]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
 	// Set the matched route, so that instrumentation like otelhttp can use it
 	// as http.route.
-	r.Pattern = "/households/{household_id}/accounts/{account_id}/months/{booking_month}"
+	r.Pattern = "/realms/{realm_id}/households/{household_id}/accounts/{account_id}/months/{booking_month}"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("getAccountMonth"),
 		semconv.HTTPRequestMethodKey.String("GET"),
-		semconv.HTTPRouteKey.String("/households/{household_id}/accounts/{account_id}/months/{booking_month}"),
+		semconv.HTTPRouteKey.String("/realms/{realm_id}/households/{household_id}/accounts/{account_id}/months/{booking_month}"),
 	}
 	// Add attributes from config.
 	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
@@ -5903,6 +6663,10 @@ func (s *Server) handleGetAccountMonthRequest(args [3]string, argsEscaped bool, 
 			RawBody:          rawBody,
 			Params: middleware.Parameters{
 				{
+					Name: "realm_id",
+					In:   "path",
+				}: params.RealmID,
+				{
 					Name: "household_id",
 					In:   "path",
 				}: params.HouseholdID,
@@ -5973,17 +6737,17 @@ func (s *Server) handleGetAccountMonthRequest(args [3]string, argsEscaped bool, 
 // When a root with a Budget is moved under another Category, its Budget merges into its new root's
 // across its whole history, shortly after the move, and it is left with an empty plan (ADR-0028).
 //
-// GET /households/{household_id}/budgets/{category_id}
-func (s *Server) handleGetBudgetRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+// GET /realms/{realm_id}/households/{household_id}/budgets/{category_id}
+func (s *Server) handleGetBudgetRequest(args [3]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
 	// Set the matched route, so that instrumentation like otelhttp can use it
 	// as http.route.
-	r.Pattern = "/households/{household_id}/budgets/{category_id}"
+	r.Pattern = "/realms/{realm_id}/households/{household_id}/budgets/{category_id}"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("getBudget"),
 		semconv.HTTPRequestMethodKey.String("GET"),
-		semconv.HTTPRouteKey.String("/households/{household_id}/budgets/{category_id}"),
+		semconv.HTTPRouteKey.String("/realms/{realm_id}/households/{household_id}/budgets/{category_id}"),
 	}
 	// Add attributes from config.
 	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
@@ -6118,6 +6882,10 @@ func (s *Server) handleGetBudgetRequest(args [2]string, argsEscaped bool, w http
 			RawBody:          rawBody,
 			Params: middleware.Parameters{
 				{
+					Name: "realm_id",
+					In:   "path",
+				}: params.RealmID,
+				{
 					Name: "household_id",
 					In:   "path",
 				}: params.HouseholdID,
@@ -6192,17 +6960,17 @@ func (s *Server) handleGetBudgetRequest(args [2]string, argsEscaped bool, w http
 // out because it was in another currency than the Base currency (Income, Expense and Uncategorised
 // rows).
 //
-// GET /households/{household_id}/budget-months/{month}
-func (s *Server) handleGetBudgetMonthRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+// GET /realms/{realm_id}/households/{household_id}/budget-months/{month}
+func (s *Server) handleGetBudgetMonthRequest(args [3]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
 	// Set the matched route, so that instrumentation like otelhttp can use it
 	// as http.route.
-	r.Pattern = "/households/{household_id}/budget-months/{month}"
+	r.Pattern = "/realms/{realm_id}/households/{household_id}/budget-months/{month}"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("getBudgetMonth"),
 		semconv.HTTPRequestMethodKey.String("GET"),
-		semconv.HTTPRouteKey.String("/households/{household_id}/budget-months/{month}"),
+		semconv.HTTPRouteKey.String("/realms/{realm_id}/households/{household_id}/budget-months/{month}"),
 	}
 	// Add attributes from config.
 	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
@@ -6337,6 +7105,10 @@ func (s *Server) handleGetBudgetMonthRequest(args [2]string, argsEscaped bool, w
 			RawBody:          rawBody,
 			Params: middleware.Parameters{
 				{
+					Name: "realm_id",
+					In:   "path",
+				}: params.RealmID,
+				{
 					Name: "household_id",
 					In:   "path",
 				}: params.HouseholdID,
@@ -6406,17 +7178,17 @@ func (s *Server) handleGetBudgetMonthRequest(args [2]string, argsEscaped bool, w
 //
 // `uncategorised` and `not_converted` are the year's, as in the month view.
 //
-// GET /households/{household_id}/budget-years/{year}
-func (s *Server) handleGetBudgetYearRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+// GET /realms/{realm_id}/households/{household_id}/budget-years/{year}
+func (s *Server) handleGetBudgetYearRequest(args [3]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
 	// Set the matched route, so that instrumentation like otelhttp can use it
 	// as http.route.
-	r.Pattern = "/households/{household_id}/budget-years/{year}"
+	r.Pattern = "/realms/{realm_id}/households/{household_id}/budget-years/{year}"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("getBudgetYear"),
 		semconv.HTTPRequestMethodKey.String("GET"),
-		semconv.HTTPRouteKey.String("/households/{household_id}/budget-years/{year}"),
+		semconv.HTTPRouteKey.String("/realms/{realm_id}/households/{household_id}/budget-years/{year}"),
 	}
 	// Add attributes from config.
 	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
@@ -6551,6 +7323,10 @@ func (s *Server) handleGetBudgetYearRequest(args [2]string, argsEscaped bool, w 
 			RawBody:          rawBody,
 			Params: middleware.Parameters{
 				{
+					Name: "realm_id",
+					In:   "path",
+				}: params.RealmID,
+				{
 					Name: "household_id",
 					In:   "path",
 				}: params.HouseholdID,
@@ -6625,17 +7401,17 @@ func (s *Server) handleGetBudgetYearRequest(args [2]string, argsEscaped bool, w 
 // with the lowest balance. `pending` is the note on what the Forecast leaves out: the Account's
 // pending Imported transactions, not yet booked.
 //
-// GET /households/{household_id}/forecast
-func (s *Server) handleGetForecastRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+// GET /realms/{realm_id}/households/{household_id}/forecast
+func (s *Server) handleGetForecastRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
 	// Set the matched route, so that instrumentation like otelhttp can use it
 	// as http.route.
-	r.Pattern = "/households/{household_id}/forecast"
+	r.Pattern = "/realms/{realm_id}/households/{household_id}/forecast"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("getForecast"),
 		semconv.HTTPRequestMethodKey.String("GET"),
-		semconv.HTTPRouteKey.String("/households/{household_id}/forecast"),
+		semconv.HTTPRouteKey.String("/realms/{realm_id}/households/{household_id}/forecast"),
 	}
 	// Add attributes from config.
 	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
@@ -6770,6 +7546,10 @@ func (s *Server) handleGetForecastRequest(args [1]string, argsEscaped bool, w ht
 			RawBody:          rawBody,
 			Params: middleware.Parameters{
 				{
+					Name: "realm_id",
+					In:   "path",
+				}: params.RealmID,
+				{
 					Name: "household_id",
 					In:   "path",
 				}: params.HouseholdID,
@@ -6827,20 +7607,21 @@ func (s *Server) handleGetForecastRequest(args [1]string, argsEscaped bool, w ht
 
 // handleGetHouseholdRequest handles getHousehold operation.
 //
-// Returns a Household the caller is a member of. Any other Household, and every Household for an
-// unregistered caller, is 404: a 403 would confirm that it exists.
+// Returns a Household of the Realm the caller is a member of. Any other Household, one in another
+// Realm included, and every Household for an Unregistered caller, is 404: a 403 would confirm that it
+// exists.
 //
-// GET /households/{household_id}
-func (s *Server) handleGetHouseholdRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+// GET /realms/{realm_id}/households/{household_id}
+func (s *Server) handleGetHouseholdRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
 	// Set the matched route, so that instrumentation like otelhttp can use it
 	// as http.route.
-	r.Pattern = "/households/{household_id}"
+	r.Pattern = "/realms/{realm_id}/households/{household_id}"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("getHousehold"),
 		semconv.HTTPRequestMethodKey.String("GET"),
-		semconv.HTTPRouteKey.String("/households/{household_id}"),
+		semconv.HTTPRouteKey.String("/realms/{realm_id}/households/{household_id}"),
 	}
 	// Add attributes from config.
 	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
@@ -6975,6 +7756,10 @@ func (s *Server) handleGetHouseholdRequest(args [1]string, argsEscaped bool, w h
 			RawBody:          rawBody,
 			Params: middleware.Parameters{
 				{
+					Name: "realm_id",
+					In:   "path",
+				}: params.RealmID,
+				{
 					Name: "household_id",
 					In:   "path",
 				}: params.HouseholdID,
@@ -7035,17 +7820,17 @@ func (s *Server) handleGetHouseholdRequest(args [1]string, argsEscaped bool, w h
 // Returns a confirmed Match: the two Transfer legs it links, who confirmed it and when. A Match
 // removed by reversing one of its legs, or by `unmatchTransferLegs`, gets 404.
 //
-// GET /households/{household_id}/matches/{match_id}
-func (s *Server) handleGetMatchRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+// GET /realms/{realm_id}/households/{household_id}/matches/{match_id}
+func (s *Server) handleGetMatchRequest(args [3]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
 	// Set the matched route, so that instrumentation like otelhttp can use it
 	// as http.route.
-	r.Pattern = "/households/{household_id}/matches/{match_id}"
+	r.Pattern = "/realms/{realm_id}/households/{household_id}/matches/{match_id}"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("getMatch"),
 		semconv.HTTPRequestMethodKey.String("GET"),
-		semconv.HTTPRouteKey.String("/households/{household_id}/matches/{match_id}"),
+		semconv.HTTPRouteKey.String("/realms/{realm_id}/households/{household_id}/matches/{match_id}"),
 	}
 	// Add attributes from config.
 	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
@@ -7180,6 +7965,10 @@ func (s *Server) handleGetMatchRequest(args [2]string, argsEscaped bool, w http.
 			RawBody:          rawBody,
 			Params: middleware.Parameters{
 				{
+					Name: "realm_id",
+					In:   "path",
+				}: params.RealmID,
+				{
 					Name: "household_id",
 					In:   "path",
 				}: params.HouseholdID,
@@ -7241,9 +8030,9 @@ func (s *Server) handleGetMatchRequest(args [2]string, argsEscaped bool, w http.
 
 // handleGetMeRequest handles getMe operation.
 //
-// Returns the User the bearer token belongs to, and whether they are Instance administrator. An
-// identity that has signed in but not redeemed an Invitation is not a User yet and gets 403 with the
-// problem type `/problems/registration-required` (ADR-0017).
+// Returns the User the bearer token belongs to. An identity that is Unregistered, because it never
+// redeemed an Invitation or has been removed from every Realm, gets 403 with the problem type
+// `/problems/registration-required` (ADR-0017, ADR-0030).
 //
 // GET /me
 func (s *Server) handleGetMeRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -7430,22 +8219,227 @@ func (s *Server) handleGetMeRequest(args [0]string, argsEscaped bool, w http.Res
 	}
 }
 
+// handleGetRealmRequest handles getRealm operation.
+//
+// Returns a Realm the caller is admitted to. Any other Realm, and every Realm for an Unregistered
+// caller, is 404: a 403 would confirm that it exists. So is every operation under it (ADR-0030).
+//
+// GET /realms/{realm_id}
+func (s *Server) handleGetRealmRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/realms/{realm_id}"
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("getRealm"),
+		semconv.HTTPRequestMethodKey.String("GET"),
+		semconv.HTTPRouteKey.String("/realms/{realm_id}"),
+	}
+	// Add attributes from config.
+	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
+
+	// Start a span for this request.
+	ctx, span := s.cfg.Tracer.Start(r.Context(), GetRealmOperation,
+		trace.WithAttributes(otelAttrs...),
+		serverSpanKind,
+	)
+	defer span.End()
+
+	// Add Labeler to context.
+	labeler := &Labeler{attrs: otelAttrs}
+	ctx = contextWithLabeler(ctx, labeler)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		elapsedDuration := time.Since(startTime)
+
+		attrSet := labeler.AttributeSet()
+		attrs := attrSet.ToSlice()
+		code := statusWriter.status
+		if code != 0 {
+			codeAttr := semconv.HTTPResponseStatusCode(code)
+			attrs = append(attrs, codeAttr)
+			span.SetAttributes(attrs...)
+		}
+		attrOpt := metric.WithAttributes(attrs...)
+
+		// Increment request counter.
+		s.requests.Add(ctx, 1, attrOpt)
+
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		s.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), attrOpt)
+	}()
+
+	var (
+		recordError = func(stage string, err error) {
+			span.RecordError(err)
+
+			// https://opentelemetry.io/docs/specs/semconv/http/http-spans/#status
+			// Span Status MUST be left unset if HTTP status code was in the 1xx, 2xx or 3xx ranges,
+			// unless there was another error (e.g., network error receiving the response body; or 3xx codes with
+			// max redirects exceeded), in which case status MUST be set to Error.
+			code := statusWriter.status
+			if code < 100 || code >= 500 {
+				span.SetStatus(codes.Error, stage)
+			}
+
+			attrSet := labeler.AttributeSet()
+			attrs := attrSet.ToSlice()
+			if code != 0 {
+				attrs = append(attrs, semconv.HTTPResponseStatusCode(code))
+			}
+
+			s.errors.Add(ctx, 1, metric.WithAttributes(attrs...))
+		}
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: GetRealmOperation,
+			ID:   "getRealm",
+		}
+	)
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			sctx, ok, err := s.securityBearerAuth(ctx, GetRealmOperation, r)
+			if err != nil {
+				err = &ogenerrors.SecurityError{
+					OperationContext: opErrContext,
+					Security:         "BearerAuth",
+					Err:              err,
+				}
+				if encodeErr := encodeErrorResponse(s.h.NewError(ctx, err), w, span); encodeErr != nil {
+					defer recordError("Security:BearerAuth", err)
+				}
+				return
+			}
+			if ok {
+				satisfied[0] |= 1 << 0
+				ctx = sctx
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			err = &ogenerrors.SecurityError{
+				OperationContext: opErrContext,
+				Err:              ogenerrors.ErrSecurityRequirementIsNotSatisfied,
+			}
+			if encodeErr := encodeErrorResponse(s.h.NewError(ctx, err), w, span); encodeErr != nil {
+				defer recordError("Security", err)
+			}
+			return
+		}
+	}
+	params, err := decodeGetRealmParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	var rawBody []byte
+
+	var response GetRealmRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    GetRealmOperation,
+			OperationSummary: "A Realm",
+			OperationID:      "getRealm",
+			Body:             nil,
+			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "realm_id",
+					In:   "path",
+				}: params.RealmID,
+			},
+			ParamsStruct: params,
+			Raw:          r,
+		}
+
+		type (
+			Request  = struct{}
+			Params   = GetRealmParams
+			Response = GetRealmRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackGetRealmParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.GetRealm(ctx, params)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.GetRealm(ctx, params)
+	}
+	if err != nil {
+		if errRes, ok := errors.Into[*ProblemStatusCode](err); ok {
+			if err := encodeErrorResponse(errRes, w, span); err != nil {
+				defer recordError("Internal", err)
+			}
+			return
+		}
+		if errors.Is(err, ht.ErrNotImplemented) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+			return
+		}
+		if err := encodeErrorResponse(s.h.NewError(ctx, err), w, span); err != nil {
+			defer recordError("Internal", err)
+		}
+		return
+	}
+
+	if err := encodeGetRealmResponse(response, w, span); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
 // handleGetRuleRequest handles getRule operation.
 //
 // The Rule. A deleted Rule is 404, even though Accepted rows may still name it in their
 // `category_source`.
 //
-// GET /households/{household_id}/rules/{rule_id}
-func (s *Server) handleGetRuleRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+// GET /realms/{realm_id}/households/{household_id}/rules/{rule_id}
+func (s *Server) handleGetRuleRequest(args [3]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
 	// Set the matched route, so that instrumentation like otelhttp can use it
 	// as http.route.
-	r.Pattern = "/households/{household_id}/rules/{rule_id}"
+	r.Pattern = "/realms/{realm_id}/households/{household_id}/rules/{rule_id}"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("getRule"),
 		semconv.HTTPRequestMethodKey.String("GET"),
-		semconv.HTTPRouteKey.String("/households/{household_id}/rules/{rule_id}"),
+		semconv.HTTPRouteKey.String("/realms/{realm_id}/households/{household_id}/rules/{rule_id}"),
 	}
 	// Add attributes from config.
 	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
@@ -7580,6 +8574,10 @@ func (s *Server) handleGetRuleRequest(args [2]string, argsEscaped bool, w http.R
 			RawBody:          rawBody,
 			Params: middleware.Parameters{
 				{
+					Name: "realm_id",
+					In:   "path",
+				}: params.RealmID,
+				{
 					Name: "household_id",
 					In:   "path",
 				}: params.HouseholdID,
@@ -7644,17 +8642,17 @@ func (s *Server) handleGetRuleRequest(args [2]string, argsEscaped bool, w http.R
 // The Scheduled transaction: its terms, by `from_date`, its end date and the date of its next
 // Occurrence. A deleted one is 404.
 //
-// GET /households/{household_id}/scheduled-transactions/{scheduled_transaction_id}
-func (s *Server) handleGetScheduledTransactionRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+// GET /realms/{realm_id}/households/{household_id}/scheduled-transactions/{scheduled_transaction_id}
+func (s *Server) handleGetScheduledTransactionRequest(args [3]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
 	// Set the matched route, so that instrumentation like otelhttp can use it
 	// as http.route.
-	r.Pattern = "/households/{household_id}/scheduled-transactions/{scheduled_transaction_id}"
+	r.Pattern = "/realms/{realm_id}/households/{household_id}/scheduled-transactions/{scheduled_transaction_id}"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("getScheduledTransaction"),
 		semconv.HTTPRequestMethodKey.String("GET"),
-		semconv.HTTPRouteKey.String("/households/{household_id}/scheduled-transactions/{scheduled_transaction_id}"),
+		semconv.HTTPRouteKey.String("/realms/{realm_id}/households/{household_id}/scheduled-transactions/{scheduled_transaction_id}"),
 	}
 	// Add attributes from config.
 	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
@@ -7789,6 +8787,10 @@ func (s *Server) handleGetScheduledTransactionRequest(args [2]string, argsEscape
 			RawBody:          rawBody,
 			Params: middleware.Parameters{
 				{
+					Name: "realm_id",
+					In:   "path",
+				}: params.RealmID,
+				{
 					Name: "household_id",
 					In:   "path",
 				}: params.HouseholdID,
@@ -7858,17 +8860,17 @@ func (s *Server) handleGetScheduledTransactionRequest(args [2]string, argsEscape
 // `/problems/month-closed`. A Suspected duplicate booked in a month that isn't open yet can still be
 // kept, so its Statement import's Balance check never waits on a month that can't open (ADR-0024).
 //
-// POST /households/{household_id}/imported-transactions/{imported_transaction_id}/keep
-func (s *Server) handleKeepImportedTransactionRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+// POST /realms/{realm_id}/households/{household_id}/imported-transactions/{imported_transaction_id}/keep
+func (s *Server) handleKeepImportedTransactionRequest(args [3]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
 	// Set the matched route, so that instrumentation like otelhttp can use it
 	// as http.route.
-	r.Pattern = "/households/{household_id}/imported-transactions/{imported_transaction_id}/keep"
+	r.Pattern = "/realms/{realm_id}/households/{household_id}/imported-transactions/{imported_transaction_id}/keep"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("keepImportedTransaction"),
 		semconv.HTTPRequestMethodKey.String("POST"),
-		semconv.HTTPRouteKey.String("/households/{household_id}/imported-transactions/{imported_transaction_id}/keep"),
+		semconv.HTTPRouteKey.String("/realms/{realm_id}/households/{household_id}/imported-transactions/{imported_transaction_id}/keep"),
 	}
 	// Add attributes from config.
 	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
@@ -8003,6 +9005,10 @@ func (s *Server) handleKeepImportedTransactionRequest(args [2]string, argsEscape
 			RawBody:          rawBody,
 			Params: middleware.Parameters{
 				{
+					Name: "realm_id",
+					In:   "path",
+				}: params.RealmID,
+				{
 					Name: "household_id",
 					In:   "path",
 				}: params.HouseholdID,
@@ -8076,17 +9082,17 @@ func (s *Server) handleKeepImportedTransactionRequest(args [2]string, argsEscape
 // `OPEN` and the rest are `NOT_OPEN_YET`. It is always current: it is read in the request's own
 // transaction.
 //
-// GET /households/{household_id}/accounts/{account_id}/months
-func (s *Server) handleListAccountMonthsRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+// GET /realms/{realm_id}/households/{household_id}/accounts/{account_id}/months
+func (s *Server) handleListAccountMonthsRequest(args [3]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
 	// Set the matched route, so that instrumentation like otelhttp can use it
 	// as http.route.
-	r.Pattern = "/households/{household_id}/accounts/{account_id}/months"
+	r.Pattern = "/realms/{realm_id}/households/{household_id}/accounts/{account_id}/months"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("listAccountMonths"),
 		semconv.HTTPRequestMethodKey.String("GET"),
-		semconv.HTTPRouteKey.String("/households/{household_id}/accounts/{account_id}/months"),
+		semconv.HTTPRouteKey.String("/realms/{realm_id}/households/{household_id}/accounts/{account_id}/months"),
 	}
 	// Add attributes from config.
 	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
@@ -8221,6 +9227,10 @@ func (s *Server) handleListAccountMonthsRequest(args [2]string, argsEscaped bool
 			RawBody:          rawBody,
 			Params: middleware.Parameters{
 				{
+					Name: "realm_id",
+					In:   "path",
+				}: params.RealmID,
+				{
 					Name: "household_id",
 					In:   "path",
 				}: params.HouseholdID,
@@ -8289,17 +9299,17 @@ func (s *Server) handleListAccountMonthsRequest(args [2]string, argsEscaped bool
 // In transit: not Matched and not reversed. The list is always current: it is read in the request's
 // own transaction.
 //
-// GET /households/{household_id}/accounts/{account_id}/transactions
-func (s *Server) handleListAccountTransactionsRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+// GET /realms/{realm_id}/households/{household_id}/accounts/{account_id}/transactions
+func (s *Server) handleListAccountTransactionsRequest(args [3]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
 	// Set the matched route, so that instrumentation like otelhttp can use it
 	// as http.route.
-	r.Pattern = "/households/{household_id}/accounts/{account_id}/transactions"
+	r.Pattern = "/realms/{realm_id}/households/{household_id}/accounts/{account_id}/transactions"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("listAccountTransactions"),
 		semconv.HTTPRequestMethodKey.String("GET"),
-		semconv.HTTPRouteKey.String("/households/{household_id}/accounts/{account_id}/transactions"),
+		semconv.HTTPRouteKey.String("/realms/{realm_id}/households/{household_id}/accounts/{account_id}/transactions"),
 	}
 	// Add attributes from config.
 	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
@@ -8434,6 +9444,10 @@ func (s *Server) handleListAccountTransactionsRequest(args [2]string, argsEscape
 			RawBody:          rawBody,
 			Params: middleware.Parameters{
 				{
+					Name: "realm_id",
+					In:   "path",
+				}: params.RealmID,
+				{
 					Name: "household_id",
 					In:   "path",
 				}: params.HouseholdID,
@@ -8513,17 +9527,17 @@ func (s *Server) handleListAccountTransactionsRequest(args [2]string, argsEscape
 //
 // Lists every Account of the Household, in the order they were added.
 //
-// GET /households/{household_id}/accounts
-func (s *Server) handleListAccountsRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+// GET /realms/{realm_id}/households/{household_id}/accounts
+func (s *Server) handleListAccountsRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
 	// Set the matched route, so that instrumentation like otelhttp can use it
 	// as http.route.
-	r.Pattern = "/households/{household_id}/accounts"
+	r.Pattern = "/realms/{realm_id}/households/{household_id}/accounts"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("listAccounts"),
 		semconv.HTTPRequestMethodKey.String("GET"),
-		semconv.HTTPRouteKey.String("/households/{household_id}/accounts"),
+		semconv.HTTPRouteKey.String("/realms/{realm_id}/households/{household_id}/accounts"),
 	}
 	// Add attributes from config.
 	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
@@ -8658,6 +9672,10 @@ func (s *Server) handleListAccountsRequest(args [1]string, argsEscaped bool, w h
 			RawBody:          rawBody,
 			Params: middleware.Parameters{
 				{
+					Name: "realm_id",
+					In:   "path",
+				}: params.RealmID,
+				{
 					Name: "household_id",
 					In:   "path",
 				}: params.HouseholdID,
@@ -8713,23 +9731,229 @@ func (s *Server) handleListAccountsRequest(args [1]string, argsEscaped bool, w h
 	}
 }
 
+// handleListAdmissionsRequest handles listAdmissions operation.
+//
+// Lists every User admitted to the Realm, oldest Admission first, with their display name, when they
+// were admitted and whether they are an Operator. Operators only: any other User admitted to it gets
+// 403 `/problems/operator-required`.
+//
+// GET /realms/{realm_id}/admissions
+func (s *Server) handleListAdmissionsRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/realms/{realm_id}/admissions"
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("listAdmissions"),
+		semconv.HTTPRequestMethodKey.String("GET"),
+		semconv.HTTPRouteKey.String("/realms/{realm_id}/admissions"),
+	}
+	// Add attributes from config.
+	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
+
+	// Start a span for this request.
+	ctx, span := s.cfg.Tracer.Start(r.Context(), ListAdmissionsOperation,
+		trace.WithAttributes(otelAttrs...),
+		serverSpanKind,
+	)
+	defer span.End()
+
+	// Add Labeler to context.
+	labeler := &Labeler{attrs: otelAttrs}
+	ctx = contextWithLabeler(ctx, labeler)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		elapsedDuration := time.Since(startTime)
+
+		attrSet := labeler.AttributeSet()
+		attrs := attrSet.ToSlice()
+		code := statusWriter.status
+		if code != 0 {
+			codeAttr := semconv.HTTPResponseStatusCode(code)
+			attrs = append(attrs, codeAttr)
+			span.SetAttributes(attrs...)
+		}
+		attrOpt := metric.WithAttributes(attrs...)
+
+		// Increment request counter.
+		s.requests.Add(ctx, 1, attrOpt)
+
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		s.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), attrOpt)
+	}()
+
+	var (
+		recordError = func(stage string, err error) {
+			span.RecordError(err)
+
+			// https://opentelemetry.io/docs/specs/semconv/http/http-spans/#status
+			// Span Status MUST be left unset if HTTP status code was in the 1xx, 2xx or 3xx ranges,
+			// unless there was another error (e.g., network error receiving the response body; or 3xx codes with
+			// max redirects exceeded), in which case status MUST be set to Error.
+			code := statusWriter.status
+			if code < 100 || code >= 500 {
+				span.SetStatus(codes.Error, stage)
+			}
+
+			attrSet := labeler.AttributeSet()
+			attrs := attrSet.ToSlice()
+			if code != 0 {
+				attrs = append(attrs, semconv.HTTPResponseStatusCode(code))
+			}
+
+			s.errors.Add(ctx, 1, metric.WithAttributes(attrs...))
+		}
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: ListAdmissionsOperation,
+			ID:   "listAdmissions",
+		}
+	)
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			sctx, ok, err := s.securityBearerAuth(ctx, ListAdmissionsOperation, r)
+			if err != nil {
+				err = &ogenerrors.SecurityError{
+					OperationContext: opErrContext,
+					Security:         "BearerAuth",
+					Err:              err,
+				}
+				if encodeErr := encodeErrorResponse(s.h.NewError(ctx, err), w, span); encodeErr != nil {
+					defer recordError("Security:BearerAuth", err)
+				}
+				return
+			}
+			if ok {
+				satisfied[0] |= 1 << 0
+				ctx = sctx
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			err = &ogenerrors.SecurityError{
+				OperationContext: opErrContext,
+				Err:              ogenerrors.ErrSecurityRequirementIsNotSatisfied,
+			}
+			if encodeErr := encodeErrorResponse(s.h.NewError(ctx, err), w, span); encodeErr != nil {
+				defer recordError("Security", err)
+			}
+			return
+		}
+	}
+	params, err := decodeListAdmissionsParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	var rawBody []byte
+
+	var response ListAdmissionsRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    ListAdmissionsOperation,
+			OperationSummary: "Who is admitted to the Realm",
+			OperationID:      "listAdmissions",
+			Body:             nil,
+			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "realm_id",
+					In:   "path",
+				}: params.RealmID,
+			},
+			ParamsStruct: params,
+			Raw:          r,
+		}
+
+		type (
+			Request  = struct{}
+			Params   = ListAdmissionsParams
+			Response = ListAdmissionsRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackListAdmissionsParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.ListAdmissions(ctx, params)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.ListAdmissions(ctx, params)
+	}
+	if err != nil {
+		if errRes, ok := errors.Into[*ProblemStatusCode](err); ok {
+			if err := encodeErrorResponse(errRes, w, span); err != nil {
+				defer recordError("Internal", err)
+			}
+			return
+		}
+		if errors.Is(err, ht.ErrNotImplemented) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+			return
+		}
+		if err := encodeErrorResponse(s.h.NewError(ctx, err), w, span); err != nil {
+			defer recordError("Internal", err)
+		}
+		return
+	}
+
+	if err := encodeListAdmissionsResponse(response, w, span); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
 // handleListBudgetsRequest handles listBudgets operation.
 //
 // Lists every root Category that has a Budget in some month, past or future, with its plan, sorted by
 // the Category's name, paged with a cursor. A Category that never had a Budget isn't listed; one whose
 // Budget was ended still is, since its plan keeps every change.
 //
-// GET /households/{household_id}/budgets
-func (s *Server) handleListBudgetsRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+// GET /realms/{realm_id}/households/{household_id}/budgets
+func (s *Server) handleListBudgetsRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
 	// Set the matched route, so that instrumentation like otelhttp can use it
 	// as http.route.
-	r.Pattern = "/households/{household_id}/budgets"
+	r.Pattern = "/realms/{realm_id}/households/{household_id}/budgets"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("listBudgets"),
 		semconv.HTTPRequestMethodKey.String("GET"),
-		semconv.HTTPRouteKey.String("/households/{household_id}/budgets"),
+		semconv.HTTPRouteKey.String("/realms/{realm_id}/households/{household_id}/budgets"),
 	}
 	// Add attributes from config.
 	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
@@ -8864,6 +10088,10 @@ func (s *Server) handleListBudgetsRequest(args [1]string, argsEscaped bool, w ht
 			RawBody:          rawBody,
 			Params: middleware.Parameters{
 				{
+					Name: "realm_id",
+					In:   "path",
+				}: params.RealmID,
+				{
 					Name: "household_id",
 					In:   "path",
 				}: params.HouseholdID,
@@ -8932,17 +10160,17 @@ func (s *Server) handleListBudgetsRequest(args [1]string, argsEscaped bool, w ht
 // Lists every Category of the Household as a tree, Internal Categories included: the root Categories,
 // each with its sub-Categories in `children`. Siblings are sorted by name.
 //
-// GET /households/{household_id}/categories
-func (s *Server) handleListCategoriesRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+// GET /realms/{realm_id}/households/{household_id}/categories
+func (s *Server) handleListCategoriesRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
 	// Set the matched route, so that instrumentation like otelhttp can use it
 	// as http.route.
-	r.Pattern = "/households/{household_id}/categories"
+	r.Pattern = "/realms/{realm_id}/households/{household_id}/categories"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("listCategories"),
 		semconv.HTTPRequestMethodKey.String("GET"),
-		semconv.HTTPRouteKey.String("/households/{household_id}/categories"),
+		semconv.HTTPRouteKey.String("/realms/{realm_id}/households/{household_id}/categories"),
 	}
 	// Add attributes from config.
 	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
@@ -9077,6 +10305,10 @@ func (s *Server) handleListCategoriesRequest(args [1]string, argsEscaped bool, w
 			RawBody:          rawBody,
 			Params: middleware.Parameters{
 				{
+					Name: "realm_id",
+					In:   "path",
+				}: params.RealmID,
+				{
 					Name: "household_id",
 					In:   "path",
 				}: params.HouseholdID,
@@ -9136,17 +10368,17 @@ func (s *Server) handleListCategoriesRequest(args [1]string, argsEscaped bool, w
 //
 // Lists every Connection of the Account, in the order they were created.
 //
-// GET /households/{household_id}/accounts/{account_id}/connections
-func (s *Server) handleListConnectionsRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+// GET /realms/{realm_id}/households/{household_id}/accounts/{account_id}/connections
+func (s *Server) handleListConnectionsRequest(args [3]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
 	// Set the matched route, so that instrumentation like otelhttp can use it
 	// as http.route.
-	r.Pattern = "/households/{household_id}/accounts/{account_id}/connections"
+	r.Pattern = "/realms/{realm_id}/households/{household_id}/accounts/{account_id}/connections"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("listConnections"),
 		semconv.HTTPRequestMethodKey.String("GET"),
-		semconv.HTTPRouteKey.String("/households/{household_id}/accounts/{account_id}/connections"),
+		semconv.HTTPRouteKey.String("/realms/{realm_id}/households/{household_id}/accounts/{account_id}/connections"),
 	}
 	// Add attributes from config.
 	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
@@ -9280,6 +10512,10 @@ func (s *Server) handleListConnectionsRequest(args [2]string, argsEscaped bool, 
 			Body:             nil,
 			RawBody:          rawBody,
 			Params: middleware.Parameters{
+				{
+					Name: "realm_id",
+					In:   "path",
+				}: params.RealmID,
 				{
 					Name: "household_id",
 					In:   "path",
@@ -9533,20 +10769,20 @@ func (s *Server) handleListCurrenciesRequest(args [0]string, argsEscaped bool, w
 
 // handleListHouseholdsRequest handles listHouseholds operation.
 //
-// Lists the Households the caller is a member of. An unregistered caller gets 403 with the problem
-// type `/problems/registration-required`.
+// Lists the Households of the Realm the caller is a member of. An Unregistered caller gets 403 with
+// the problem type `/problems/registration-required`.
 //
-// GET /households
-func (s *Server) handleListHouseholdsRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+// GET /realms/{realm_id}/households
+func (s *Server) handleListHouseholdsRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
 	// Set the matched route, so that instrumentation like otelhttp can use it
 	// as http.route.
-	r.Pattern = "/households"
+	r.Pattern = "/realms/{realm_id}/households"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("listHouseholds"),
 		semconv.HTTPRequestMethodKey.String("GET"),
-		semconv.HTTPRouteKey.String("/households"),
+		semconv.HTTPRouteKey.String("/realms/{realm_id}/households"),
 	}
 	// Add attributes from config.
 	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
@@ -9657,6 +10893,16 @@ func (s *Server) handleListHouseholdsRequest(args [0]string, argsEscaped bool, w
 			return
 		}
 	}
+	params, err := decodeListHouseholdsParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
 
 	var rawBody []byte
 
@@ -9669,14 +10915,19 @@ func (s *Server) handleListHouseholdsRequest(args [0]string, argsEscaped bool, w
 			OperationID:      "listHouseholds",
 			Body:             nil,
 			RawBody:          rawBody,
-			Params:           middleware.Parameters{},
-			ParamsStruct:     nil,
-			Raw:              r,
+			Params: middleware.Parameters{
+				{
+					Name: "realm_id",
+					In:   "path",
+				}: params.RealmID,
+			},
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
 			Request  = struct{}
-			Params   = struct{}
+			Params   = ListHouseholdsParams
 			Response = ListHouseholdsRes
 		)
 		response, err = middleware.HookMiddleware[
@@ -9686,14 +10937,14 @@ func (s *Server) handleListHouseholdsRequest(args [0]string, argsEscaped bool, w
 		](
 			m,
 			mreq,
-			nil,
+			unpackListHouseholdsParams,
 			func(ctx context.Context, request Request, params Params) (response Response, err error) {
-				response, err = s.h.ListHouseholds(ctx)
+				response, err = s.h.ListHouseholds(ctx, params)
 				return response, err
 			},
 		)
 	} else {
-		response, err = s.h.ListHouseholds(ctx)
+		response, err = s.h.ListHouseholds(ctx, params)
 	}
 	if err != nil {
 		if errRes, ok := errors.Into[*ProblemStatusCode](err); ok {
@@ -9729,17 +10980,17 @@ func (s *Server) handleListHouseholdsRequest(args [0]string, argsEscaped bool, w
 // transaction, shown in `resembles`, and waits to be kept or Discarded; `ACCEPTED`: booked in the
 // Ledger; `DISCARDED`: never to reach the Ledger) and `booking_month` only one Booking month.
 //
-// GET /households/{household_id}/accounts/{account_id}/imported-transactions
-func (s *Server) handleListImportedTransactionsRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+// GET /realms/{realm_id}/households/{household_id}/accounts/{account_id}/imported-transactions
+func (s *Server) handleListImportedTransactionsRequest(args [3]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
 	// Set the matched route, so that instrumentation like otelhttp can use it
 	// as http.route.
-	r.Pattern = "/households/{household_id}/accounts/{account_id}/imported-transactions"
+	r.Pattern = "/realms/{realm_id}/households/{household_id}/accounts/{account_id}/imported-transactions"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("listImportedTransactions"),
 		semconv.HTTPRequestMethodKey.String("GET"),
-		semconv.HTTPRouteKey.String("/households/{household_id}/accounts/{account_id}/imported-transactions"),
+		semconv.HTTPRouteKey.String("/realms/{realm_id}/households/{household_id}/accounts/{account_id}/imported-transactions"),
 	}
 	// Add attributes from config.
 	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
@@ -9874,6 +11125,10 @@ func (s *Server) handleListImportedTransactionsRequest(args [2]string, argsEscap
 			RawBody:          rawBody,
 			Params: middleware.Parameters{
 				{
+					Name: "realm_id",
+					In:   "path",
+				}: params.RealmID,
+				{
 					Name: "household_id",
 					In:   "path",
 				}: params.HouseholdID,
@@ -9954,17 +11209,17 @@ func (s *Server) handleListImportedTransactionsRequest(args [2]string, argsEscap
 // Lists the Household's open Invitations, oldest first: those not redeemed, not revoked and not
 // expired. It never returns a code.
 //
-// GET /households/{household_id}/invitations
-func (s *Server) handleListInvitationsRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+// GET /realms/{realm_id}/households/{household_id}/invitations
+func (s *Server) handleListInvitationsRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
 	// Set the matched route, so that instrumentation like otelhttp can use it
 	// as http.route.
-	r.Pattern = "/households/{household_id}/invitations"
+	r.Pattern = "/realms/{realm_id}/households/{household_id}/invitations"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("listInvitations"),
 		semconv.HTTPRequestMethodKey.String("GET"),
-		semconv.HTTPRouteKey.String("/households/{household_id}/invitations"),
+		semconv.HTTPRouteKey.String("/realms/{realm_id}/households/{household_id}/invitations"),
 	}
 	// Add attributes from config.
 	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
@@ -10099,6 +11354,10 @@ func (s *Server) handleListInvitationsRequest(args [1]string, argsEscaped bool, 
 			RawBody:          rawBody,
 			Params: middleware.Parameters{
 				{
+					Name: "realm_id",
+					In:   "path",
+				}: params.RealmID,
+				{
 					Name: "household_id",
 					In:   "path",
 				}: params.HouseholdID,
@@ -10159,17 +11418,17 @@ func (s *Server) handleListInvitationsRequest(args [1]string, argsEscaped bool, 
 // Lists every member of the Household, oldest first, with their display name and when they joined.
 // Every member is equal and sees everything in the Household (ADR-0003).
 //
-// GET /households/{household_id}/members
-func (s *Server) handleListMembersRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+// GET /realms/{realm_id}/households/{household_id}/members
+func (s *Server) handleListMembersRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
 	// Set the matched route, so that instrumentation like otelhttp can use it
 	// as http.route.
-	r.Pattern = "/households/{household_id}/members"
+	r.Pattern = "/realms/{realm_id}/households/{household_id}/members"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("listMembers"),
 		semconv.HTTPRequestMethodKey.String("GET"),
-		semconv.HTTPRouteKey.String("/households/{household_id}/members"),
+		semconv.HTTPRouteKey.String("/realms/{realm_id}/households/{household_id}/members"),
 	}
 	// Add attributes from config.
 	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
@@ -10304,6 +11563,10 @@ func (s *Server) handleListMembersRequest(args [1]string, argsEscaped bool, w ht
 			RawBody:          rawBody,
 			Params: middleware.Parameters{
 				{
+					Name: "realm_id",
+					In:   "path",
+				}: params.RealmID,
+				{
 					Name: "household_id",
 					In:   "path",
 				}: params.HouseholdID,
@@ -10367,17 +11630,17 @@ func (s *Server) handleListMembersRequest(args [1]string, argsEscaped bool, w ht
 // import, and someone joining, leaving or being removed raises a `MEMBER_JOINED`, `MEMBER_LEFT` or
 // `MEMBER_REMOVED` one naming them.
 //
-// GET /households/{household_id}/notifications
-func (s *Server) handleListNotificationsRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+// GET /realms/{realm_id}/households/{household_id}/notifications
+func (s *Server) handleListNotificationsRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
 	// Set the matched route, so that instrumentation like otelhttp can use it
 	// as http.route.
-	r.Pattern = "/households/{household_id}/notifications"
+	r.Pattern = "/realms/{realm_id}/households/{household_id}/notifications"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("listNotifications"),
 		semconv.HTTPRequestMethodKey.String("GET"),
-		semconv.HTTPRouteKey.String("/households/{household_id}/notifications"),
+		semconv.HTTPRouteKey.String("/realms/{realm_id}/households/{household_id}/notifications"),
 	}
 	// Add attributes from config.
 	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
@@ -10512,6 +11775,10 @@ func (s *Server) handleListNotificationsRequest(args [1]string, argsEscaped bool
 			RawBody:          rawBody,
 			Params: middleware.Parameters{
 				{
+					Name: "realm_id",
+					In:   "path",
+				}: params.RealmID,
+				{
 					Name: "household_id",
 					In:   "path",
 				}: params.HouseholdID,
@@ -10576,17 +11843,17 @@ func (s *Server) handleListNotificationsRequest(args [1]string, argsEscaped bool
 // Transaction ID, and taken greedily, so no Transaction is suggested twice. A suggested Match already
 // takes the Occurrence out of the Forecast.
 //
-// GET /households/{household_id}/occurrences
-func (s *Server) handleListOccurrencesRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+// GET /realms/{realm_id}/households/{household_id}/occurrences
+func (s *Server) handleListOccurrencesRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
 	// Set the matched route, so that instrumentation like otelhttp can use it
 	// as http.route.
-	r.Pattern = "/households/{household_id}/occurrences"
+	r.Pattern = "/realms/{realm_id}/households/{household_id}/occurrences"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("listOccurrences"),
 		semconv.HTTPRequestMethodKey.String("GET"),
-		semconv.HTTPRouteKey.String("/households/{household_id}/occurrences"),
+		semconv.HTTPRouteKey.String("/realms/{realm_id}/households/{household_id}/occurrences"),
 	}
 	// Add attributes from config.
 	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
@@ -10721,6 +11988,10 @@ func (s *Server) handleListOccurrencesRequest(args [1]string, argsEscaped bool, 
 			RawBody:          rawBody,
 			Params: middleware.Parameters{
 				{
+					Name: "realm_id",
+					In:   "path",
+				}: params.RealmID,
+				{
 					Name: "household_id",
 					In:   "path",
 				}: params.HouseholdID,
@@ -10780,23 +12051,627 @@ func (s *Server) handleListOccurrencesRequest(args [1]string, argsEscaped bool, 
 	}
 }
 
+// handleListRealmInvitationsRequest handles listRealmInvitations operation.
+//
+// Lists the open Invitations to the Realm alone, oldest first: those not redeemed, not revoked and not
+// expired. Invitations to its Households are not in it. It never returns a code. Operators only: any
+// other User admitted to the Realm gets 403 `/problems/operator-required`.
+//
+// GET /realms/{realm_id}/invitations
+func (s *Server) handleListRealmInvitationsRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/realms/{realm_id}/invitations"
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("listRealmInvitations"),
+		semconv.HTTPRequestMethodKey.String("GET"),
+		semconv.HTTPRouteKey.String("/realms/{realm_id}/invitations"),
+	}
+	// Add attributes from config.
+	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
+
+	// Start a span for this request.
+	ctx, span := s.cfg.Tracer.Start(r.Context(), ListRealmInvitationsOperation,
+		trace.WithAttributes(otelAttrs...),
+		serverSpanKind,
+	)
+	defer span.End()
+
+	// Add Labeler to context.
+	labeler := &Labeler{attrs: otelAttrs}
+	ctx = contextWithLabeler(ctx, labeler)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		elapsedDuration := time.Since(startTime)
+
+		attrSet := labeler.AttributeSet()
+		attrs := attrSet.ToSlice()
+		code := statusWriter.status
+		if code != 0 {
+			codeAttr := semconv.HTTPResponseStatusCode(code)
+			attrs = append(attrs, codeAttr)
+			span.SetAttributes(attrs...)
+		}
+		attrOpt := metric.WithAttributes(attrs...)
+
+		// Increment request counter.
+		s.requests.Add(ctx, 1, attrOpt)
+
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		s.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), attrOpt)
+	}()
+
+	var (
+		recordError = func(stage string, err error) {
+			span.RecordError(err)
+
+			// https://opentelemetry.io/docs/specs/semconv/http/http-spans/#status
+			// Span Status MUST be left unset if HTTP status code was in the 1xx, 2xx or 3xx ranges,
+			// unless there was another error (e.g., network error receiving the response body; or 3xx codes with
+			// max redirects exceeded), in which case status MUST be set to Error.
+			code := statusWriter.status
+			if code < 100 || code >= 500 {
+				span.SetStatus(codes.Error, stage)
+			}
+
+			attrSet := labeler.AttributeSet()
+			attrs := attrSet.ToSlice()
+			if code != 0 {
+				attrs = append(attrs, semconv.HTTPResponseStatusCode(code))
+			}
+
+			s.errors.Add(ctx, 1, metric.WithAttributes(attrs...))
+		}
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: ListRealmInvitationsOperation,
+			ID:   "listRealmInvitations",
+		}
+	)
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			sctx, ok, err := s.securityBearerAuth(ctx, ListRealmInvitationsOperation, r)
+			if err != nil {
+				err = &ogenerrors.SecurityError{
+					OperationContext: opErrContext,
+					Security:         "BearerAuth",
+					Err:              err,
+				}
+				if encodeErr := encodeErrorResponse(s.h.NewError(ctx, err), w, span); encodeErr != nil {
+					defer recordError("Security:BearerAuth", err)
+				}
+				return
+			}
+			if ok {
+				satisfied[0] |= 1 << 0
+				ctx = sctx
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			err = &ogenerrors.SecurityError{
+				OperationContext: opErrContext,
+				Err:              ogenerrors.ErrSecurityRequirementIsNotSatisfied,
+			}
+			if encodeErr := encodeErrorResponse(s.h.NewError(ctx, err), w, span); encodeErr != nil {
+				defer recordError("Security", err)
+			}
+			return
+		}
+	}
+	params, err := decodeListRealmInvitationsParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	var rawBody []byte
+
+	var response ListRealmInvitationsRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    ListRealmInvitationsOperation,
+			OperationSummary: "The Realm's open Invitations",
+			OperationID:      "listRealmInvitations",
+			Body:             nil,
+			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "realm_id",
+					In:   "path",
+				}: params.RealmID,
+			},
+			ParamsStruct: params,
+			Raw:          r,
+		}
+
+		type (
+			Request  = struct{}
+			Params   = ListRealmInvitationsParams
+			Response = ListRealmInvitationsRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackListRealmInvitationsParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.ListRealmInvitations(ctx, params)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.ListRealmInvitations(ctx, params)
+	}
+	if err != nil {
+		if errRes, ok := errors.Into[*ProblemStatusCode](err); ok {
+			if err := encodeErrorResponse(errRes, w, span); err != nil {
+				defer recordError("Internal", err)
+			}
+			return
+		}
+		if errors.Is(err, ht.ErrNotImplemented) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+			return
+		}
+		if err := encodeErrorResponse(s.h.NewError(ctx, err), w, span); err != nil {
+			defer recordError("Internal", err)
+		}
+		return
+	}
+
+	if err := encodeListRealmInvitationsResponse(response, w, span); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
+// handleListRealmNotificationsRequest handles listRealmNotifications operation.
+//
+// Lists every Notification of the Realm, newest first, with whether the caller has marked it read.
+// They are about admission: `OPERATOR_PROMOTED`, `OPERATOR_DEMOTED` and `ADMISSION_REVOKED`
+// (ADR-0030). Operators only: any other User admitted to the Realm gets 403
+// `/problems/operator-required`.
+//
+// GET /realms/{realm_id}/notifications
+func (s *Server) handleListRealmNotificationsRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/realms/{realm_id}/notifications"
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("listRealmNotifications"),
+		semconv.HTTPRequestMethodKey.String("GET"),
+		semconv.HTTPRouteKey.String("/realms/{realm_id}/notifications"),
+	}
+	// Add attributes from config.
+	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
+
+	// Start a span for this request.
+	ctx, span := s.cfg.Tracer.Start(r.Context(), ListRealmNotificationsOperation,
+		trace.WithAttributes(otelAttrs...),
+		serverSpanKind,
+	)
+	defer span.End()
+
+	// Add Labeler to context.
+	labeler := &Labeler{attrs: otelAttrs}
+	ctx = contextWithLabeler(ctx, labeler)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		elapsedDuration := time.Since(startTime)
+
+		attrSet := labeler.AttributeSet()
+		attrs := attrSet.ToSlice()
+		code := statusWriter.status
+		if code != 0 {
+			codeAttr := semconv.HTTPResponseStatusCode(code)
+			attrs = append(attrs, codeAttr)
+			span.SetAttributes(attrs...)
+		}
+		attrOpt := metric.WithAttributes(attrs...)
+
+		// Increment request counter.
+		s.requests.Add(ctx, 1, attrOpt)
+
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		s.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), attrOpt)
+	}()
+
+	var (
+		recordError = func(stage string, err error) {
+			span.RecordError(err)
+
+			// https://opentelemetry.io/docs/specs/semconv/http/http-spans/#status
+			// Span Status MUST be left unset if HTTP status code was in the 1xx, 2xx or 3xx ranges,
+			// unless there was another error (e.g., network error receiving the response body; or 3xx codes with
+			// max redirects exceeded), in which case status MUST be set to Error.
+			code := statusWriter.status
+			if code < 100 || code >= 500 {
+				span.SetStatus(codes.Error, stage)
+			}
+
+			attrSet := labeler.AttributeSet()
+			attrs := attrSet.ToSlice()
+			if code != 0 {
+				attrs = append(attrs, semconv.HTTPResponseStatusCode(code))
+			}
+
+			s.errors.Add(ctx, 1, metric.WithAttributes(attrs...))
+		}
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: ListRealmNotificationsOperation,
+			ID:   "listRealmNotifications",
+		}
+	)
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			sctx, ok, err := s.securityBearerAuth(ctx, ListRealmNotificationsOperation, r)
+			if err != nil {
+				err = &ogenerrors.SecurityError{
+					OperationContext: opErrContext,
+					Security:         "BearerAuth",
+					Err:              err,
+				}
+				if encodeErr := encodeErrorResponse(s.h.NewError(ctx, err), w, span); encodeErr != nil {
+					defer recordError("Security:BearerAuth", err)
+				}
+				return
+			}
+			if ok {
+				satisfied[0] |= 1 << 0
+				ctx = sctx
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			err = &ogenerrors.SecurityError{
+				OperationContext: opErrContext,
+				Err:              ogenerrors.ErrSecurityRequirementIsNotSatisfied,
+			}
+			if encodeErr := encodeErrorResponse(s.h.NewError(ctx, err), w, span); encodeErr != nil {
+				defer recordError("Security", err)
+			}
+			return
+		}
+	}
+	params, err := decodeListRealmNotificationsParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	var rawBody []byte
+
+	var response ListRealmNotificationsRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    ListRealmNotificationsOperation,
+			OperationSummary: "The Realm's Notifications",
+			OperationID:      "listRealmNotifications",
+			Body:             nil,
+			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "realm_id",
+					In:   "path",
+				}: params.RealmID,
+			},
+			ParamsStruct: params,
+			Raw:          r,
+		}
+
+		type (
+			Request  = struct{}
+			Params   = ListRealmNotificationsParams
+			Response = ListRealmNotificationsRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackListRealmNotificationsParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.ListRealmNotifications(ctx, params)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.ListRealmNotifications(ctx, params)
+	}
+	if err != nil {
+		if errRes, ok := errors.Into[*ProblemStatusCode](err); ok {
+			if err := encodeErrorResponse(errRes, w, span); err != nil {
+				defer recordError("Internal", err)
+			}
+			return
+		}
+		if errors.Is(err, ht.ErrNotImplemented) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+			return
+		}
+		if err := encodeErrorResponse(s.h.NewError(ctx, err), w, span); err != nil {
+			defer recordError("Internal", err)
+		}
+		return
+	}
+
+	if err := encodeListRealmNotificationsResponse(response, w, span); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
+// handleListRealmsRequest handles listRealms operation.
+//
+// Lists the Realms the caller is admitted to, in the order they were admitted, with whether the caller
+// is an Operator of each (ADR-0030). An Unregistered caller gets 403 with the problem type
+// `/problems/registration-required`.
+//
+// GET /realms
+func (s *Server) handleListRealmsRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/realms"
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("listRealms"),
+		semconv.HTTPRequestMethodKey.String("GET"),
+		semconv.HTTPRouteKey.String("/realms"),
+	}
+	// Add attributes from config.
+	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
+
+	// Start a span for this request.
+	ctx, span := s.cfg.Tracer.Start(r.Context(), ListRealmsOperation,
+		trace.WithAttributes(otelAttrs...),
+		serverSpanKind,
+	)
+	defer span.End()
+
+	// Add Labeler to context.
+	labeler := &Labeler{attrs: otelAttrs}
+	ctx = contextWithLabeler(ctx, labeler)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		elapsedDuration := time.Since(startTime)
+
+		attrSet := labeler.AttributeSet()
+		attrs := attrSet.ToSlice()
+		code := statusWriter.status
+		if code != 0 {
+			codeAttr := semconv.HTTPResponseStatusCode(code)
+			attrs = append(attrs, codeAttr)
+			span.SetAttributes(attrs...)
+		}
+		attrOpt := metric.WithAttributes(attrs...)
+
+		// Increment request counter.
+		s.requests.Add(ctx, 1, attrOpt)
+
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		s.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), attrOpt)
+	}()
+
+	var (
+		recordError = func(stage string, err error) {
+			span.RecordError(err)
+
+			// https://opentelemetry.io/docs/specs/semconv/http/http-spans/#status
+			// Span Status MUST be left unset if HTTP status code was in the 1xx, 2xx or 3xx ranges,
+			// unless there was another error (e.g., network error receiving the response body; or 3xx codes with
+			// max redirects exceeded), in which case status MUST be set to Error.
+			code := statusWriter.status
+			if code < 100 || code >= 500 {
+				span.SetStatus(codes.Error, stage)
+			}
+
+			attrSet := labeler.AttributeSet()
+			attrs := attrSet.ToSlice()
+			if code != 0 {
+				attrs = append(attrs, semconv.HTTPResponseStatusCode(code))
+			}
+
+			s.errors.Add(ctx, 1, metric.WithAttributes(attrs...))
+		}
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: ListRealmsOperation,
+			ID:   "listRealms",
+		}
+	)
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			sctx, ok, err := s.securityBearerAuth(ctx, ListRealmsOperation, r)
+			if err != nil {
+				err = &ogenerrors.SecurityError{
+					OperationContext: opErrContext,
+					Security:         "BearerAuth",
+					Err:              err,
+				}
+				if encodeErr := encodeErrorResponse(s.h.NewError(ctx, err), w, span); encodeErr != nil {
+					defer recordError("Security:BearerAuth", err)
+				}
+				return
+			}
+			if ok {
+				satisfied[0] |= 1 << 0
+				ctx = sctx
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			err = &ogenerrors.SecurityError{
+				OperationContext: opErrContext,
+				Err:              ogenerrors.ErrSecurityRequirementIsNotSatisfied,
+			}
+			if encodeErr := encodeErrorResponse(s.h.NewError(ctx, err), w, span); encodeErr != nil {
+				defer recordError("Security", err)
+			}
+			return
+		}
+	}
+
+	var rawBody []byte
+
+	var response ListRealmsRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    ListRealmsOperation,
+			OperationSummary: "The caller's Realms",
+			OperationID:      "listRealms",
+			Body:             nil,
+			RawBody:          rawBody,
+			Params:           middleware.Parameters{},
+			ParamsStruct:     nil,
+			Raw:              r,
+		}
+
+		type (
+			Request  = struct{}
+			Params   = struct{}
+			Response = ListRealmsRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			nil,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.ListRealms(ctx)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.ListRealms(ctx)
+	}
+	if err != nil {
+		if errRes, ok := errors.Into[*ProblemStatusCode](err); ok {
+			if err := encodeErrorResponse(errRes, w, span); err != nil {
+				defer recordError("Internal", err)
+			}
+			return
+		}
+		if errors.Is(err, ht.ErrNotImplemented) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+			return
+		}
+		if err := encodeErrorResponse(s.h.NewError(ctx, err), w, span); err != nil {
+			defer recordError("Internal", err)
+		}
+		return
+	}
+
+	if err := encodeListRealmsResponse(response, w, span); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
 // handleListRuleApplicationItemsRequest handles listRuleApplicationItems operation.
 //
 // Every Transaction the Rule application recategorised, in the order it recorded them, with its
 // Category and source before, the Category applied, and what its undo did with it (`outcome`), paged
 // with a cursor.
 //
-// GET /households/{household_id}/rule-applications/{rule_application_id}/items
-func (s *Server) handleListRuleApplicationItemsRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+// GET /realms/{realm_id}/households/{household_id}/rule-applications/{rule_application_id}/items
+func (s *Server) handleListRuleApplicationItemsRequest(args [3]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
 	// Set the matched route, so that instrumentation like otelhttp can use it
 	// as http.route.
-	r.Pattern = "/households/{household_id}/rule-applications/{rule_application_id}/items"
+	r.Pattern = "/realms/{realm_id}/households/{household_id}/rule-applications/{rule_application_id}/items"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("listRuleApplicationItems"),
 		semconv.HTTPRequestMethodKey.String("GET"),
-		semconv.HTTPRouteKey.String("/households/{household_id}/rule-applications/{rule_application_id}/items"),
+		semconv.HTTPRouteKey.String("/realms/{realm_id}/households/{household_id}/rule-applications/{rule_application_id}/items"),
 	}
 	// Add attributes from config.
 	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
@@ -10931,6 +12806,10 @@ func (s *Server) handleListRuleApplicationItemsRequest(args [2]string, argsEscap
 			RawBody:          rawBody,
 			Params: middleware.Parameters{
 				{
+					Name: "realm_id",
+					In:   "path",
+				}: params.RealmID,
+				{
 					Name: "household_id",
 					In:   "path",
 				}: params.HouseholdID,
@@ -11003,17 +12882,17 @@ func (s *Server) handleListRuleApplicationItemsRequest(args [2]string, argsEscap
 // Lists the times a Rule was applied to Accepted Transactions, newest first, of every Rule or only of
 // `rule_id`, paged with a cursor. A Rule application stays listed after its Rule is deleted.
 //
-// GET /households/{household_id}/rule-applications
-func (s *Server) handleListRuleApplicationsRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+// GET /realms/{realm_id}/households/{household_id}/rule-applications
+func (s *Server) handleListRuleApplicationsRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
 	// Set the matched route, so that instrumentation like otelhttp can use it
 	// as http.route.
-	r.Pattern = "/households/{household_id}/rule-applications"
+	r.Pattern = "/realms/{realm_id}/households/{household_id}/rule-applications"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("listRuleApplications"),
 		semconv.HTTPRequestMethodKey.String("GET"),
-		semconv.HTTPRouteKey.String("/households/{household_id}/rule-applications"),
+		semconv.HTTPRouteKey.String("/realms/{realm_id}/households/{household_id}/rule-applications"),
 	}
 	// Add attributes from config.
 	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
@@ -11148,6 +13027,10 @@ func (s *Server) handleListRuleApplicationsRequest(args [1]string, argsEscaped b
 			RawBody:          rawBody,
 			Params: middleware.Parameters{
 				{
+					Name: "realm_id",
+					In:   "path",
+				}: params.RealmID,
+				{
 					Name: "household_id",
 					In:   "path",
 				}: params.HouseholdID,
@@ -11220,17 +13103,17 @@ func (s *Server) handleListRuleApplicationsRequest(args [1]string, argsEscaped b
 // Lists the Household's Rules, enabled and disabled, sorted by name (ignoring case and accents), paged
 // with a cursor. Deleted Rules aren't listed.
 //
-// GET /households/{household_id}/rules
-func (s *Server) handleListRulesRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+// GET /realms/{realm_id}/households/{household_id}/rules
+func (s *Server) handleListRulesRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
 	// Set the matched route, so that instrumentation like otelhttp can use it
 	// as http.route.
-	r.Pattern = "/households/{household_id}/rules"
+	r.Pattern = "/realms/{realm_id}/households/{household_id}/rules"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("listRules"),
 		semconv.HTTPRequestMethodKey.String("GET"),
-		semconv.HTTPRouteKey.String("/households/{household_id}/rules"),
+		semconv.HTTPRouteKey.String("/realms/{realm_id}/households/{household_id}/rules"),
 	}
 	// Add attributes from config.
 	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
@@ -11365,6 +13248,10 @@ func (s *Server) handleListRulesRequest(args [1]string, argsEscaped bool, w http
 			RawBody:          rawBody,
 			Params: middleware.Parameters{
 				{
+					Name: "realm_id",
+					In:   "path",
+				}: params.RealmID,
+				{
 					Name: "household_id",
 					In:   "path",
 				}: params.HouseholdID,
@@ -11437,17 +13324,17 @@ func (s *Server) handleListRulesRequest(args [1]string, argsEscaped bool, w http
 // `MATCHED` one names its `transaction_id`, and an unsettled one its `suggestion`, worked out as in
 // `listOccurrences`.
 //
-// GET /households/{household_id}/scheduled-transactions/{scheduled_transaction_id}/occurrences
-func (s *Server) handleListScheduledTransactionOccurrencesRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+// GET /realms/{realm_id}/households/{household_id}/scheduled-transactions/{scheduled_transaction_id}/occurrences
+func (s *Server) handleListScheduledTransactionOccurrencesRequest(args [3]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
 	// Set the matched route, so that instrumentation like otelhttp can use it
 	// as http.route.
-	r.Pattern = "/households/{household_id}/scheduled-transactions/{scheduled_transaction_id}/occurrences"
+	r.Pattern = "/realms/{realm_id}/households/{household_id}/scheduled-transactions/{scheduled_transaction_id}/occurrences"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("listScheduledTransactionOccurrences"),
 		semconv.HTTPRequestMethodKey.String("GET"),
-		semconv.HTTPRouteKey.String("/households/{household_id}/scheduled-transactions/{scheduled_transaction_id}/occurrences"),
+		semconv.HTTPRouteKey.String("/realms/{realm_id}/households/{household_id}/scheduled-transactions/{scheduled_transaction_id}/occurrences"),
 	}
 	// Add attributes from config.
 	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
@@ -11582,6 +13469,10 @@ func (s *Server) handleListScheduledTransactionOccurrencesRequest(args [2]string
 			RawBody:          rawBody,
 			Params: middleware.Parameters{
 				{
+					Name: "realm_id",
+					In:   "path",
+				}: params.RealmID,
+				{
 					Name: "household_id",
 					In:   "path",
 				}: params.HouseholdID,
@@ -11655,17 +13546,17 @@ func (s *Server) handleListScheduledTransactionOccurrencesRequest(args [2]string
 // cursor. With `account_id`, only those on that Account, or with it as their Counterpart Account.
 // Deleted Scheduled transactions aren't listed.
 //
-// GET /households/{household_id}/scheduled-transactions
-func (s *Server) handleListScheduledTransactionsRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+// GET /realms/{realm_id}/households/{household_id}/scheduled-transactions
+func (s *Server) handleListScheduledTransactionsRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
 	// Set the matched route, so that instrumentation like otelhttp can use it
 	// as http.route.
-	r.Pattern = "/households/{household_id}/scheduled-transactions"
+	r.Pattern = "/realms/{realm_id}/households/{household_id}/scheduled-transactions"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("listScheduledTransactions"),
 		semconv.HTTPRequestMethodKey.String("GET"),
-		semconv.HTTPRouteKey.String("/households/{household_id}/scheduled-transactions"),
+		semconv.HTTPRouteKey.String("/realms/{realm_id}/households/{household_id}/scheduled-transactions"),
 	}
 	// Add attributes from config.
 	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
@@ -11800,6 +13691,10 @@ func (s *Server) handleListScheduledTransactionsRequest(args [1]string, argsEsca
 			RawBody:          rawBody,
 			Params: middleware.Parameters{
 				{
+					Name: "realm_id",
+					In:   "path",
+				}: params.RealmID,
+				{
 					Name: "household_id",
 					In:   "path",
 				}: params.HouseholdID,
@@ -11871,17 +13766,17 @@ func (s *Server) handleListScheduledTransactionsRequest(args [1]string, argsEsca
 //
 // Lists every Statement import of the Connection, in the order they were recorded.
 //
-// GET /households/{household_id}/connections/{connection_id}/statement-imports
-func (s *Server) handleListStatementImportsRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+// GET /realms/{realm_id}/households/{household_id}/connections/{connection_id}/statement-imports
+func (s *Server) handleListStatementImportsRequest(args [3]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
 	// Set the matched route, so that instrumentation like otelhttp can use it
 	// as http.route.
-	r.Pattern = "/households/{household_id}/connections/{connection_id}/statement-imports"
+	r.Pattern = "/realms/{realm_id}/households/{household_id}/connections/{connection_id}/statement-imports"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("listStatementImports"),
 		semconv.HTTPRequestMethodKey.String("GET"),
-		semconv.HTTPRouteKey.String("/households/{household_id}/connections/{connection_id}/statement-imports"),
+		semconv.HTTPRouteKey.String("/realms/{realm_id}/households/{household_id}/connections/{connection_id}/statement-imports"),
 	}
 	// Add attributes from config.
 	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
@@ -12016,6 +13911,10 @@ func (s *Server) handleListStatementImportsRequest(args [2]string, argsEscaped b
 			RawBody:          rawBody,
 			Params: middleware.Parameters{
 				{
+					Name: "realm_id",
+					In:   "path",
+				}: params.RealmID,
+				{
 					Name: "household_id",
 					In:   "path",
 				}: params.HouseholdID,
@@ -12095,17 +13994,17 @@ func (s *Server) handleListStatementImportsRequest(args [2]string, argsEscaped b
 // `SAME_ACCOUNT`, `CURRENCY_MISMATCH` or `UNKNOWN_ACCOUNT`), and so does a row on a loan or crypto
 // wallet Account (`ACCOUNT_KIND_NOT_SUPPORTED`).
 //
-// GET /households/{household_id}/imported-transactions/{imported_transaction_id}/transfer-suggestions
-func (s *Server) handleListTransferSuggestionsRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+// GET /realms/{realm_id}/households/{household_id}/imported-transactions/{imported_transaction_id}/transfer-suggestions
+func (s *Server) handleListTransferSuggestionsRequest(args [3]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
 	// Set the matched route, so that instrumentation like otelhttp can use it
 	// as http.route.
-	r.Pattern = "/households/{household_id}/imported-transactions/{imported_transaction_id}/transfer-suggestions"
+	r.Pattern = "/realms/{realm_id}/households/{household_id}/imported-transactions/{imported_transaction_id}/transfer-suggestions"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("listTransferSuggestions"),
 		semconv.HTTPRequestMethodKey.String("GET"),
-		semconv.HTTPRouteKey.String("/households/{household_id}/imported-transactions/{imported_transaction_id}/transfer-suggestions"),
+		semconv.HTTPRouteKey.String("/realms/{realm_id}/households/{household_id}/imported-transactions/{imported_transaction_id}/transfer-suggestions"),
 	}
 	// Add attributes from config.
 	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
@@ -12240,6 +14139,10 @@ func (s *Server) handleListTransferSuggestionsRequest(args [2]string, argsEscape
 			RawBody:          rawBody,
 			Params: middleware.Parameters{
 				{
+					Name: "realm_id",
+					In:   "path",
+				}: params.RealmID,
+				{
 					Name: "household_id",
 					In:   "path",
 				}: params.HouseholdID,
@@ -12308,17 +14211,17 @@ func (s *Server) handleListTransferSuggestionsRequest(args [2]string, argsEscape
 // Marks the Notification read for the caller only; every other member still sees it unread until they
 // mark it read too. Marking it read again changes nothing.
 //
-// POST /households/{household_id}/notifications/{notification_id}/read
-func (s *Server) handleMarkNotificationReadRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+// POST /realms/{realm_id}/households/{household_id}/notifications/{notification_id}/read
+func (s *Server) handleMarkNotificationReadRequest(args [3]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
 	// Set the matched route, so that instrumentation like otelhttp can use it
 	// as http.route.
-	r.Pattern = "/households/{household_id}/notifications/{notification_id}/read"
+	r.Pattern = "/realms/{realm_id}/households/{household_id}/notifications/{notification_id}/read"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("markNotificationRead"),
 		semconv.HTTPRequestMethodKey.String("POST"),
-		semconv.HTTPRouteKey.String("/households/{household_id}/notifications/{notification_id}/read"),
+		semconv.HTTPRouteKey.String("/realms/{realm_id}/households/{household_id}/notifications/{notification_id}/read"),
 	}
 	// Add attributes from config.
 	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
@@ -12453,6 +14356,10 @@ func (s *Server) handleMarkNotificationReadRequest(args [2]string, argsEscaped b
 			RawBody:          rawBody,
 			Params: middleware.Parameters{
 				{
+					Name: "realm_id",
+					In:   "path",
+				}: params.RealmID,
+				{
 					Name: "household_id",
 					In:   "path",
 				}: params.HouseholdID,
@@ -12516,6 +14423,220 @@ func (s *Server) handleMarkNotificationReadRequest(args [2]string, argsEscaped b
 	}
 }
 
+// handleMarkRealmNotificationReadRequest handles markRealmNotificationRead operation.
+//
+// Marks the Realm Notification read for the caller only; every other Operator still sees it unread
+// until they mark it read too. Marking it read again changes nothing. Operators only: any other User
+// admitted to the Realm gets 403 `/problems/operator-required`.
+//
+// POST /realms/{realm_id}/notifications/{notification_id}/read
+func (s *Server) handleMarkRealmNotificationReadRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/realms/{realm_id}/notifications/{notification_id}/read"
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("markRealmNotificationRead"),
+		semconv.HTTPRequestMethodKey.String("POST"),
+		semconv.HTTPRouteKey.String("/realms/{realm_id}/notifications/{notification_id}/read"),
+	}
+	// Add attributes from config.
+	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
+
+	// Start a span for this request.
+	ctx, span := s.cfg.Tracer.Start(r.Context(), MarkRealmNotificationReadOperation,
+		trace.WithAttributes(otelAttrs...),
+		serverSpanKind,
+	)
+	defer span.End()
+
+	// Add Labeler to context.
+	labeler := &Labeler{attrs: otelAttrs}
+	ctx = contextWithLabeler(ctx, labeler)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		elapsedDuration := time.Since(startTime)
+
+		attrSet := labeler.AttributeSet()
+		attrs := attrSet.ToSlice()
+		code := statusWriter.status
+		if code != 0 {
+			codeAttr := semconv.HTTPResponseStatusCode(code)
+			attrs = append(attrs, codeAttr)
+			span.SetAttributes(attrs...)
+		}
+		attrOpt := metric.WithAttributes(attrs...)
+
+		// Increment request counter.
+		s.requests.Add(ctx, 1, attrOpt)
+
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		s.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), attrOpt)
+	}()
+
+	var (
+		recordError = func(stage string, err error) {
+			span.RecordError(err)
+
+			// https://opentelemetry.io/docs/specs/semconv/http/http-spans/#status
+			// Span Status MUST be left unset if HTTP status code was in the 1xx, 2xx or 3xx ranges,
+			// unless there was another error (e.g., network error receiving the response body; or 3xx codes with
+			// max redirects exceeded), in which case status MUST be set to Error.
+			code := statusWriter.status
+			if code < 100 || code >= 500 {
+				span.SetStatus(codes.Error, stage)
+			}
+
+			attrSet := labeler.AttributeSet()
+			attrs := attrSet.ToSlice()
+			if code != 0 {
+				attrs = append(attrs, semconv.HTTPResponseStatusCode(code))
+			}
+
+			s.errors.Add(ctx, 1, metric.WithAttributes(attrs...))
+		}
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: MarkRealmNotificationReadOperation,
+			ID:   "markRealmNotificationRead",
+		}
+	)
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			sctx, ok, err := s.securityBearerAuth(ctx, MarkRealmNotificationReadOperation, r)
+			if err != nil {
+				err = &ogenerrors.SecurityError{
+					OperationContext: opErrContext,
+					Security:         "BearerAuth",
+					Err:              err,
+				}
+				if encodeErr := encodeErrorResponse(s.h.NewError(ctx, err), w, span); encodeErr != nil {
+					defer recordError("Security:BearerAuth", err)
+				}
+				return
+			}
+			if ok {
+				satisfied[0] |= 1 << 0
+				ctx = sctx
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			err = &ogenerrors.SecurityError{
+				OperationContext: opErrContext,
+				Err:              ogenerrors.ErrSecurityRequirementIsNotSatisfied,
+			}
+			if encodeErr := encodeErrorResponse(s.h.NewError(ctx, err), w, span); encodeErr != nil {
+				defer recordError("Security", err)
+			}
+			return
+		}
+	}
+	params, err := decodeMarkRealmNotificationReadParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	var rawBody []byte
+
+	var response MarkRealmNotificationReadRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    MarkRealmNotificationReadOperation,
+			OperationSummary: "Mark a Realm Notification read",
+			OperationID:      "markRealmNotificationRead",
+			Body:             nil,
+			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "realm_id",
+					In:   "path",
+				}: params.RealmID,
+				{
+					Name: "notification_id",
+					In:   "path",
+				}: params.NotificationID,
+				{
+					Name: "Idempotency-Key",
+					In:   "header",
+				}: params.IdempotencyKey,
+			},
+			ParamsStruct: params,
+			Raw:          r,
+		}
+
+		type (
+			Request  = struct{}
+			Params   = MarkRealmNotificationReadParams
+			Response = MarkRealmNotificationReadRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackMarkRealmNotificationReadParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.MarkRealmNotificationRead(ctx, params)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.MarkRealmNotificationRead(ctx, params)
+	}
+	if err != nil {
+		if errRes, ok := errors.Into[*ProblemStatusCode](err); ok {
+			if err := encodeErrorResponse(errRes, w, span); err != nil {
+				defer recordError("Internal", err)
+			}
+			return
+		}
+		if errors.Is(err, ht.ErrNotImplemented) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+			return
+		}
+		if err := encodeErrorResponse(s.h.NewError(ctx, err), w, span); err != nil {
+			defer recordError("Internal", err)
+		}
+		return
+	}
+
+	if err := encodeMarkRealmNotificationReadResponse(response, w, span); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
 // handleMatchOccurrenceRequest handles matchOccurrence operation.
 //
 // Confirms that the Transaction is the money the Occurrence expected. The Transaction must still be a
@@ -12532,17 +14653,17 @@ func (s *Server) handleMarkNotificationReadRequest(args [2]string, argsEscaped b
 // `TRANSACTION_ALREADY_MATCHED` (Matched to another Occurrence, even by a confirm that raced this
 // one).
 //
-// PUT /households/{household_id}/scheduled-transactions/{scheduled_transaction_id}/occurrences/{date}/match
-func (s *Server) handleMatchOccurrenceRequest(args [3]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+// PUT /realms/{realm_id}/households/{household_id}/scheduled-transactions/{scheduled_transaction_id}/occurrences/{date}/match
+func (s *Server) handleMatchOccurrenceRequest(args [4]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
 	// Set the matched route, so that instrumentation like otelhttp can use it
 	// as http.route.
-	r.Pattern = "/households/{household_id}/scheduled-transactions/{scheduled_transaction_id}/occurrences/{date}/match"
+	r.Pattern = "/realms/{realm_id}/households/{household_id}/scheduled-transactions/{scheduled_transaction_id}/occurrences/{date}/match"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("matchOccurrence"),
 		semconv.HTTPRequestMethodKey.String("PUT"),
-		semconv.HTTPRouteKey.String("/households/{household_id}/scheduled-transactions/{scheduled_transaction_id}/occurrences/{date}/match"),
+		semconv.HTTPRouteKey.String("/realms/{realm_id}/households/{household_id}/scheduled-transactions/{scheduled_transaction_id}/occurrences/{date}/match"),
 	}
 	// Add attributes from config.
 	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
@@ -12692,6 +14813,10 @@ func (s *Server) handleMatchOccurrenceRequest(args [3]string, argsEscaped bool, 
 			RawBody:          rawBody,
 			Params: middleware.Parameters{
 				{
+					Name: "realm_id",
+					In:   "path",
+				}: params.RealmID,
+				{
 					Name: "household_id",
 					In:   "path",
 				}: params.HouseholdID,
@@ -12779,17 +14904,17 @@ func (s *Server) handleMatchOccurrenceRequest(args [3]string, argsEscaped bool, 
 // whose amounts aren't exactly opposite in one currency (`NOT_A_MATCHING_LEG`). Of two Matches racing
 // for one leg, only one is recorded.
 //
-// POST /households/{household_id}/matches
-func (s *Server) handleMatchTransferLegsRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+// POST /realms/{realm_id}/households/{household_id}/matches
+func (s *Server) handleMatchTransferLegsRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
 	// Set the matched route, so that instrumentation like otelhttp can use it
 	// as http.route.
-	r.Pattern = "/households/{household_id}/matches"
+	r.Pattern = "/realms/{realm_id}/households/{household_id}/matches"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("matchTransferLegs"),
 		semconv.HTTPRequestMethodKey.String("POST"),
-		semconv.HTTPRouteKey.String("/households/{household_id}/matches"),
+		semconv.HTTPRouteKey.String("/realms/{realm_id}/households/{household_id}/matches"),
 	}
 	// Add attributes from config.
 	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
@@ -12939,6 +15064,10 @@ func (s *Server) handleMatchTransferLegsRequest(args [1]string, argsEscaped bool
 			RawBody:          rawBody,
 			Params: middleware.Parameters{
 				{
+					Name: "realm_id",
+					In:   "path",
+				}: params.RealmID,
+				{
 					Name: "household_id",
 					In:   "path",
 				}: params.HouseholdID,
@@ -13010,17 +15139,17 @@ func (s *Server) handleMatchTransferLegsRequest(args [1]string, argsEscaped bool
 // `overlapping_rule_ids`. The definition is refused as `createRule` refuses it (422). `POST`, because
 // the definition is a body.
 //
-// POST /households/{household_id}/rule-previews
-func (s *Server) handlePreviewRuleRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+// POST /realms/{realm_id}/households/{household_id}/rule-previews
+func (s *Server) handlePreviewRuleRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
 	// Set the matched route, so that instrumentation like otelhttp can use it
 	// as http.route.
-	r.Pattern = "/households/{household_id}/rule-previews"
+	r.Pattern = "/realms/{realm_id}/households/{household_id}/rule-previews"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("previewRule"),
 		semconv.HTTPRequestMethodKey.String("POST"),
-		semconv.HTTPRouteKey.String("/households/{household_id}/rule-previews"),
+		semconv.HTTPRouteKey.String("/realms/{realm_id}/households/{household_id}/rule-previews"),
 	}
 	// Add attributes from config.
 	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
@@ -13170,6 +15299,10 @@ func (s *Server) handlePreviewRuleRequest(args [1]string, argsEscaped bool, w ht
 			RawBody:          rawBody,
 			Params: middleware.Parameters{
 				{
+					Name: "realm_id",
+					In:   "path",
+				}: params.RealmID,
+				{
 					Name: "household_id",
 					In:   "path",
 				}: params.HouseholdID,
@@ -13264,17 +15397,17 @@ func (s *Server) handlePreviewRuleRequest(args [1]string, argsEscaped bool, w ht
 // giving the reason. Both come after the file is read (unreadable rows first) and before the
 // duplicate-file check.
 //
-// POST /households/{household_id}/connections/{connection_id}/statement-imports/previews
-func (s *Server) handlePreviewStatementImportRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+// POST /realms/{realm_id}/households/{household_id}/connections/{connection_id}/statement-imports/previews
+func (s *Server) handlePreviewStatementImportRequest(args [3]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
 	// Set the matched route, so that instrumentation like otelhttp can use it
 	// as http.route.
-	r.Pattern = "/households/{household_id}/connections/{connection_id}/statement-imports/previews"
+	r.Pattern = "/realms/{realm_id}/households/{household_id}/connections/{connection_id}/statement-imports/previews"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("previewStatementImport"),
 		semconv.HTTPRequestMethodKey.String("POST"),
-		semconv.HTTPRouteKey.String("/households/{household_id}/connections/{connection_id}/statement-imports/previews"),
+		semconv.HTTPRouteKey.String("/realms/{realm_id}/households/{household_id}/connections/{connection_id}/statement-imports/previews"),
 	}
 	// Add attributes from config.
 	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
@@ -13424,6 +15557,10 @@ func (s *Server) handlePreviewStatementImportRequest(args [2]string, argsEscaped
 			RawBody:          rawBody,
 			Params: middleware.Parameters{
 				{
+					Name: "realm_id",
+					In:   "path",
+				}: params.RealmID,
+				{
 					Name: "household_id",
 					In:   "path",
 				}: params.HouseholdID,
@@ -13487,6 +15624,217 @@ func (s *Server) handlePreviewStatementImportRequest(args [2]string, argsEscaped
 	}
 }
 
+// handlePromoteOperatorRequest handles promoteOperator operation.
+//
+// Promotes a User admitted to the Realm to Operator (ADR-0030). Every Operator gets an
+// `OPERATOR_PROMOTED` Notification. Promoting an Operator again records nothing. Operators only: any
+// other User admitted to the Realm gets 403 `/problems/operator-required`. A User who isn't admitted
+// gets 404.
+//
+// PUT /realms/{realm_id}/operators/{user_id}
+func (s *Server) handlePromoteOperatorRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/realms/{realm_id}/operators/{user_id}"
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("promoteOperator"),
+		semconv.HTTPRequestMethodKey.String("PUT"),
+		semconv.HTTPRouteKey.String("/realms/{realm_id}/operators/{user_id}"),
+	}
+	// Add attributes from config.
+	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
+
+	// Start a span for this request.
+	ctx, span := s.cfg.Tracer.Start(r.Context(), PromoteOperatorOperation,
+		trace.WithAttributes(otelAttrs...),
+		serverSpanKind,
+	)
+	defer span.End()
+
+	// Add Labeler to context.
+	labeler := &Labeler{attrs: otelAttrs}
+	ctx = contextWithLabeler(ctx, labeler)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		elapsedDuration := time.Since(startTime)
+
+		attrSet := labeler.AttributeSet()
+		attrs := attrSet.ToSlice()
+		code := statusWriter.status
+		if code != 0 {
+			codeAttr := semconv.HTTPResponseStatusCode(code)
+			attrs = append(attrs, codeAttr)
+			span.SetAttributes(attrs...)
+		}
+		attrOpt := metric.WithAttributes(attrs...)
+
+		// Increment request counter.
+		s.requests.Add(ctx, 1, attrOpt)
+
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		s.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), attrOpt)
+	}()
+
+	var (
+		recordError = func(stage string, err error) {
+			span.RecordError(err)
+
+			// https://opentelemetry.io/docs/specs/semconv/http/http-spans/#status
+			// Span Status MUST be left unset if HTTP status code was in the 1xx, 2xx or 3xx ranges,
+			// unless there was another error (e.g., network error receiving the response body; or 3xx codes with
+			// max redirects exceeded), in which case status MUST be set to Error.
+			code := statusWriter.status
+			if code < 100 || code >= 500 {
+				span.SetStatus(codes.Error, stage)
+			}
+
+			attrSet := labeler.AttributeSet()
+			attrs := attrSet.ToSlice()
+			if code != 0 {
+				attrs = append(attrs, semconv.HTTPResponseStatusCode(code))
+			}
+
+			s.errors.Add(ctx, 1, metric.WithAttributes(attrs...))
+		}
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: PromoteOperatorOperation,
+			ID:   "promoteOperator",
+		}
+	)
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			sctx, ok, err := s.securityBearerAuth(ctx, PromoteOperatorOperation, r)
+			if err != nil {
+				err = &ogenerrors.SecurityError{
+					OperationContext: opErrContext,
+					Security:         "BearerAuth",
+					Err:              err,
+				}
+				if encodeErr := encodeErrorResponse(s.h.NewError(ctx, err), w, span); encodeErr != nil {
+					defer recordError("Security:BearerAuth", err)
+				}
+				return
+			}
+			if ok {
+				satisfied[0] |= 1 << 0
+				ctx = sctx
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			err = &ogenerrors.SecurityError{
+				OperationContext: opErrContext,
+				Err:              ogenerrors.ErrSecurityRequirementIsNotSatisfied,
+			}
+			if encodeErr := encodeErrorResponse(s.h.NewError(ctx, err), w, span); encodeErr != nil {
+				defer recordError("Security", err)
+			}
+			return
+		}
+	}
+	params, err := decodePromoteOperatorParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	var rawBody []byte
+
+	var response PromoteOperatorRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    PromoteOperatorOperation,
+			OperationSummary: "Make a User an Operator",
+			OperationID:      "promoteOperator",
+			Body:             nil,
+			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "realm_id",
+					In:   "path",
+				}: params.RealmID,
+				{
+					Name: "user_id",
+					In:   "path",
+				}: params.UserID,
+			},
+			ParamsStruct: params,
+			Raw:          r,
+		}
+
+		type (
+			Request  = struct{}
+			Params   = PromoteOperatorParams
+			Response = PromoteOperatorRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackPromoteOperatorParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.PromoteOperator(ctx, params)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.PromoteOperator(ctx, params)
+	}
+	if err != nil {
+		if errRes, ok := errors.Into[*ProblemStatusCode](err); ok {
+			if err := encodeErrorResponse(errRes, w, span); err != nil {
+				defer recordError("Internal", err)
+			}
+			return
+		}
+		if errors.Is(err, ht.ErrNotImplemented) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+			return
+		}
+		if err := encodeErrorResponse(s.h.NewError(ctx, err), w, span); err != nil {
+			defer recordError("Internal", err)
+		}
+		return
+	}
+
+	if err := encodePromoteOperatorResponse(response, w, span); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
 // handleRecordCashTransactionRequest handles recordCashTransaction operation.
 //
 // Records a Transaction on a cash Account, which is kept entirely by hand. `date` is both its Booking
@@ -13512,17 +15860,17 @@ func (s *Server) handlePreviewStatementImportRequest(args [2]string, argsEscaped
 // closed month of either Account gets 409 `/problems/month-closed`, naming the Account in
 // `account_id`; months after the open month are fine for a cash Account (ADR-0024).
 //
-// POST /households/{household_id}/accounts/{account_id}/transactions
-func (s *Server) handleRecordCashTransactionRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+// POST /realms/{realm_id}/households/{household_id}/accounts/{account_id}/transactions
+func (s *Server) handleRecordCashTransactionRequest(args [3]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
 	// Set the matched route, so that instrumentation like otelhttp can use it
 	// as http.route.
-	r.Pattern = "/households/{household_id}/accounts/{account_id}/transactions"
+	r.Pattern = "/realms/{realm_id}/households/{household_id}/accounts/{account_id}/transactions"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("recordCashTransaction"),
 		semconv.HTTPRequestMethodKey.String("POST"),
-		semconv.HTTPRouteKey.String("/households/{household_id}/accounts/{account_id}/transactions"),
+		semconv.HTTPRouteKey.String("/realms/{realm_id}/households/{household_id}/accounts/{account_id}/transactions"),
 	}
 	// Add attributes from config.
 	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
@@ -13672,6 +16020,10 @@ func (s *Server) handleRecordCashTransactionRequest(args [2]string, argsEscaped 
 			RawBody:          rawBody,
 			Params: middleware.Parameters{
 				{
+					Name: "realm_id",
+					In:   "path",
+				}: params.RealmID,
+				{
 					Name: "household_id",
 					In:   "path",
 				}: params.HouseholdID,
@@ -13745,17 +16097,17 @@ func (s *Server) handleRecordCashTransactionRequest(args [2]string, argsEscaped 
 // isn't cash gets 422 `/problems/not-a-cash-account`; and once the start month has closed, 409
 // `/problems/opening-count-locked`.
 //
-// POST /households/{household_id}/accounts/{account_id}/opening-count
-func (s *Server) handleRecountOpeningRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+// POST /realms/{realm_id}/households/{household_id}/accounts/{account_id}/opening-count
+func (s *Server) handleRecountOpeningRequest(args [3]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
 	// Set the matched route, so that instrumentation like otelhttp can use it
 	// as http.route.
-	r.Pattern = "/households/{household_id}/accounts/{account_id}/opening-count"
+	r.Pattern = "/realms/{realm_id}/households/{household_id}/accounts/{account_id}/opening-count"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("recountOpening"),
 		semconv.HTTPRequestMethodKey.String("POST"),
-		semconv.HTTPRouteKey.String("/households/{household_id}/accounts/{account_id}/opening-count"),
+		semconv.HTTPRouteKey.String("/realms/{realm_id}/households/{household_id}/accounts/{account_id}/opening-count"),
 	}
 	// Add attributes from config.
 	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
@@ -13905,6 +16257,10 @@ func (s *Server) handleRecountOpeningRequest(args [2]string, argsEscaped bool, w
 			RawBody:          rawBody,
 			Params: middleware.Parameters{
 				{
+					Name: "realm_id",
+					In:   "path",
+				}: params.RealmID,
+				{
 					Name: "household_id",
 					In:   "path",
 				}: params.HouseholdID,
@@ -13975,17 +16331,17 @@ func (s *Server) handleRecountOpeningRequest(args [2]string, argsEscaped bool, w
 // rejoin only through a new Invitation. The Household's only member gets 409 `/problems/last-member`.
 // A User who isn't a member gets 404.
 //
-// DELETE /households/{household_id}/members/{user_id}
-func (s *Server) handleRemoveMemberRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+// DELETE /realms/{realm_id}/households/{household_id}/members/{user_id}
+func (s *Server) handleRemoveMemberRequest(args [3]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
 	// Set the matched route, so that instrumentation like otelhttp can use it
 	// as http.route.
-	r.Pattern = "/households/{household_id}/members/{user_id}"
+	r.Pattern = "/realms/{realm_id}/households/{household_id}/members/{user_id}"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("removeMember"),
 		semconv.HTTPRequestMethodKey.String("DELETE"),
-		semconv.HTTPRouteKey.String("/households/{household_id}/members/{user_id}"),
+		semconv.HTTPRouteKey.String("/realms/{realm_id}/households/{household_id}/members/{user_id}"),
 	}
 	// Add attributes from config.
 	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
@@ -14120,6 +16476,10 @@ func (s *Server) handleRemoveMemberRequest(args [2]string, argsEscaped bool, w h
 			RawBody:          rawBody,
 			Params: middleware.Parameters{
 				{
+					Name: "realm_id",
+					In:   "path",
+				}: params.RealmID,
+				{
 					Name: "household_id",
 					In:   "path",
 				}: params.HouseholdID,
@@ -14192,17 +16552,17 @@ func (s *Server) handleRemoveMemberRequest(args [2]string, argsEscaped bool, w h
 // later months' Transactions stay, and the month must be closed again with a new Cash count. Retrying
 // with the same Idempotency-Key returns the original result.
 //
-// POST /households/{household_id}/accounts/{account_id}/months/{booking_month}/reopen
-func (s *Server) handleReopenAccountMonthRequest(args [3]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+// POST /realms/{realm_id}/households/{household_id}/accounts/{account_id}/months/{booking_month}/reopen
+func (s *Server) handleReopenAccountMonthRequest(args [4]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
 	// Set the matched route, so that instrumentation like otelhttp can use it
 	// as http.route.
-	r.Pattern = "/households/{household_id}/accounts/{account_id}/months/{booking_month}/reopen"
+	r.Pattern = "/realms/{realm_id}/households/{household_id}/accounts/{account_id}/months/{booking_month}/reopen"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("reopenAccountMonth"),
 		semconv.HTTPRequestMethodKey.String("POST"),
-		semconv.HTTPRouteKey.String("/households/{household_id}/accounts/{account_id}/months/{booking_month}/reopen"),
+		semconv.HTTPRouteKey.String("/realms/{realm_id}/households/{household_id}/accounts/{account_id}/months/{booking_month}/reopen"),
 	}
 	// Add attributes from config.
 	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
@@ -14337,6 +16697,10 @@ func (s *Server) handleReopenAccountMonthRequest(args [3]string, argsEscaped boo
 			RawBody:          rawBody,
 			Params: middleware.Parameters{
 				{
+					Name: "realm_id",
+					In:   "path",
+				}: params.RealmID,
+				{
 					Name: "household_id",
 					In:   "path",
 				}: params.HouseholdID,
@@ -14423,17 +16787,17 @@ func (s *Server) handleReopenAccountMonthRequest(args [3]string, argsEscaped boo
 // reverse is booked in a closed month of its Account, nothing is reversed: 409
 // `/problems/month-closed`, naming that Account in `account_id`.
 //
-// POST /households/{household_id}/transactions/{transaction_id}/reverse
-func (s *Server) handleReverseTransactionRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+// POST /realms/{realm_id}/households/{household_id}/transactions/{transaction_id}/reverse
+func (s *Server) handleReverseTransactionRequest(args [3]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
 	// Set the matched route, so that instrumentation like otelhttp can use it
 	// as http.route.
-	r.Pattern = "/households/{household_id}/transactions/{transaction_id}/reverse"
+	r.Pattern = "/realms/{realm_id}/households/{household_id}/transactions/{transaction_id}/reverse"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("reverseTransaction"),
 		semconv.HTTPRequestMethodKey.String("POST"),
-		semconv.HTTPRouteKey.String("/households/{household_id}/transactions/{transaction_id}/reverse"),
+		semconv.HTTPRouteKey.String("/realms/{realm_id}/households/{household_id}/transactions/{transaction_id}/reverse"),
 	}
 	// Add attributes from config.
 	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
@@ -14568,6 +16932,10 @@ func (s *Server) handleReverseTransactionRequest(args [2]string, argsEscaped boo
 			RawBody:          rawBody,
 			Params: middleware.Parameters{
 				{
+					Name: "realm_id",
+					In:   "path",
+				}: params.RealmID,
+				{
 					Name: "household_id",
 					In:   "path",
 				}: params.HouseholdID,
@@ -14631,22 +16999,238 @@ func (s *Server) handleReverseTransactionRequest(args [2]string, argsEscaped boo
 	}
 }
 
+// handleRevokeAdmissionRequest handles revokeAdmission operation.
+//
+// Revokes the User's Admission to the Realm, which removes them from every Household of theirs in it
+// at once (ADR-0030). Each of those Households' members gets the usual `MEMBER_REMOVED` Notification,
+// with the Operator as `removed_by`, and every Operator gets an `ADMISSION_REVOKED` one. The User
+// stays a User, and can be admitted again only through a new Invitation.
+//
+// Operators only: any other User admitted to the Realm gets 403 `/problems/operator-required`. It is
+// refused as a whole, changing nothing, for an Operator, who must be demoted first (409
+// `/problems/operator-admission`), and for the last member of any Household (409
+// `/problems/last-member`, whose `detail` names the Household). A User who isn't admitted gets 404.
+//
+// DELETE /realms/{realm_id}/admissions/{user_id}
+func (s *Server) handleRevokeAdmissionRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/realms/{realm_id}/admissions/{user_id}"
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("revokeAdmission"),
+		semconv.HTTPRequestMethodKey.String("DELETE"),
+		semconv.HTTPRouteKey.String("/realms/{realm_id}/admissions/{user_id}"),
+	}
+	// Add attributes from config.
+	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
+
+	// Start a span for this request.
+	ctx, span := s.cfg.Tracer.Start(r.Context(), RevokeAdmissionOperation,
+		trace.WithAttributes(otelAttrs...),
+		serverSpanKind,
+	)
+	defer span.End()
+
+	// Add Labeler to context.
+	labeler := &Labeler{attrs: otelAttrs}
+	ctx = contextWithLabeler(ctx, labeler)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		elapsedDuration := time.Since(startTime)
+
+		attrSet := labeler.AttributeSet()
+		attrs := attrSet.ToSlice()
+		code := statusWriter.status
+		if code != 0 {
+			codeAttr := semconv.HTTPResponseStatusCode(code)
+			attrs = append(attrs, codeAttr)
+			span.SetAttributes(attrs...)
+		}
+		attrOpt := metric.WithAttributes(attrs...)
+
+		// Increment request counter.
+		s.requests.Add(ctx, 1, attrOpt)
+
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		s.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), attrOpt)
+	}()
+
+	var (
+		recordError = func(stage string, err error) {
+			span.RecordError(err)
+
+			// https://opentelemetry.io/docs/specs/semconv/http/http-spans/#status
+			// Span Status MUST be left unset if HTTP status code was in the 1xx, 2xx or 3xx ranges,
+			// unless there was another error (e.g., network error receiving the response body; or 3xx codes with
+			// max redirects exceeded), in which case status MUST be set to Error.
+			code := statusWriter.status
+			if code < 100 || code >= 500 {
+				span.SetStatus(codes.Error, stage)
+			}
+
+			attrSet := labeler.AttributeSet()
+			attrs := attrSet.ToSlice()
+			if code != 0 {
+				attrs = append(attrs, semconv.HTTPResponseStatusCode(code))
+			}
+
+			s.errors.Add(ctx, 1, metric.WithAttributes(attrs...))
+		}
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: RevokeAdmissionOperation,
+			ID:   "revokeAdmission",
+		}
+	)
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			sctx, ok, err := s.securityBearerAuth(ctx, RevokeAdmissionOperation, r)
+			if err != nil {
+				err = &ogenerrors.SecurityError{
+					OperationContext: opErrContext,
+					Security:         "BearerAuth",
+					Err:              err,
+				}
+				if encodeErr := encodeErrorResponse(s.h.NewError(ctx, err), w, span); encodeErr != nil {
+					defer recordError("Security:BearerAuth", err)
+				}
+				return
+			}
+			if ok {
+				satisfied[0] |= 1 << 0
+				ctx = sctx
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			err = &ogenerrors.SecurityError{
+				OperationContext: opErrContext,
+				Err:              ogenerrors.ErrSecurityRequirementIsNotSatisfied,
+			}
+			if encodeErr := encodeErrorResponse(s.h.NewError(ctx, err), w, span); encodeErr != nil {
+				defer recordError("Security", err)
+			}
+			return
+		}
+	}
+	params, err := decodeRevokeAdmissionParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	var rawBody []byte
+
+	var response RevokeAdmissionRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    RevokeAdmissionOperation,
+			OperationSummary: "Revoke a User's Admission",
+			OperationID:      "revokeAdmission",
+			Body:             nil,
+			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "realm_id",
+					In:   "path",
+				}: params.RealmID,
+				{
+					Name: "user_id",
+					In:   "path",
+				}: params.UserID,
+			},
+			ParamsStruct: params,
+			Raw:          r,
+		}
+
+		type (
+			Request  = struct{}
+			Params   = RevokeAdmissionParams
+			Response = RevokeAdmissionRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackRevokeAdmissionParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.RevokeAdmission(ctx, params)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.RevokeAdmission(ctx, params)
+	}
+	if err != nil {
+		if errRes, ok := errors.Into[*ProblemStatusCode](err); ok {
+			if err := encodeErrorResponse(errRes, w, span); err != nil {
+				defer recordError("Internal", err)
+			}
+			return
+		}
+		if errors.Is(err, ht.ErrNotImplemented) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+			return
+		}
+		if err := encodeErrorResponse(s.h.NewError(ctx, err), w, span); err != nil {
+			defer recordError("Internal", err)
+		}
+		return
+	}
+
+	if err := encodeRevokeAdmissionResponse(response, w, span); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
 // handleRevokeInvitationRequest handles revokeInvitation operation.
 //
 // Revokes an open Invitation of the Household, whichever member issued it. Its code then gets the same
 // 422 as any invalid code. An Invitation that isn't open (redeemed, revoked or expired) gets 404.
 //
-// DELETE /households/{household_id}/invitations/{invitation_id}
-func (s *Server) handleRevokeInvitationRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+// DELETE /realms/{realm_id}/households/{household_id}/invitations/{invitation_id}
+func (s *Server) handleRevokeInvitationRequest(args [3]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
 	// Set the matched route, so that instrumentation like otelhttp can use it
 	// as http.route.
-	r.Pattern = "/households/{household_id}/invitations/{invitation_id}"
+	r.Pattern = "/realms/{realm_id}/households/{household_id}/invitations/{invitation_id}"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("revokeInvitation"),
 		semconv.HTTPRequestMethodKey.String("DELETE"),
-		semconv.HTTPRouteKey.String("/households/{household_id}/invitations/{invitation_id}"),
+		semconv.HTTPRouteKey.String("/realms/{realm_id}/households/{household_id}/invitations/{invitation_id}"),
 	}
 	// Add attributes from config.
 	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
@@ -14781,6 +17365,10 @@ func (s *Server) handleRevokeInvitationRequest(args [2]string, argsEscaped bool,
 			RawBody:          rawBody,
 			Params: middleware.Parameters{
 				{
+					Name: "realm_id",
+					In:   "path",
+				}: params.RealmID,
+				{
 					Name: "household_id",
 					In:   "path",
 				}: params.HouseholdID,
@@ -14840,6 +17428,216 @@ func (s *Server) handleRevokeInvitationRequest(args [2]string, argsEscaped bool,
 	}
 }
 
+// handleRevokeRealmInvitationRequest handles revokeRealmInvitation operation.
+//
+// Revokes an open Invitation to the Realm, whichever Operator issued it. Its code then gets the same
+// 422 as any invalid code. An Invitation that isn't open (redeemed, revoked or expired) gets 404.
+// Operators only: any other User admitted to the Realm gets 403 `/problems/operator-required`.
+//
+// DELETE /realms/{realm_id}/invitations/{invitation_id}
+func (s *Server) handleRevokeRealmInvitationRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/realms/{realm_id}/invitations/{invitation_id}"
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("revokeRealmInvitation"),
+		semconv.HTTPRequestMethodKey.String("DELETE"),
+		semconv.HTTPRouteKey.String("/realms/{realm_id}/invitations/{invitation_id}"),
+	}
+	// Add attributes from config.
+	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
+
+	// Start a span for this request.
+	ctx, span := s.cfg.Tracer.Start(r.Context(), RevokeRealmInvitationOperation,
+		trace.WithAttributes(otelAttrs...),
+		serverSpanKind,
+	)
+	defer span.End()
+
+	// Add Labeler to context.
+	labeler := &Labeler{attrs: otelAttrs}
+	ctx = contextWithLabeler(ctx, labeler)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		elapsedDuration := time.Since(startTime)
+
+		attrSet := labeler.AttributeSet()
+		attrs := attrSet.ToSlice()
+		code := statusWriter.status
+		if code != 0 {
+			codeAttr := semconv.HTTPResponseStatusCode(code)
+			attrs = append(attrs, codeAttr)
+			span.SetAttributes(attrs...)
+		}
+		attrOpt := metric.WithAttributes(attrs...)
+
+		// Increment request counter.
+		s.requests.Add(ctx, 1, attrOpt)
+
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		s.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), attrOpt)
+	}()
+
+	var (
+		recordError = func(stage string, err error) {
+			span.RecordError(err)
+
+			// https://opentelemetry.io/docs/specs/semconv/http/http-spans/#status
+			// Span Status MUST be left unset if HTTP status code was in the 1xx, 2xx or 3xx ranges,
+			// unless there was another error (e.g., network error receiving the response body; or 3xx codes with
+			// max redirects exceeded), in which case status MUST be set to Error.
+			code := statusWriter.status
+			if code < 100 || code >= 500 {
+				span.SetStatus(codes.Error, stage)
+			}
+
+			attrSet := labeler.AttributeSet()
+			attrs := attrSet.ToSlice()
+			if code != 0 {
+				attrs = append(attrs, semconv.HTTPResponseStatusCode(code))
+			}
+
+			s.errors.Add(ctx, 1, metric.WithAttributes(attrs...))
+		}
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: RevokeRealmInvitationOperation,
+			ID:   "revokeRealmInvitation",
+		}
+	)
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			sctx, ok, err := s.securityBearerAuth(ctx, RevokeRealmInvitationOperation, r)
+			if err != nil {
+				err = &ogenerrors.SecurityError{
+					OperationContext: opErrContext,
+					Security:         "BearerAuth",
+					Err:              err,
+				}
+				if encodeErr := encodeErrorResponse(s.h.NewError(ctx, err), w, span); encodeErr != nil {
+					defer recordError("Security:BearerAuth", err)
+				}
+				return
+			}
+			if ok {
+				satisfied[0] |= 1 << 0
+				ctx = sctx
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			err = &ogenerrors.SecurityError{
+				OperationContext: opErrContext,
+				Err:              ogenerrors.ErrSecurityRequirementIsNotSatisfied,
+			}
+			if encodeErr := encodeErrorResponse(s.h.NewError(ctx, err), w, span); encodeErr != nil {
+				defer recordError("Security", err)
+			}
+			return
+		}
+	}
+	params, err := decodeRevokeRealmInvitationParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	var rawBody []byte
+
+	var response RevokeRealmInvitationRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    RevokeRealmInvitationOperation,
+			OperationSummary: "Revoke an Invitation to the Realm",
+			OperationID:      "revokeRealmInvitation",
+			Body:             nil,
+			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "realm_id",
+					In:   "path",
+				}: params.RealmID,
+				{
+					Name: "invitation_id",
+					In:   "path",
+				}: params.InvitationID,
+			},
+			ParamsStruct: params,
+			Raw:          r,
+		}
+
+		type (
+			Request  = struct{}
+			Params   = RevokeRealmInvitationParams
+			Response = RevokeRealmInvitationRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackRevokeRealmInvitationParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.RevokeRealmInvitation(ctx, params)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.RevokeRealmInvitation(ctx, params)
+	}
+	if err != nil {
+		if errRes, ok := errors.Into[*ProblemStatusCode](err); ok {
+			if err := encodeErrorResponse(errRes, w, span); err != nil {
+				defer recordError("Internal", err)
+			}
+			return
+		}
+		if errors.Is(err, ht.ErrNotImplemented) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+			return
+		}
+		if err := encodeErrorResponse(s.h.NewError(ctx, err), w, span); err != nil {
+			defer recordError("Internal", err)
+		}
+		return
+	}
+
+	if err := encodeRevokeRealmInvitationResponse(response, w, span); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
 // handleSaveCsvMappingRequest handles saveCsvMapping operation.
 //
 // Replaces the Connection's CSV mapping. The mapping is validated as a whole: a missing required
@@ -14847,17 +17645,17 @@ func (s *Server) handleRevokeInvitationRequest(args [2]string, argsEscaped bool,
 // problem type `/problems/invalid-csv-mapping`, whose detail lists every problem. Every save gives the
 // mapping a new `csv_mapping_version`.
 //
-// PUT /households/{household_id}/accounts/{account_id}/connections/{connection_id}/csv-mapping
-func (s *Server) handleSaveCsvMappingRequest(args [3]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+// PUT /realms/{realm_id}/households/{household_id}/accounts/{account_id}/connections/{connection_id}/csv-mapping
+func (s *Server) handleSaveCsvMappingRequest(args [4]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
 	// Set the matched route, so that instrumentation like otelhttp can use it
 	// as http.route.
-	r.Pattern = "/households/{household_id}/accounts/{account_id}/connections/{connection_id}/csv-mapping"
+	r.Pattern = "/realms/{realm_id}/households/{household_id}/accounts/{account_id}/connections/{connection_id}/csv-mapping"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("saveCsvMapping"),
 		semconv.HTTPRequestMethodKey.String("PUT"),
-		semconv.HTTPRouteKey.String("/households/{household_id}/accounts/{account_id}/connections/{connection_id}/csv-mapping"),
+		semconv.HTTPRouteKey.String("/realms/{realm_id}/households/{household_id}/accounts/{account_id}/connections/{connection_id}/csv-mapping"),
 	}
 	// Add attributes from config.
 	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
@@ -15007,6 +17805,10 @@ func (s *Server) handleSaveCsvMappingRequest(args [3]string, argsEscaped bool, w
 			RawBody:          rawBody,
 			Params: middleware.Parameters{
 				{
+					Name: "realm_id",
+					In:   "path",
+				}: params.RealmID,
+				{
 					Name: "household_id",
 					In:   "path",
 				}: params.HouseholdID,
@@ -15081,17 +17883,17 @@ func (s *Server) handleSaveCsvMappingRequest(args [3]string, argsEscaped bool, w
 // monthly Budget in the month: a month without a Budget, or in a yearly year, gets 422
 // `/problems/invalid-budget` with the reason `NOT_MONTHLY`.
 //
-// PUT /households/{household_id}/budgets/{category_id}/overrides/{month}
-func (s *Server) handleSetBudgetOverrideRequest(args [3]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+// PUT /realms/{realm_id}/households/{household_id}/budgets/{category_id}/overrides/{month}
+func (s *Server) handleSetBudgetOverrideRequest(args [4]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
 	// Set the matched route, so that instrumentation like otelhttp can use it
 	// as http.route.
-	r.Pattern = "/households/{household_id}/budgets/{category_id}/overrides/{month}"
+	r.Pattern = "/realms/{realm_id}/households/{household_id}/budgets/{category_id}/overrides/{month}"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("setBudgetOverride"),
 		semconv.HTTPRequestMethodKey.String("PUT"),
-		semconv.HTTPRouteKey.String("/households/{household_id}/budgets/{category_id}/overrides/{month}"),
+		semconv.HTTPRouteKey.String("/realms/{realm_id}/households/{household_id}/budgets/{category_id}/overrides/{month}"),
 	}
 	// Add attributes from config.
 	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
@@ -15241,6 +18043,10 @@ func (s *Server) handleSetBudgetOverrideRequest(args [3]string, argsEscaped bool
 			RawBody:          rawBody,
 			Params: middleware.Parameters{
 				{
+					Name: "realm_id",
+					In:   "path",
+				}: params.RealmID,
+				{
 					Name: "household_id",
 					In:   "path",
 				}: params.HouseholdID,
@@ -15312,17 +18118,17 @@ func (s *Server) handleSetBudgetOverrideRequest(args [3]string, argsEscaped bool
 // gets 422 (`NO_SUCH_OCCURRENCE`). Once any Occurrence was Skipped, the Scheduled transaction can no
 // longer be deleted, even after an Unskip.
 //
-// PUT /households/{household_id}/scheduled-transactions/{scheduled_transaction_id}/occurrences/{date}/skip
-func (s *Server) handleSkipOccurrenceRequest(args [3]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+// PUT /realms/{realm_id}/households/{household_id}/scheduled-transactions/{scheduled_transaction_id}/occurrences/{date}/skip
+func (s *Server) handleSkipOccurrenceRequest(args [4]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
 	// Set the matched route, so that instrumentation like otelhttp can use it
 	// as http.route.
-	r.Pattern = "/households/{household_id}/scheduled-transactions/{scheduled_transaction_id}/occurrences/{date}/skip"
+	r.Pattern = "/realms/{realm_id}/households/{household_id}/scheduled-transactions/{scheduled_transaction_id}/occurrences/{date}/skip"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("skipOccurrence"),
 		semconv.HTTPRequestMethodKey.String("PUT"),
-		semconv.HTTPRouteKey.String("/households/{household_id}/scheduled-transactions/{scheduled_transaction_id}/occurrences/{date}/skip"),
+		semconv.HTTPRouteKey.String("/realms/{realm_id}/households/{household_id}/scheduled-transactions/{scheduled_transaction_id}/occurrences/{date}/skip"),
 	}
 	// Add attributes from config.
 	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
@@ -15457,6 +18263,10 @@ func (s *Server) handleSkipOccurrenceRequest(args [3]string, argsEscaped bool, w
 			RawBody:          rawBody,
 			Params: middleware.Parameters{
 				{
+					Name: "realm_id",
+					In:   "path",
+				}: params.RealmID,
+				{
 					Name: "household_id",
 					In:   "path",
 				}: params.HouseholdID,
@@ -15533,17 +18343,17 @@ func (s *Server) handleSkipOccurrenceRequest(args [3]string, argsEscaped bool, w
 // invalid mapping gets 422 `/problems/invalid-csv-mapping`, whose detail lists every problem, and a
 // file with no rows at all 422 `/problems/empty-statement-file`.
 //
-// POST /households/{household_id}/accounts/{account_id}/csv-mapping-tests
-func (s *Server) handleTestCsvMappingRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+// POST /realms/{realm_id}/households/{household_id}/accounts/{account_id}/csv-mapping-tests
+func (s *Server) handleTestCsvMappingRequest(args [3]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
 	// Set the matched route, so that instrumentation like otelhttp can use it
 	// as http.route.
-	r.Pattern = "/households/{household_id}/accounts/{account_id}/csv-mapping-tests"
+	r.Pattern = "/realms/{realm_id}/households/{household_id}/accounts/{account_id}/csv-mapping-tests"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("testCsvMapping"),
 		semconv.HTTPRequestMethodKey.String("POST"),
-		semconv.HTTPRouteKey.String("/households/{household_id}/accounts/{account_id}/csv-mapping-tests"),
+		semconv.HTTPRouteKey.String("/realms/{realm_id}/households/{household_id}/accounts/{account_id}/csv-mapping-tests"),
 	}
 	// Add attributes from config.
 	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
@@ -15693,6 +18503,10 @@ func (s *Server) handleTestCsvMappingRequest(args [2]string, argsEscaped bool, w
 			RawBody:          rawBody,
 			Params: middleware.Parameters{
 				{
+					Name: "realm_id",
+					In:   "path",
+				}: params.RealmID,
+				{
 					Name: "household_id",
 					In:   "path",
 				}: params.HouseholdID,
@@ -15766,17 +18580,17 @@ func (s *Server) handleTestCsvMappingRequest(args [2]string, argsEscaped bool, w
 // `SKIPPED_CLOSED_MONTH` when its previous Category is Uncategorised and its month is closed. The Rule
 // isn't changed.
 //
-// POST /households/{household_id}/rule-applications/{rule_application_id}/undo
-func (s *Server) handleUndoRuleApplicationRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+// POST /realms/{realm_id}/households/{household_id}/rule-applications/{rule_application_id}/undo
+func (s *Server) handleUndoRuleApplicationRequest(args [3]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
 	// Set the matched route, so that instrumentation like otelhttp can use it
 	// as http.route.
-	r.Pattern = "/households/{household_id}/rule-applications/{rule_application_id}/undo"
+	r.Pattern = "/realms/{realm_id}/households/{household_id}/rule-applications/{rule_application_id}/undo"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("undoRuleApplication"),
 		semconv.HTTPRequestMethodKey.String("POST"),
-		semconv.HTTPRouteKey.String("/households/{household_id}/rule-applications/{rule_application_id}/undo"),
+		semconv.HTTPRouteKey.String("/realms/{realm_id}/households/{household_id}/rule-applications/{rule_application_id}/undo"),
 	}
 	// Add attributes from config.
 	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
@@ -15911,6 +18725,10 @@ func (s *Server) handleUndoRuleApplicationRequest(args [2]string, argsEscaped bo
 			RawBody:          rawBody,
 			Params: middleware.Parameters{
 				{
+					Name: "realm_id",
+					In:   "path",
+				}: params.RealmID,
+				{
 					Name: "household_id",
 					In:   "path",
 				}: params.HouseholdID,
@@ -15980,17 +18798,17 @@ func (s *Server) handleUndoRuleApplicationRequest(args [2]string, argsEscaped bo
 // Matched again. An Occurrence that isn't Matched is left as it is. A date the Scheduled transaction
 // produces no Occurrence on gets 422 `/problems/invalid-occurrence-match` (`NO_SUCH_OCCURRENCE`).
 //
-// DELETE /households/{household_id}/scheduled-transactions/{scheduled_transaction_id}/occurrences/{date}/match
-func (s *Server) handleUnmatchOccurrenceRequest(args [3]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+// DELETE /realms/{realm_id}/households/{household_id}/scheduled-transactions/{scheduled_transaction_id}/occurrences/{date}/match
+func (s *Server) handleUnmatchOccurrenceRequest(args [4]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
 	// Set the matched route, so that instrumentation like otelhttp can use it
 	// as http.route.
-	r.Pattern = "/households/{household_id}/scheduled-transactions/{scheduled_transaction_id}/occurrences/{date}/match"
+	r.Pattern = "/realms/{realm_id}/households/{household_id}/scheduled-transactions/{scheduled_transaction_id}/occurrences/{date}/match"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("unmatchOccurrence"),
 		semconv.HTTPRequestMethodKey.String("DELETE"),
-		semconv.HTTPRouteKey.String("/households/{household_id}/scheduled-transactions/{scheduled_transaction_id}/occurrences/{date}/match"),
+		semconv.HTTPRouteKey.String("/realms/{realm_id}/households/{household_id}/scheduled-transactions/{scheduled_transaction_id}/occurrences/{date}/match"),
 	}
 	// Add attributes from config.
 	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
@@ -16125,6 +18943,10 @@ func (s *Server) handleUnmatchOccurrenceRequest(args [3]string, argsEscaped bool
 			RawBody:          rawBody,
 			Params: middleware.Parameters{
 				{
+					Name: "realm_id",
+					In:   "path",
+				}: params.RealmID,
+				{
 					Name: "household_id",
 					In:   "path",
 				}: params.HouseholdID,
@@ -16204,17 +19026,17 @@ func (s *Server) handleUnmatchOccurrenceRequest(args [3]string, argsEscaped bool
 // `/problems/match-inseparable`: one leg is a cash leg recorded automatically by an Accept as
 // Transfer, or both legs are on cash Accounts. Reverse a leg instead (`reverseTransaction`).
 //
-// DELETE /households/{household_id}/matches/{match_id}
-func (s *Server) handleUnmatchTransferLegsRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+// DELETE /realms/{realm_id}/households/{household_id}/matches/{match_id}
+func (s *Server) handleUnmatchTransferLegsRequest(args [3]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
 	// Set the matched route, so that instrumentation like otelhttp can use it
 	// as http.route.
-	r.Pattern = "/households/{household_id}/matches/{match_id}"
+	r.Pattern = "/realms/{realm_id}/households/{household_id}/matches/{match_id}"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("unmatchTransferLegs"),
 		semconv.HTTPRequestMethodKey.String("DELETE"),
-		semconv.HTTPRouteKey.String("/households/{household_id}/matches/{match_id}"),
+		semconv.HTTPRouteKey.String("/realms/{realm_id}/households/{household_id}/matches/{match_id}"),
 	}
 	// Add attributes from config.
 	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
@@ -16349,6 +19171,10 @@ func (s *Server) handleUnmatchTransferLegsRequest(args [2]string, argsEscaped bo
 			RawBody:          rawBody,
 			Params: middleware.Parameters{
 				{
+					Name: "realm_id",
+					In:   "path",
+				}: params.RealmID,
+				{
 					Name: "household_id",
 					In:   "path",
 				}: params.HouseholdID,
@@ -16418,17 +19244,17 @@ func (s *Server) handleUnmatchTransferLegsRequest(args [2]string, argsEscaped bo
 // is left as it is. A date the Scheduled transaction produces no Occurrence on gets 422
 // `/problems/invalid-occurrence-match` (`NO_SUCH_OCCURRENCE`).
 //
-// DELETE /households/{household_id}/scheduled-transactions/{scheduled_transaction_id}/occurrences/{date}/skip
-func (s *Server) handleUnskipOccurrenceRequest(args [3]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+// DELETE /realms/{realm_id}/households/{household_id}/scheduled-transactions/{scheduled_transaction_id}/occurrences/{date}/skip
+func (s *Server) handleUnskipOccurrenceRequest(args [4]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
 	// Set the matched route, so that instrumentation like otelhttp can use it
 	// as http.route.
-	r.Pattern = "/households/{household_id}/scheduled-transactions/{scheduled_transaction_id}/occurrences/{date}/skip"
+	r.Pattern = "/realms/{realm_id}/households/{household_id}/scheduled-transactions/{scheduled_transaction_id}/occurrences/{date}/skip"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("unskipOccurrence"),
 		semconv.HTTPRequestMethodKey.String("DELETE"),
-		semconv.HTTPRouteKey.String("/households/{household_id}/scheduled-transactions/{scheduled_transaction_id}/occurrences/{date}/skip"),
+		semconv.HTTPRouteKey.String("/realms/{realm_id}/households/{household_id}/scheduled-transactions/{scheduled_transaction_id}/occurrences/{date}/skip"),
 	}
 	// Add attributes from config.
 	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
@@ -16563,6 +19389,10 @@ func (s *Server) handleUnskipOccurrenceRequest(args [3]string, argsEscaped bool,
 			RawBody:          rawBody,
 			Params: middleware.Parameters{
 				{
+					Name: "realm_id",
+					In:   "path",
+				}: params.RealmID,
+				{
 					Name: "household_id",
 					In:   "path",
 				}: params.HouseholdID,
@@ -16640,17 +19470,17 @@ func (s *Server) handleUnskipOccurrenceRequest(args [3]string, argsEscaped bool,
 // Matched or Skipped Occurrence (`SETTLED_OCCURRENCE`) gets 422
 // `/problems/invalid-scheduled-transaction`.
 //
-// PATCH /households/{household_id}/scheduled-transactions/{scheduled_transaction_id}
-func (s *Server) handleUpdateScheduledTransactionRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+// PATCH /realms/{realm_id}/households/{household_id}/scheduled-transactions/{scheduled_transaction_id}
+func (s *Server) handleUpdateScheduledTransactionRequest(args [3]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
 	// Set the matched route, so that instrumentation like otelhttp can use it
 	// as http.route.
-	r.Pattern = "/households/{household_id}/scheduled-transactions/{scheduled_transaction_id}"
+	r.Pattern = "/realms/{realm_id}/households/{household_id}/scheduled-transactions/{scheduled_transaction_id}"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("updateScheduledTransaction"),
 		semconv.HTTPRequestMethodKey.String("PATCH"),
-		semconv.HTTPRouteKey.String("/households/{household_id}/scheduled-transactions/{scheduled_transaction_id}"),
+		semconv.HTTPRouteKey.String("/realms/{realm_id}/households/{household_id}/scheduled-transactions/{scheduled_transaction_id}"),
 	}
 	// Add attributes from config.
 	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
@@ -16800,6 +19630,10 @@ func (s *Server) handleUpdateScheduledTransactionRequest(args [2]string, argsEsc
 			RawBody:          rawBody,
 			Params: middleware.Parameters{
 				{
+					Name: "realm_id",
+					In:   "path",
+				}: params.RealmID,
+				{
 					Name: "household_id",
 					In:   "path",
 				}: params.HouseholdID,
@@ -16898,17 +19732,17 @@ func (s *Server) handleUpdateScheduledTransactionRequest(args [2]string, argsEsc
 // Opening balance and the Balance check; nothing is recorded. Retrying with the same Idempotency-Key
 // and the same file and fields returns the original result, however the form is rebuilt.
 //
-// POST /households/{household_id}/connections/{connection_id}/statement-imports
-func (s *Server) handleUploadStatementImportRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+// POST /realms/{realm_id}/households/{household_id}/connections/{connection_id}/statement-imports
+func (s *Server) handleUploadStatementImportRequest(args [3]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
 	// Set the matched route, so that instrumentation like otelhttp can use it
 	// as http.route.
-	r.Pattern = "/households/{household_id}/connections/{connection_id}/statement-imports"
+	r.Pattern = "/realms/{realm_id}/households/{household_id}/connections/{connection_id}/statement-imports"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("uploadStatementImport"),
 		semconv.HTTPRequestMethodKey.String("POST"),
-		semconv.HTTPRouteKey.String("/households/{household_id}/connections/{connection_id}/statement-imports"),
+		semconv.HTTPRouteKey.String("/realms/{realm_id}/households/{household_id}/connections/{connection_id}/statement-imports"),
 	}
 	// Add attributes from config.
 	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
@@ -17058,6 +19892,10 @@ func (s *Server) handleUploadStatementImportRequest(args [2]string, argsEscaped 
 			RawBody:          rawBody,
 			Params: middleware.Parameters{
 				{
+					Name: "realm_id",
+					In:   "path",
+				}: params.RealmID,
+				{
 					Name: "household_id",
 					In:   "path",
 				}: params.HouseholdID,
@@ -17138,17 +19976,17 @@ func (s *Server) handleUploadStatementImportRequest(args [2]string, argsEscaped 
 // ignored don't count. `void_blocked_by` on the Statement import says beforehand which of these
 // refusals apply.
 //
-// POST /households/{household_id}/connections/{connection_id}/statement-imports/{statement_import_id}/void
-func (s *Server) handleVoidStatementImportRequest(args [3]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+// POST /realms/{realm_id}/households/{household_id}/connections/{connection_id}/statement-imports/{statement_import_id}/void
+func (s *Server) handleVoidStatementImportRequest(args [4]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
 	// Set the matched route, so that instrumentation like otelhttp can use it
 	// as http.route.
-	r.Pattern = "/households/{household_id}/connections/{connection_id}/statement-imports/{statement_import_id}/void"
+	r.Pattern = "/realms/{realm_id}/households/{household_id}/connections/{connection_id}/statement-imports/{statement_import_id}/void"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("voidStatementImport"),
 		semconv.HTTPRequestMethodKey.String("POST"),
-		semconv.HTTPRouteKey.String("/households/{household_id}/connections/{connection_id}/statement-imports/{statement_import_id}/void"),
+		semconv.HTTPRouteKey.String("/realms/{realm_id}/households/{household_id}/connections/{connection_id}/statement-imports/{statement_import_id}/void"),
 	}
 	// Add attributes from config.
 	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
@@ -17282,6 +20120,10 @@ func (s *Server) handleVoidStatementImportRequest(args [3]string, argsEscaped bo
 			Body:             nil,
 			RawBody:          rawBody,
 			Params: middleware.Parameters{
+				{
+					Name: "realm_id",
+					In:   "path",
+				}: params.RealmID,
 				{
 					Name: "household_id",
 					In:   "path",

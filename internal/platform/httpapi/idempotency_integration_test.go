@@ -158,7 +158,7 @@ func TestAnAbandonedReservationIsTakenOver(t *testing.T) {
 	}
 }
 
-// The response to a POST under a Household's path, served under the API's
+// The response to a POST under a Household's path, in its Realm under the API's
 // path prefix, is stored in that Household's scope, never with the key in
 // instance scope (ADR-0014). Its replay is read back from there.
 func TestAResponseUnderAHouseholdsPathIsStoredInItsScope(t *testing.T) {
@@ -168,7 +168,7 @@ func TestAResponseUnderAHouseholdsPathIsStoredInItsScope(t *testing.T) {
 
 	k := newKeyed(t, time.Hour, created(&runs))
 	household := uuid.New()
-	path := PathPrefix + "/households/" + household.String() + "/things"
+	path := PathPrefix + "/realms/" + uuid.NewString() + "/households/" + household.String() + "/things"
 
 	if res, _ := k.postTo(t, path); res.Code != http.StatusCreated {
 		t.Fatalf("first request = %d %s, want 201", res.Code, res.Body)

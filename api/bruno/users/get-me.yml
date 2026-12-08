@@ -7,9 +7,9 @@ http:
   url: '{{baseUrl}}/me'
   auth: inherit
 docs: |-
-  Returns the User the bearer token belongs to, and whether they are
-  Instance administrator. An identity that has signed in but not
-  redeemed an Invitation is not a User yet and gets 403 with the
-  problem type `/problems/registration-required` (ADR-0017).
+  Returns the User the bearer token belongs to. An identity that is
+  Unregistered, because it never redeemed an Invitation or has been
+  removed from every Realm, gets 403 with the problem type
+  `/problems/registration-required` (ADR-0017, ADR-0030).
 
   Operation `getMe`.

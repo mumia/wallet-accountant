@@ -18,6 +18,8 @@ import (
 
 // AcceptImportedTransactionParams is parameters of acceptImportedTransaction operation.
 type AcceptImportedTransactionParams struct {
+	// The Realm's ID.
+	RealmID uuid.UUID
 	// The Household's ID.
 	HouseholdID uuid.UUID
 	// The Imported transaction's ID.
@@ -29,6 +31,13 @@ type AcceptImportedTransactionParams struct {
 }
 
 func unpackAcceptImportedTransactionParams(packed middleware.Parameters) (params AcceptImportedTransactionParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "realm_id",
+			In:   "path",
+		}
+		params.RealmID = packed[key].(uuid.UUID)
+	}
 	{
 		key := middleware.ParameterKey{
 			Name: "household_id",
@@ -55,13 +64,58 @@ func unpackAcceptImportedTransactionParams(packed middleware.Parameters) (params
 	return params
 }
 
-func decodeAcceptImportedTransactionParams(args [2]string, argsEscaped bool, r *http.Request) (params AcceptImportedTransactionParams, _ error) {
+func decodeAcceptImportedTransactionParams(args [3]string, argsEscaped bool, r *http.Request) (params AcceptImportedTransactionParams, _ error) {
 	h := uri.NewHeaderDecoder(r.Header)
-	// Decode path: household_id.
+	// Decode path: realm_id.
 	if err := func() error {
 		param := args[0]
 		if argsEscaped {
 			unescaped, err := url.PathUnescape(args[0])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "realm_id",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				val, err := d.DecodeValue()
+				if err != nil {
+					return err
+				}
+
+				c, err := conv.ToUUID(val)
+				if err != nil {
+					return err
+				}
+
+				params.RealmID = c
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "realm_id",
+			In:   "path",
+			Err:  err,
+		}
+	}
+	// Decode path: household_id.
+	if err := func() error {
+		param := args[1]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[1])
 			if err != nil {
 				return errors.Wrap(err, "unescape path")
 			}
@@ -104,9 +158,9 @@ func decodeAcceptImportedTransactionParams(args [2]string, argsEscaped bool, r *
 	}
 	// Decode path: imported_transaction_id.
 	if err := func() error {
-		param := args[1]
+		param := args[2]
 		if argsEscaped {
-			unescaped, err := url.PathUnescape(args[1])
+			unescaped, err := url.PathUnescape(args[2])
 			if err != nil {
 				return errors.Wrap(err, "unescape path")
 			}
@@ -218,6 +272,8 @@ func decodeAcceptImportedTransactionParams(args [2]string, argsEscaped bool, r *
 
 // AddAccountParams is parameters of addAccount operation.
 type AddAccountParams struct {
+	// The Realm's ID.
+	RealmID uuid.UUID
 	// The Household's ID.
 	HouseholdID uuid.UUID
 	// A key the client chooses for one request, such as a UUID. Sending the request again with the same
@@ -227,6 +283,13 @@ type AddAccountParams struct {
 }
 
 func unpackAddAccountParams(packed middleware.Parameters) (params AddAccountParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "realm_id",
+			In:   "path",
+		}
+		params.RealmID = packed[key].(uuid.UUID)
+	}
 	{
 		key := middleware.ParameterKey{
 			Name: "household_id",
@@ -246,13 +309,58 @@ func unpackAddAccountParams(packed middleware.Parameters) (params AddAccountPara
 	return params
 }
 
-func decodeAddAccountParams(args [1]string, argsEscaped bool, r *http.Request) (params AddAccountParams, _ error) {
+func decodeAddAccountParams(args [2]string, argsEscaped bool, r *http.Request) (params AddAccountParams, _ error) {
 	h := uri.NewHeaderDecoder(r.Header)
-	// Decode path: household_id.
+	// Decode path: realm_id.
 	if err := func() error {
 		param := args[0]
 		if argsEscaped {
 			unescaped, err := url.PathUnescape(args[0])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "realm_id",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				val, err := d.DecodeValue()
+				if err != nil {
+					return err
+				}
+
+				c, err := conv.ToUUID(val)
+				if err != nil {
+					return err
+				}
+
+				params.RealmID = c
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "realm_id",
+			In:   "path",
+			Err:  err,
+		}
+	}
+	// Decode path: household_id.
+	if err := func() error {
+		param := args[1]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[1])
 			if err != nil {
 				return errors.Wrap(err, "unescape path")
 			}
@@ -364,6 +472,8 @@ func decodeAddAccountParams(args [1]string, argsEscaped bool, r *http.Request) (
 
 // ChangeAccountParams is parameters of changeAccount operation.
 type ChangeAccountParams struct {
+	// The Realm's ID.
+	RealmID uuid.UUID
 	// The Household's ID.
 	HouseholdID uuid.UUID
 	// The Account's ID.
@@ -371,6 +481,13 @@ type ChangeAccountParams struct {
 }
 
 func unpackChangeAccountParams(packed middleware.Parameters) (params ChangeAccountParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "realm_id",
+			In:   "path",
+		}
+		params.RealmID = packed[key].(uuid.UUID)
+	}
 	{
 		key := middleware.ParameterKey{
 			Name: "household_id",
@@ -388,12 +505,57 @@ func unpackChangeAccountParams(packed middleware.Parameters) (params ChangeAccou
 	return params
 }
 
-func decodeChangeAccountParams(args [2]string, argsEscaped bool, r *http.Request) (params ChangeAccountParams, _ error) {
-	// Decode path: household_id.
+func decodeChangeAccountParams(args [3]string, argsEscaped bool, r *http.Request) (params ChangeAccountParams, _ error) {
+	// Decode path: realm_id.
 	if err := func() error {
 		param := args[0]
 		if argsEscaped {
 			unescaped, err := url.PathUnescape(args[0])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "realm_id",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				val, err := d.DecodeValue()
+				if err != nil {
+					return err
+				}
+
+				c, err := conv.ToUUID(val)
+				if err != nil {
+					return err
+				}
+
+				params.RealmID = c
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "realm_id",
+			In:   "path",
+			Err:  err,
+		}
+	}
+	// Decode path: household_id.
+	if err := func() error {
+		param := args[1]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[1])
 			if err != nil {
 				return errors.Wrap(err, "unescape path")
 			}
@@ -436,9 +598,9 @@ func decodeChangeAccountParams(args [2]string, argsEscaped bool, r *http.Request
 	}
 	// Decode path: account_id.
 	if err := func() error {
-		param := args[1]
+		param := args[2]
 		if argsEscaped {
-			unescaped, err := url.PathUnescape(args[1])
+			unescaped, err := url.PathUnescape(args[2])
 			if err != nil {
 				return errors.Wrap(err, "unescape path")
 			}
@@ -484,6 +646,8 @@ func decodeChangeAccountParams(args [2]string, argsEscaped bool, r *http.Request
 
 // ChangeBudgetParams is parameters of changeBudget operation.
 type ChangeBudgetParams struct {
+	// The Realm's ID.
+	RealmID uuid.UUID
 	// The Household's ID.
 	HouseholdID uuid.UUID
 	// The Category's ID.
@@ -495,6 +659,13 @@ type ChangeBudgetParams struct {
 }
 
 func unpackChangeBudgetParams(packed middleware.Parameters) (params ChangeBudgetParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "realm_id",
+			In:   "path",
+		}
+		params.RealmID = packed[key].(uuid.UUID)
+	}
 	{
 		key := middleware.ParameterKey{
 			Name: "household_id",
@@ -521,13 +692,58 @@ func unpackChangeBudgetParams(packed middleware.Parameters) (params ChangeBudget
 	return params
 }
 
-func decodeChangeBudgetParams(args [2]string, argsEscaped bool, r *http.Request) (params ChangeBudgetParams, _ error) {
+func decodeChangeBudgetParams(args [3]string, argsEscaped bool, r *http.Request) (params ChangeBudgetParams, _ error) {
 	h := uri.NewHeaderDecoder(r.Header)
-	// Decode path: household_id.
+	// Decode path: realm_id.
 	if err := func() error {
 		param := args[0]
 		if argsEscaped {
 			unescaped, err := url.PathUnescape(args[0])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "realm_id",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				val, err := d.DecodeValue()
+				if err != nil {
+					return err
+				}
+
+				c, err := conv.ToUUID(val)
+				if err != nil {
+					return err
+				}
+
+				params.RealmID = c
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "realm_id",
+			In:   "path",
+			Err:  err,
+		}
+	}
+	// Decode path: household_id.
+	if err := func() error {
+		param := args[1]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[1])
 			if err != nil {
 				return errors.Wrap(err, "unescape path")
 			}
@@ -570,9 +786,9 @@ func decodeChangeBudgetParams(args [2]string, argsEscaped bool, r *http.Request)
 	}
 	// Decode path: category_id.
 	if err := func() error {
-		param := args[1]
+		param := args[2]
 		if argsEscaped {
-			unescaped, err := url.PathUnescape(args[1])
+			unescaped, err := url.PathUnescape(args[2])
 			if err != nil {
 				return errors.Wrap(err, "unescape path")
 			}
@@ -684,6 +900,8 @@ func decodeChangeBudgetParams(args [2]string, argsEscaped bool, r *http.Request)
 
 // ChangeCategoryParams is parameters of changeCategory operation.
 type ChangeCategoryParams struct {
+	// The Realm's ID.
+	RealmID uuid.UUID
 	// The Household's ID.
 	HouseholdID uuid.UUID
 	// The Category's ID.
@@ -691,6 +909,13 @@ type ChangeCategoryParams struct {
 }
 
 func unpackChangeCategoryParams(packed middleware.Parameters) (params ChangeCategoryParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "realm_id",
+			In:   "path",
+		}
+		params.RealmID = packed[key].(uuid.UUID)
+	}
 	{
 		key := middleware.ParameterKey{
 			Name: "household_id",
@@ -708,12 +933,57 @@ func unpackChangeCategoryParams(packed middleware.Parameters) (params ChangeCate
 	return params
 }
 
-func decodeChangeCategoryParams(args [2]string, argsEscaped bool, r *http.Request) (params ChangeCategoryParams, _ error) {
-	// Decode path: household_id.
+func decodeChangeCategoryParams(args [3]string, argsEscaped bool, r *http.Request) (params ChangeCategoryParams, _ error) {
+	// Decode path: realm_id.
 	if err := func() error {
 		param := args[0]
 		if argsEscaped {
 			unescaped, err := url.PathUnescape(args[0])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "realm_id",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				val, err := d.DecodeValue()
+				if err != nil {
+					return err
+				}
+
+				c, err := conv.ToUUID(val)
+				if err != nil {
+					return err
+				}
+
+				params.RealmID = c
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "realm_id",
+			In:   "path",
+			Err:  err,
+		}
+	}
+	// Decode path: household_id.
+	if err := func() error {
+		param := args[1]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[1])
 			if err != nil {
 				return errors.Wrap(err, "unescape path")
 			}
@@ -756,9 +1026,9 @@ func decodeChangeCategoryParams(args [2]string, argsEscaped bool, r *http.Reques
 	}
 	// Decode path: category_id.
 	if err := func() error {
-		param := args[1]
+		param := args[2]
 		if argsEscaped {
-			unescaped, err := url.PathUnescape(args[1])
+			unescaped, err := url.PathUnescape(args[2])
 			if err != nil {
 				return errors.Wrap(err, "unescape path")
 			}
@@ -804,6 +1074,8 @@ func decodeChangeCategoryParams(args [2]string, argsEscaped bool, r *http.Reques
 
 // ChangeConnectionParams is parameters of changeConnection operation.
 type ChangeConnectionParams struct {
+	// The Realm's ID.
+	RealmID uuid.UUID
 	// The Household's ID.
 	HouseholdID uuid.UUID
 	// The Account's ID.
@@ -813,6 +1085,13 @@ type ChangeConnectionParams struct {
 }
 
 func unpackChangeConnectionParams(packed middleware.Parameters) (params ChangeConnectionParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "realm_id",
+			In:   "path",
+		}
+		params.RealmID = packed[key].(uuid.UUID)
+	}
 	{
 		key := middleware.ParameterKey{
 			Name: "household_id",
@@ -837,12 +1116,57 @@ func unpackChangeConnectionParams(packed middleware.Parameters) (params ChangeCo
 	return params
 }
 
-func decodeChangeConnectionParams(args [3]string, argsEscaped bool, r *http.Request) (params ChangeConnectionParams, _ error) {
-	// Decode path: household_id.
+func decodeChangeConnectionParams(args [4]string, argsEscaped bool, r *http.Request) (params ChangeConnectionParams, _ error) {
+	// Decode path: realm_id.
 	if err := func() error {
 		param := args[0]
 		if argsEscaped {
 			unescaped, err := url.PathUnescape(args[0])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "realm_id",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				val, err := d.DecodeValue()
+				if err != nil {
+					return err
+				}
+
+				c, err := conv.ToUUID(val)
+				if err != nil {
+					return err
+				}
+
+				params.RealmID = c
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "realm_id",
+			In:   "path",
+			Err:  err,
+		}
+	}
+	// Decode path: household_id.
+	if err := func() error {
+		param := args[1]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[1])
 			if err != nil {
 				return errors.Wrap(err, "unescape path")
 			}
@@ -885,9 +1209,9 @@ func decodeChangeConnectionParams(args [3]string, argsEscaped bool, r *http.Requ
 	}
 	// Decode path: account_id.
 	if err := func() error {
-		param := args[1]
+		param := args[2]
 		if argsEscaped {
-			unescaped, err := url.PathUnescape(args[1])
+			unescaped, err := url.PathUnescape(args[2])
 			if err != nil {
 				return errors.Wrap(err, "unescape path")
 			}
@@ -930,9 +1254,9 @@ func decodeChangeConnectionParams(args [3]string, argsEscaped bool, r *http.Requ
 	}
 	// Decode path: connection_id.
 	if err := func() error {
-		param := args[2]
+		param := args[3]
 		if argsEscaped {
-			unescaped, err := url.PathUnescape(args[2])
+			unescaped, err := url.PathUnescape(args[3])
 			if err != nil {
 				return errors.Wrap(err, "unescape path")
 			}
@@ -976,8 +1300,76 @@ func decodeChangeConnectionParams(args [3]string, argsEscaped bool, r *http.Requ
 	return params, nil
 }
 
+// ChangeRealmParams is parameters of changeRealm operation.
+type ChangeRealmParams struct {
+	// The Realm's ID.
+	RealmID uuid.UUID
+}
+
+func unpackChangeRealmParams(packed middleware.Parameters) (params ChangeRealmParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "realm_id",
+			In:   "path",
+		}
+		params.RealmID = packed[key].(uuid.UUID)
+	}
+	return params
+}
+
+func decodeChangeRealmParams(args [1]string, argsEscaped bool, r *http.Request) (params ChangeRealmParams, _ error) {
+	// Decode path: realm_id.
+	if err := func() error {
+		param := args[0]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[0])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "realm_id",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				val, err := d.DecodeValue()
+				if err != nil {
+					return err
+				}
+
+				c, err := conv.ToUUID(val)
+				if err != nil {
+					return err
+				}
+
+				params.RealmID = c
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "realm_id",
+			In:   "path",
+			Err:  err,
+		}
+	}
+	return params, nil
+}
+
 // ChangeRuleParams is parameters of changeRule operation.
 type ChangeRuleParams struct {
+	// The Realm's ID.
+	RealmID uuid.UUID
 	// The Household's ID.
 	HouseholdID uuid.UUID
 	// The Rule's ID.
@@ -989,6 +1381,13 @@ type ChangeRuleParams struct {
 }
 
 func unpackChangeRuleParams(packed middleware.Parameters) (params ChangeRuleParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "realm_id",
+			In:   "path",
+		}
+		params.RealmID = packed[key].(uuid.UUID)
+	}
 	{
 		key := middleware.ParameterKey{
 			Name: "household_id",
@@ -1015,13 +1414,58 @@ func unpackChangeRuleParams(packed middleware.Parameters) (params ChangeRulePara
 	return params
 }
 
-func decodeChangeRuleParams(args [2]string, argsEscaped bool, r *http.Request) (params ChangeRuleParams, _ error) {
+func decodeChangeRuleParams(args [3]string, argsEscaped bool, r *http.Request) (params ChangeRuleParams, _ error) {
 	h := uri.NewHeaderDecoder(r.Header)
-	// Decode path: household_id.
+	// Decode path: realm_id.
 	if err := func() error {
 		param := args[0]
 		if argsEscaped {
 			unescaped, err := url.PathUnescape(args[0])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "realm_id",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				val, err := d.DecodeValue()
+				if err != nil {
+					return err
+				}
+
+				c, err := conv.ToUUID(val)
+				if err != nil {
+					return err
+				}
+
+				params.RealmID = c
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "realm_id",
+			In:   "path",
+			Err:  err,
+		}
+	}
+	// Decode path: household_id.
+	if err := func() error {
+		param := args[1]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[1])
 			if err != nil {
 				return errors.Wrap(err, "unescape path")
 			}
@@ -1064,9 +1508,9 @@ func decodeChangeRuleParams(args [2]string, argsEscaped bool, r *http.Request) (
 	}
 	// Decode path: rule_id.
 	if err := func() error {
-		param := args[1]
+		param := args[2]
 		if argsEscaped {
-			unescaped, err := url.PathUnescape(args[1])
+			unescaped, err := url.PathUnescape(args[2])
 			if err != nil {
 				return errors.Wrap(err, "unescape path")
 			}
@@ -1178,6 +1622,8 @@ func decodeChangeRuleParams(args [2]string, argsEscaped bool, r *http.Request) (
 
 // ChangeScheduledTransactionParams is parameters of changeScheduledTransaction operation.
 type ChangeScheduledTransactionParams struct {
+	// The Realm's ID.
+	RealmID uuid.UUID
 	// The Household's ID.
 	HouseholdID uuid.UUID
 	// The Scheduled transaction's ID.
@@ -1189,6 +1635,13 @@ type ChangeScheduledTransactionParams struct {
 }
 
 func unpackChangeScheduledTransactionParams(packed middleware.Parameters) (params ChangeScheduledTransactionParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "realm_id",
+			In:   "path",
+		}
+		params.RealmID = packed[key].(uuid.UUID)
+	}
 	{
 		key := middleware.ParameterKey{
 			Name: "household_id",
@@ -1215,13 +1668,58 @@ func unpackChangeScheduledTransactionParams(packed middleware.Parameters) (param
 	return params
 }
 
-func decodeChangeScheduledTransactionParams(args [2]string, argsEscaped bool, r *http.Request) (params ChangeScheduledTransactionParams, _ error) {
+func decodeChangeScheduledTransactionParams(args [3]string, argsEscaped bool, r *http.Request) (params ChangeScheduledTransactionParams, _ error) {
 	h := uri.NewHeaderDecoder(r.Header)
-	// Decode path: household_id.
+	// Decode path: realm_id.
 	if err := func() error {
 		param := args[0]
 		if argsEscaped {
 			unescaped, err := url.PathUnescape(args[0])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "realm_id",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				val, err := d.DecodeValue()
+				if err != nil {
+					return err
+				}
+
+				c, err := conv.ToUUID(val)
+				if err != nil {
+					return err
+				}
+
+				params.RealmID = c
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "realm_id",
+			In:   "path",
+			Err:  err,
+		}
+	}
+	// Decode path: household_id.
+	if err := func() error {
+		param := args[1]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[1])
 			if err != nil {
 				return errors.Wrap(err, "unescape path")
 			}
@@ -1264,9 +1762,9 @@ func decodeChangeScheduledTransactionParams(args [2]string, argsEscaped bool, r 
 	}
 	// Decode path: scheduled_transaction_id.
 	if err := func() error {
-		param := args[1]
+		param := args[2]
 		if argsEscaped {
-			unescaped, err := url.PathUnescape(args[1])
+			unescaped, err := url.PathUnescape(args[2])
 			if err != nil {
 				return errors.Wrap(err, "unescape path")
 			}
@@ -1378,6 +1876,8 @@ func decodeChangeScheduledTransactionParams(args [2]string, argsEscaped bool, r 
 
 // ChangeTransactionParams is parameters of changeTransaction operation.
 type ChangeTransactionParams struct {
+	// The Realm's ID.
+	RealmID uuid.UUID
 	// The Household's ID.
 	HouseholdID uuid.UUID
 	// The Transaction's ID.
@@ -1385,6 +1885,13 @@ type ChangeTransactionParams struct {
 }
 
 func unpackChangeTransactionParams(packed middleware.Parameters) (params ChangeTransactionParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "realm_id",
+			In:   "path",
+		}
+		params.RealmID = packed[key].(uuid.UUID)
+	}
 	{
 		key := middleware.ParameterKey{
 			Name: "household_id",
@@ -1402,12 +1909,57 @@ func unpackChangeTransactionParams(packed middleware.Parameters) (params ChangeT
 	return params
 }
 
-func decodeChangeTransactionParams(args [2]string, argsEscaped bool, r *http.Request) (params ChangeTransactionParams, _ error) {
-	// Decode path: household_id.
+func decodeChangeTransactionParams(args [3]string, argsEscaped bool, r *http.Request) (params ChangeTransactionParams, _ error) {
+	// Decode path: realm_id.
 	if err := func() error {
 		param := args[0]
 		if argsEscaped {
 			unescaped, err := url.PathUnescape(args[0])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "realm_id",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				val, err := d.DecodeValue()
+				if err != nil {
+					return err
+				}
+
+				c, err := conv.ToUUID(val)
+				if err != nil {
+					return err
+				}
+
+				params.RealmID = c
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "realm_id",
+			In:   "path",
+			Err:  err,
+		}
+	}
+	// Decode path: household_id.
+	if err := func() error {
+		param := args[1]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[1])
 			if err != nil {
 				return errors.Wrap(err, "unescape path")
 			}
@@ -1450,9 +2002,9 @@ func decodeChangeTransactionParams(args [2]string, argsEscaped bool, r *http.Req
 	}
 	// Decode path: transaction_id.
 	if err := func() error {
-		param := args[1]
+		param := args[2]
 		if argsEscaped {
-			unescaped, err := url.PathUnescape(args[1])
+			unescaped, err := url.PathUnescape(args[2])
 			if err != nil {
 				return errors.Wrap(err, "unescape path")
 			}
@@ -1498,6 +2050,8 @@ func decodeChangeTransactionParams(args [2]string, argsEscaped bool, r *http.Req
 
 // ClearBudgetOverrideParams is parameters of clearBudgetOverride operation.
 type ClearBudgetOverrideParams struct {
+	// The Realm's ID.
+	RealmID uuid.UUID
 	// The Household's ID.
 	HouseholdID uuid.UUID
 	// The Category's ID.
@@ -1511,6 +2065,13 @@ type ClearBudgetOverrideParams struct {
 }
 
 func unpackClearBudgetOverrideParams(packed middleware.Parameters) (params ClearBudgetOverrideParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "realm_id",
+			In:   "path",
+		}
+		params.RealmID = packed[key].(uuid.UUID)
+	}
 	{
 		key := middleware.ParameterKey{
 			Name: "household_id",
@@ -1544,13 +2105,58 @@ func unpackClearBudgetOverrideParams(packed middleware.Parameters) (params Clear
 	return params
 }
 
-func decodeClearBudgetOverrideParams(args [3]string, argsEscaped bool, r *http.Request) (params ClearBudgetOverrideParams, _ error) {
+func decodeClearBudgetOverrideParams(args [4]string, argsEscaped bool, r *http.Request) (params ClearBudgetOverrideParams, _ error) {
 	h := uri.NewHeaderDecoder(r.Header)
-	// Decode path: household_id.
+	// Decode path: realm_id.
 	if err := func() error {
 		param := args[0]
 		if argsEscaped {
 			unescaped, err := url.PathUnescape(args[0])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "realm_id",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				val, err := d.DecodeValue()
+				if err != nil {
+					return err
+				}
+
+				c, err := conv.ToUUID(val)
+				if err != nil {
+					return err
+				}
+
+				params.RealmID = c
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "realm_id",
+			In:   "path",
+			Err:  err,
+		}
+	}
+	// Decode path: household_id.
+	if err := func() error {
+		param := args[1]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[1])
 			if err != nil {
 				return errors.Wrap(err, "unescape path")
 			}
@@ -1593,9 +2199,9 @@ func decodeClearBudgetOverrideParams(args [3]string, argsEscaped bool, r *http.R
 	}
 	// Decode path: category_id.
 	if err := func() error {
-		param := args[1]
+		param := args[2]
 		if argsEscaped {
-			unescaped, err := url.PathUnescape(args[1])
+			unescaped, err := url.PathUnescape(args[2])
 			if err != nil {
 				return errors.Wrap(err, "unescape path")
 			}
@@ -1638,9 +2244,9 @@ func decodeClearBudgetOverrideParams(args [3]string, argsEscaped bool, r *http.R
 	}
 	// Decode path: month.
 	if err := func() error {
-		param := args[2]
+		param := args[3]
 		if argsEscaped {
-			unescaped, err := url.PathUnescape(args[2])
+			unescaped, err := url.PathUnescape(args[3])
 			if err != nil {
 				return errors.Wrap(err, "unescape path")
 			}
@@ -1772,6 +2378,8 @@ func decodeClearBudgetOverrideParams(args [3]string, argsEscaped bool, r *http.R
 
 // CloseAccountMonthParams is parameters of closeAccountMonth operation.
 type CloseAccountMonthParams struct {
+	// The Realm's ID.
+	RealmID uuid.UUID
 	// The Household's ID.
 	HouseholdID uuid.UUID
 	// The Account's ID.
@@ -1785,6 +2393,13 @@ type CloseAccountMonthParams struct {
 }
 
 func unpackCloseAccountMonthParams(packed middleware.Parameters) (params CloseAccountMonthParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "realm_id",
+			In:   "path",
+		}
+		params.RealmID = packed[key].(uuid.UUID)
+	}
 	{
 		key := middleware.ParameterKey{
 			Name: "household_id",
@@ -1818,13 +2433,58 @@ func unpackCloseAccountMonthParams(packed middleware.Parameters) (params CloseAc
 	return params
 }
 
-func decodeCloseAccountMonthParams(args [3]string, argsEscaped bool, r *http.Request) (params CloseAccountMonthParams, _ error) {
+func decodeCloseAccountMonthParams(args [4]string, argsEscaped bool, r *http.Request) (params CloseAccountMonthParams, _ error) {
 	h := uri.NewHeaderDecoder(r.Header)
-	// Decode path: household_id.
+	// Decode path: realm_id.
 	if err := func() error {
 		param := args[0]
 		if argsEscaped {
 			unescaped, err := url.PathUnescape(args[0])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "realm_id",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				val, err := d.DecodeValue()
+				if err != nil {
+					return err
+				}
+
+				c, err := conv.ToUUID(val)
+				if err != nil {
+					return err
+				}
+
+				params.RealmID = c
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "realm_id",
+			In:   "path",
+			Err:  err,
+		}
+	}
+	// Decode path: household_id.
+	if err := func() error {
+		param := args[1]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[1])
 			if err != nil {
 				return errors.Wrap(err, "unescape path")
 			}
@@ -1867,9 +2527,9 @@ func decodeCloseAccountMonthParams(args [3]string, argsEscaped bool, r *http.Req
 	}
 	// Decode path: account_id.
 	if err := func() error {
-		param := args[1]
+		param := args[2]
 		if argsEscaped {
-			unescaped, err := url.PathUnescape(args[1])
+			unescaped, err := url.PathUnescape(args[2])
 			if err != nil {
 				return errors.Wrap(err, "unescape path")
 			}
@@ -1912,9 +2572,9 @@ func decodeCloseAccountMonthParams(args [3]string, argsEscaped bool, r *http.Req
 	}
 	// Decode path: booking_month.
 	if err := func() error {
-		param := args[2]
+		param := args[3]
 		if argsEscaped {
-			unescaped, err := url.PathUnescape(args[2])
+			unescaped, err := url.PathUnescape(args[3])
 			if err != nil {
 				return errors.Wrap(err, "unescape path")
 			}
@@ -2046,6 +2706,8 @@ func decodeCloseAccountMonthParams(args [3]string, argsEscaped bool, r *http.Req
 
 // ConfirmOccurrenceMatchesParams is parameters of confirmOccurrenceMatches operation.
 type ConfirmOccurrenceMatchesParams struct {
+	// The Realm's ID.
+	RealmID uuid.UUID
 	// The Household's ID.
 	HouseholdID uuid.UUID
 	// A key the client chooses for one request, such as a UUID. Sending the request again with the same
@@ -2055,6 +2717,13 @@ type ConfirmOccurrenceMatchesParams struct {
 }
 
 func unpackConfirmOccurrenceMatchesParams(packed middleware.Parameters) (params ConfirmOccurrenceMatchesParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "realm_id",
+			In:   "path",
+		}
+		params.RealmID = packed[key].(uuid.UUID)
+	}
 	{
 		key := middleware.ParameterKey{
 			Name: "household_id",
@@ -2074,13 +2743,58 @@ func unpackConfirmOccurrenceMatchesParams(packed middleware.Parameters) (params 
 	return params
 }
 
-func decodeConfirmOccurrenceMatchesParams(args [1]string, argsEscaped bool, r *http.Request) (params ConfirmOccurrenceMatchesParams, _ error) {
+func decodeConfirmOccurrenceMatchesParams(args [2]string, argsEscaped bool, r *http.Request) (params ConfirmOccurrenceMatchesParams, _ error) {
 	h := uri.NewHeaderDecoder(r.Header)
-	// Decode path: household_id.
+	// Decode path: realm_id.
 	if err := func() error {
 		param := args[0]
 		if argsEscaped {
 			unescaped, err := url.PathUnescape(args[0])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "realm_id",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				val, err := d.DecodeValue()
+				if err != nil {
+					return err
+				}
+
+				c, err := conv.ToUUID(val)
+				if err != nil {
+					return err
+				}
+
+				params.RealmID = c
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "realm_id",
+			In:   "path",
+			Err:  err,
+		}
+	}
+	// Decode path: household_id.
+	if err := func() error {
+		param := args[1]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[1])
 			if err != nil {
 				return errors.Wrap(err, "unescape path")
 			}
@@ -2192,6 +2906,8 @@ func decodeConfirmOccurrenceMatchesParams(args [1]string, argsEscaped bool, r *h
 
 // CreateCategoryParams is parameters of createCategory operation.
 type CreateCategoryParams struct {
+	// The Realm's ID.
+	RealmID uuid.UUID
 	// The Household's ID.
 	HouseholdID uuid.UUID
 	// A key the client chooses for one request, such as a UUID. Sending the request again with the same
@@ -2201,6 +2917,13 @@ type CreateCategoryParams struct {
 }
 
 func unpackCreateCategoryParams(packed middleware.Parameters) (params CreateCategoryParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "realm_id",
+			In:   "path",
+		}
+		params.RealmID = packed[key].(uuid.UUID)
+	}
 	{
 		key := middleware.ParameterKey{
 			Name: "household_id",
@@ -2220,13 +2943,58 @@ func unpackCreateCategoryParams(packed middleware.Parameters) (params CreateCate
 	return params
 }
 
-func decodeCreateCategoryParams(args [1]string, argsEscaped bool, r *http.Request) (params CreateCategoryParams, _ error) {
+func decodeCreateCategoryParams(args [2]string, argsEscaped bool, r *http.Request) (params CreateCategoryParams, _ error) {
 	h := uri.NewHeaderDecoder(r.Header)
-	// Decode path: household_id.
+	// Decode path: realm_id.
 	if err := func() error {
 		param := args[0]
 		if argsEscaped {
 			unescaped, err := url.PathUnescape(args[0])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "realm_id",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				val, err := d.DecodeValue()
+				if err != nil {
+					return err
+				}
+
+				c, err := conv.ToUUID(val)
+				if err != nil {
+					return err
+				}
+
+				params.RealmID = c
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "realm_id",
+			In:   "path",
+			Err:  err,
+		}
+	}
+	// Decode path: household_id.
+	if err := func() error {
+		param := args[1]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[1])
 			if err != nil {
 				return errors.Wrap(err, "unescape path")
 			}
@@ -2338,6 +3106,8 @@ func decodeCreateCategoryParams(args [1]string, argsEscaped bool, r *http.Reques
 
 // CreateConnectionParams is parameters of createConnection operation.
 type CreateConnectionParams struct {
+	// The Realm's ID.
+	RealmID uuid.UUID
 	// The Household's ID.
 	HouseholdID uuid.UUID
 	// The Account's ID.
@@ -2349,6 +3119,13 @@ type CreateConnectionParams struct {
 }
 
 func unpackCreateConnectionParams(packed middleware.Parameters) (params CreateConnectionParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "realm_id",
+			In:   "path",
+		}
+		params.RealmID = packed[key].(uuid.UUID)
+	}
 	{
 		key := middleware.ParameterKey{
 			Name: "household_id",
@@ -2375,13 +3152,58 @@ func unpackCreateConnectionParams(packed middleware.Parameters) (params CreateCo
 	return params
 }
 
-func decodeCreateConnectionParams(args [2]string, argsEscaped bool, r *http.Request) (params CreateConnectionParams, _ error) {
+func decodeCreateConnectionParams(args [3]string, argsEscaped bool, r *http.Request) (params CreateConnectionParams, _ error) {
 	h := uri.NewHeaderDecoder(r.Header)
-	// Decode path: household_id.
+	// Decode path: realm_id.
 	if err := func() error {
 		param := args[0]
 		if argsEscaped {
 			unescaped, err := url.PathUnescape(args[0])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "realm_id",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				val, err := d.DecodeValue()
+				if err != nil {
+					return err
+				}
+
+				c, err := conv.ToUUID(val)
+				if err != nil {
+					return err
+				}
+
+				params.RealmID = c
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "realm_id",
+			In:   "path",
+			Err:  err,
+		}
+	}
+	// Decode path: household_id.
+	if err := func() error {
+		param := args[1]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[1])
 			if err != nil {
 				return errors.Wrap(err, "unescape path")
 			}
@@ -2424,9 +3246,9 @@ func decodeCreateConnectionParams(args [2]string, argsEscaped bool, r *http.Requ
 	}
 	// Decode path: account_id.
 	if err := func() error {
-		param := args[1]
+		param := args[2]
 		if argsEscaped {
-			unescaped, err := url.PathUnescape(args[1])
+			unescaped, err := url.PathUnescape(args[2])
 			if err != nil {
 				return errors.Wrap(err, "unescape path")
 			}
@@ -2538,6 +3360,8 @@ func decodeCreateConnectionParams(args [2]string, argsEscaped bool, r *http.Requ
 
 // CreateHouseholdParams is parameters of createHousehold operation.
 type CreateHouseholdParams struct {
+	// The Realm's ID.
+	RealmID uuid.UUID
 	// A key the client chooses for one request, such as a UUID. Sending the request again with the same
 	// key and body returns the stored response without repeating it; the same key with a different body
 	// gets 422. Keys are scoped to the caller.
@@ -2545,6 +3369,13 @@ type CreateHouseholdParams struct {
 }
 
 func unpackCreateHouseholdParams(packed middleware.Parameters) (params CreateHouseholdParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "realm_id",
+			In:   "path",
+		}
+		params.RealmID = packed[key].(uuid.UUID)
+	}
 	{
 		key := middleware.ParameterKey{
 			Name: "Idempotency-Key",
@@ -2557,8 +3388,53 @@ func unpackCreateHouseholdParams(packed middleware.Parameters) (params CreateHou
 	return params
 }
 
-func decodeCreateHouseholdParams(args [0]string, argsEscaped bool, r *http.Request) (params CreateHouseholdParams, _ error) {
+func decodeCreateHouseholdParams(args [1]string, argsEscaped bool, r *http.Request) (params CreateHouseholdParams, _ error) {
 	h := uri.NewHeaderDecoder(r.Header)
+	// Decode path: realm_id.
+	if err := func() error {
+		param := args[0]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[0])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "realm_id",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				val, err := d.DecodeValue()
+				if err != nil {
+					return err
+				}
+
+				c, err := conv.ToUUID(val)
+				if err != nil {
+					return err
+				}
+
+				params.RealmID = c
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "realm_id",
+			In:   "path",
+			Err:  err,
+		}
+	}
 	// Decode header: Idempotency-Key.
 	if err := func() error {
 		cfg := uri.HeaderParameterDecodingConfig{
@@ -2630,6 +3506,8 @@ func decodeCreateHouseholdParams(args [0]string, argsEscaped bool, r *http.Reque
 
 // CreateInvitationParams is parameters of createInvitation operation.
 type CreateInvitationParams struct {
+	// The Realm's ID.
+	RealmID uuid.UUID
 	// The Household's ID.
 	HouseholdID uuid.UUID
 	// A key the client chooses for one request, such as a UUID. Sending the request again with the same
@@ -2639,6 +3517,13 @@ type CreateInvitationParams struct {
 }
 
 func unpackCreateInvitationParams(packed middleware.Parameters) (params CreateInvitationParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "realm_id",
+			In:   "path",
+		}
+		params.RealmID = packed[key].(uuid.UUID)
+	}
 	{
 		key := middleware.ParameterKey{
 			Name: "household_id",
@@ -2658,13 +3543,58 @@ func unpackCreateInvitationParams(packed middleware.Parameters) (params CreateIn
 	return params
 }
 
-func decodeCreateInvitationParams(args [1]string, argsEscaped bool, r *http.Request) (params CreateInvitationParams, _ error) {
+func decodeCreateInvitationParams(args [2]string, argsEscaped bool, r *http.Request) (params CreateInvitationParams, _ error) {
 	h := uri.NewHeaderDecoder(r.Header)
-	// Decode path: household_id.
+	// Decode path: realm_id.
 	if err := func() error {
 		param := args[0]
 		if argsEscaped {
 			unescaped, err := url.PathUnescape(args[0])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "realm_id",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				val, err := d.DecodeValue()
+				if err != nil {
+					return err
+				}
+
+				c, err := conv.ToUUID(val)
+				if err != nil {
+					return err
+				}
+
+				params.RealmID = c
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "realm_id",
+			In:   "path",
+			Err:  err,
+		}
+	}
+	// Decode path: household_id.
+	if err := func() error {
+		param := args[1]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[1])
 			if err != nil {
 				return errors.Wrap(err, "unescape path")
 			}
@@ -2774,15 +3704,24 @@ func decodeCreateInvitationParams(args [1]string, argsEscaped bool, r *http.Requ
 	return params, nil
 }
 
-// CreateMembershipParams is parameters of createMembership operation.
-type CreateMembershipParams struct {
+// CreateRealmInvitationParams is parameters of createRealmInvitation operation.
+type CreateRealmInvitationParams struct {
+	// The Realm's ID.
+	RealmID uuid.UUID
 	// A key the client chooses for one request, such as a UUID. Sending the request again with the same
 	// key and body returns the stored response without repeating it; the same key with a different body
 	// gets 422. Keys are scoped to the caller.
 	IdempotencyKey OptString `json:",omitempty,omitzero"`
 }
 
-func unpackCreateMembershipParams(packed middleware.Parameters) (params CreateMembershipParams) {
+func unpackCreateRealmInvitationParams(packed middleware.Parameters) (params CreateRealmInvitationParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "realm_id",
+			In:   "path",
+		}
+		params.RealmID = packed[key].(uuid.UUID)
+	}
 	{
 		key := middleware.ParameterKey{
 			Name: "Idempotency-Key",
@@ -2795,7 +3734,144 @@ func unpackCreateMembershipParams(packed middleware.Parameters) (params CreateMe
 	return params
 }
 
-func decodeCreateMembershipParams(args [0]string, argsEscaped bool, r *http.Request) (params CreateMembershipParams, _ error) {
+func decodeCreateRealmInvitationParams(args [1]string, argsEscaped bool, r *http.Request) (params CreateRealmInvitationParams, _ error) {
+	h := uri.NewHeaderDecoder(r.Header)
+	// Decode path: realm_id.
+	if err := func() error {
+		param := args[0]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[0])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "realm_id",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				val, err := d.DecodeValue()
+				if err != nil {
+					return err
+				}
+
+				c, err := conv.ToUUID(val)
+				if err != nil {
+					return err
+				}
+
+				params.RealmID = c
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "realm_id",
+			In:   "path",
+			Err:  err,
+		}
+	}
+	// Decode header: Idempotency-Key.
+	if err := func() error {
+		cfg := uri.HeaderParameterDecodingConfig{
+			Name:    "Idempotency-Key",
+			Explode: false,
+		}
+		if err := h.HasParam(cfg); err == nil {
+			if err := h.DecodeParam(cfg, func(d uri.Decoder) error {
+				var paramsDotIdempotencyKeyVal string
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToString(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotIdempotencyKeyVal = c
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.IdempotencyKey.SetTo(paramsDotIdempotencyKeyVal)
+				return nil
+			}); err != nil {
+				return err
+			}
+			if err := func() error {
+				if value, ok := params.IdempotencyKey.Get(); ok {
+					if err := func() error {
+						if err := (validate.String{
+							MinLength:     1,
+							MinLengthSet:  true,
+							MaxLength:     255,
+							MaxLengthSet:  true,
+							Email:         false,
+							Hostname:      false,
+							Regex:         nil,
+							MinNumeric:    0,
+							MinNumericSet: false,
+							MaxNumeric:    0,
+							MaxNumericSet: false,
+						}).Validate(string(value)); err != nil {
+							return errors.Wrap(err, "string")
+						}
+						return nil
+					}(); err != nil {
+						return err
+					}
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "Idempotency-Key",
+			In:   "header",
+			Err:  err,
+		}
+	}
+	return params, nil
+}
+
+// CreateRedemptionParams is parameters of createRedemption operation.
+type CreateRedemptionParams struct {
+	// A key the client chooses for one request, such as a UUID. Sending the request again with the same
+	// key and body returns the stored response without repeating it; the same key with a different body
+	// gets 422. Keys are scoped to the caller.
+	IdempotencyKey OptString `json:",omitempty,omitzero"`
+}
+
+func unpackCreateRedemptionParams(packed middleware.Parameters) (params CreateRedemptionParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "Idempotency-Key",
+			In:   "header",
+		}
+		if v, ok := packed[key]; ok {
+			params.IdempotencyKey = v.(OptString)
+		}
+	}
+	return params
+}
+
+func decodeCreateRedemptionParams(args [0]string, argsEscaped bool, r *http.Request) (params CreateRedemptionParams, _ error) {
 	h := uri.NewHeaderDecoder(r.Header)
 	// Decode header: Idempotency-Key.
 	if err := func() error {
@@ -2960,6 +4036,8 @@ func decodeCreateRegistrationParams(args [0]string, argsEscaped bool, r *http.Re
 
 // CreateRuleParams is parameters of createRule operation.
 type CreateRuleParams struct {
+	// The Realm's ID.
+	RealmID uuid.UUID
 	// The Household's ID.
 	HouseholdID uuid.UUID
 	// A key the client chooses for one request, such as a UUID. Sending the request again with the same
@@ -2969,6 +4047,13 @@ type CreateRuleParams struct {
 }
 
 func unpackCreateRuleParams(packed middleware.Parameters) (params CreateRuleParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "realm_id",
+			In:   "path",
+		}
+		params.RealmID = packed[key].(uuid.UUID)
+	}
 	{
 		key := middleware.ParameterKey{
 			Name: "household_id",
@@ -2988,13 +4073,58 @@ func unpackCreateRuleParams(packed middleware.Parameters) (params CreateRulePara
 	return params
 }
 
-func decodeCreateRuleParams(args [1]string, argsEscaped bool, r *http.Request) (params CreateRuleParams, _ error) {
+func decodeCreateRuleParams(args [2]string, argsEscaped bool, r *http.Request) (params CreateRuleParams, _ error) {
 	h := uri.NewHeaderDecoder(r.Header)
-	// Decode path: household_id.
+	// Decode path: realm_id.
 	if err := func() error {
 		param := args[0]
 		if argsEscaped {
 			unescaped, err := url.PathUnescape(args[0])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "realm_id",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				val, err := d.DecodeValue()
+				if err != nil {
+					return err
+				}
+
+				c, err := conv.ToUUID(val)
+				if err != nil {
+					return err
+				}
+
+				params.RealmID = c
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "realm_id",
+			In:   "path",
+			Err:  err,
+		}
+	}
+	// Decode path: household_id.
+	if err := func() error {
+		param := args[1]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[1])
 			if err != nil {
 				return errors.Wrap(err, "unescape path")
 			}
@@ -3106,6 +4236,8 @@ func decodeCreateRuleParams(args [1]string, argsEscaped bool, r *http.Request) (
 
 // CreateScheduledTransactionParams is parameters of createScheduledTransaction operation.
 type CreateScheduledTransactionParams struct {
+	// The Realm's ID.
+	RealmID uuid.UUID
 	// The Household's ID.
 	HouseholdID uuid.UUID
 	// A key the client chooses for one request, such as a UUID. Sending the request again with the same
@@ -3115,6 +4247,13 @@ type CreateScheduledTransactionParams struct {
 }
 
 func unpackCreateScheduledTransactionParams(packed middleware.Parameters) (params CreateScheduledTransactionParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "realm_id",
+			In:   "path",
+		}
+		params.RealmID = packed[key].(uuid.UUID)
+	}
 	{
 		key := middleware.ParameterKey{
 			Name: "household_id",
@@ -3134,13 +4273,58 @@ func unpackCreateScheduledTransactionParams(packed middleware.Parameters) (param
 	return params
 }
 
-func decodeCreateScheduledTransactionParams(args [1]string, argsEscaped bool, r *http.Request) (params CreateScheduledTransactionParams, _ error) {
+func decodeCreateScheduledTransactionParams(args [2]string, argsEscaped bool, r *http.Request) (params CreateScheduledTransactionParams, _ error) {
 	h := uri.NewHeaderDecoder(r.Header)
-	// Decode path: household_id.
+	// Decode path: realm_id.
 	if err := func() error {
 		param := args[0]
 		if argsEscaped {
 			unescaped, err := url.PathUnescape(args[0])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "realm_id",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				val, err := d.DecodeValue()
+				if err != nil {
+					return err
+				}
+
+				c, err := conv.ToUUID(val)
+				if err != nil {
+					return err
+				}
+
+				params.RealmID = c
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "realm_id",
+			In:   "path",
+			Err:  err,
+		}
+	}
+	// Decode path: household_id.
+	if err := func() error {
+		param := args[1]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[1])
 			if err != nil {
 				return errors.Wrap(err, "unescape path")
 			}
@@ -3252,6 +4436,8 @@ func decodeCreateScheduledTransactionParams(args [1]string, argsEscaped bool, r 
 
 // DeleteRuleParams is parameters of deleteRule operation.
 type DeleteRuleParams struct {
+	// The Realm's ID.
+	RealmID uuid.UUID
 	// The Household's ID.
 	HouseholdID uuid.UUID
 	// The Rule's ID.
@@ -3263,6 +4449,13 @@ type DeleteRuleParams struct {
 }
 
 func unpackDeleteRuleParams(packed middleware.Parameters) (params DeleteRuleParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "realm_id",
+			In:   "path",
+		}
+		params.RealmID = packed[key].(uuid.UUID)
+	}
 	{
 		key := middleware.ParameterKey{
 			Name: "household_id",
@@ -3289,13 +4482,58 @@ func unpackDeleteRuleParams(packed middleware.Parameters) (params DeleteRulePara
 	return params
 }
 
-func decodeDeleteRuleParams(args [2]string, argsEscaped bool, r *http.Request) (params DeleteRuleParams, _ error) {
+func decodeDeleteRuleParams(args [3]string, argsEscaped bool, r *http.Request) (params DeleteRuleParams, _ error) {
 	h := uri.NewHeaderDecoder(r.Header)
-	// Decode path: household_id.
+	// Decode path: realm_id.
 	if err := func() error {
 		param := args[0]
 		if argsEscaped {
 			unescaped, err := url.PathUnescape(args[0])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "realm_id",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				val, err := d.DecodeValue()
+				if err != nil {
+					return err
+				}
+
+				c, err := conv.ToUUID(val)
+				if err != nil {
+					return err
+				}
+
+				params.RealmID = c
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "realm_id",
+			In:   "path",
+			Err:  err,
+		}
+	}
+	// Decode path: household_id.
+	if err := func() error {
+		param := args[1]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[1])
 			if err != nil {
 				return errors.Wrap(err, "unescape path")
 			}
@@ -3338,9 +4576,9 @@ func decodeDeleteRuleParams(args [2]string, argsEscaped bool, r *http.Request) (
 	}
 	// Decode path: rule_id.
 	if err := func() error {
-		param := args[1]
+		param := args[2]
 		if argsEscaped {
-			unescaped, err := url.PathUnescape(args[1])
+			unescaped, err := url.PathUnescape(args[2])
 			if err != nil {
 				return errors.Wrap(err, "unescape path")
 			}
@@ -3452,6 +4690,8 @@ func decodeDeleteRuleParams(args [2]string, argsEscaped bool, r *http.Request) (
 
 // DeleteScheduledTransactionParams is parameters of deleteScheduledTransaction operation.
 type DeleteScheduledTransactionParams struct {
+	// The Realm's ID.
+	RealmID uuid.UUID
 	// The Household's ID.
 	HouseholdID uuid.UUID
 	// The Scheduled transaction's ID.
@@ -3463,6 +4703,13 @@ type DeleteScheduledTransactionParams struct {
 }
 
 func unpackDeleteScheduledTransactionParams(packed middleware.Parameters) (params DeleteScheduledTransactionParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "realm_id",
+			In:   "path",
+		}
+		params.RealmID = packed[key].(uuid.UUID)
+	}
 	{
 		key := middleware.ParameterKey{
 			Name: "household_id",
@@ -3489,13 +4736,58 @@ func unpackDeleteScheduledTransactionParams(packed middleware.Parameters) (param
 	return params
 }
 
-func decodeDeleteScheduledTransactionParams(args [2]string, argsEscaped bool, r *http.Request) (params DeleteScheduledTransactionParams, _ error) {
+func decodeDeleteScheduledTransactionParams(args [3]string, argsEscaped bool, r *http.Request) (params DeleteScheduledTransactionParams, _ error) {
 	h := uri.NewHeaderDecoder(r.Header)
-	// Decode path: household_id.
+	// Decode path: realm_id.
 	if err := func() error {
 		param := args[0]
 		if argsEscaped {
 			unescaped, err := url.PathUnescape(args[0])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "realm_id",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				val, err := d.DecodeValue()
+				if err != nil {
+					return err
+				}
+
+				c, err := conv.ToUUID(val)
+				if err != nil {
+					return err
+				}
+
+				params.RealmID = c
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "realm_id",
+			In:   "path",
+			Err:  err,
+		}
+	}
+	// Decode path: household_id.
+	if err := func() error {
+		param := args[1]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[1])
 			if err != nil {
 				return errors.Wrap(err, "unescape path")
 			}
@@ -3538,9 +4830,9 @@ func decodeDeleteScheduledTransactionParams(args [2]string, argsEscaped bool, r 
 	}
 	// Decode path: scheduled_transaction_id.
 	if err := func() error {
-		param := args[1]
+		param := args[2]
 		if argsEscaped {
-			unescaped, err := url.PathUnescape(args[1])
+			unescaped, err := url.PathUnescape(args[2])
 			if err != nil {
 				return errors.Wrap(err, "unescape path")
 			}
@@ -3650,8 +4942,130 @@ func decodeDeleteScheduledTransactionParams(args [2]string, argsEscaped bool, r 
 	return params, nil
 }
 
+// DemoteOperatorParams is parameters of demoteOperator operation.
+type DemoteOperatorParams struct {
+	// The Realm's ID.
+	RealmID uuid.UUID
+	// The User's ID.
+	UserID uuid.UUID
+}
+
+func unpackDemoteOperatorParams(packed middleware.Parameters) (params DemoteOperatorParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "realm_id",
+			In:   "path",
+		}
+		params.RealmID = packed[key].(uuid.UUID)
+	}
+	{
+		key := middleware.ParameterKey{
+			Name: "user_id",
+			In:   "path",
+		}
+		params.UserID = packed[key].(uuid.UUID)
+	}
+	return params
+}
+
+func decodeDemoteOperatorParams(args [2]string, argsEscaped bool, r *http.Request) (params DemoteOperatorParams, _ error) {
+	// Decode path: realm_id.
+	if err := func() error {
+		param := args[0]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[0])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "realm_id",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				val, err := d.DecodeValue()
+				if err != nil {
+					return err
+				}
+
+				c, err := conv.ToUUID(val)
+				if err != nil {
+					return err
+				}
+
+				params.RealmID = c
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "realm_id",
+			In:   "path",
+			Err:  err,
+		}
+	}
+	// Decode path: user_id.
+	if err := func() error {
+		param := args[1]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[1])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "user_id",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				val, err := d.DecodeValue()
+				if err != nil {
+					return err
+				}
+
+				c, err := conv.ToUUID(val)
+				if err != nil {
+					return err
+				}
+
+				params.UserID = c
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "user_id",
+			In:   "path",
+			Err:  err,
+		}
+	}
+	return params, nil
+}
+
 // DiscardImportedTransactionParams is parameters of discardImportedTransaction operation.
 type DiscardImportedTransactionParams struct {
+	// The Realm's ID.
+	RealmID uuid.UUID
 	// The Household's ID.
 	HouseholdID uuid.UUID
 	// The Imported transaction's ID.
@@ -3663,6 +5077,13 @@ type DiscardImportedTransactionParams struct {
 }
 
 func unpackDiscardImportedTransactionParams(packed middleware.Parameters) (params DiscardImportedTransactionParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "realm_id",
+			In:   "path",
+		}
+		params.RealmID = packed[key].(uuid.UUID)
+	}
 	{
 		key := middleware.ParameterKey{
 			Name: "household_id",
@@ -3689,13 +5110,58 @@ func unpackDiscardImportedTransactionParams(packed middleware.Parameters) (param
 	return params
 }
 
-func decodeDiscardImportedTransactionParams(args [2]string, argsEscaped bool, r *http.Request) (params DiscardImportedTransactionParams, _ error) {
+func decodeDiscardImportedTransactionParams(args [3]string, argsEscaped bool, r *http.Request) (params DiscardImportedTransactionParams, _ error) {
 	h := uri.NewHeaderDecoder(r.Header)
-	// Decode path: household_id.
+	// Decode path: realm_id.
 	if err := func() error {
 		param := args[0]
 		if argsEscaped {
 			unescaped, err := url.PathUnescape(args[0])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "realm_id",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				val, err := d.DecodeValue()
+				if err != nil {
+					return err
+				}
+
+				c, err := conv.ToUUID(val)
+				if err != nil {
+					return err
+				}
+
+				params.RealmID = c
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "realm_id",
+			In:   "path",
+			Err:  err,
+		}
+	}
+	// Decode path: household_id.
+	if err := func() error {
+		param := args[1]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[1])
 			if err != nil {
 				return errors.Wrap(err, "unescape path")
 			}
@@ -3738,9 +5204,9 @@ func decodeDiscardImportedTransactionParams(args [2]string, argsEscaped bool, r 
 	}
 	// Decode path: imported_transaction_id.
 	if err := func() error {
-		param := args[1]
+		param := args[2]
 		if argsEscaped {
-			unescaped, err := url.PathUnescape(args[1])
+			unescaped, err := url.PathUnescape(args[2])
 			if err != nil {
 				return errors.Wrap(err, "unescape path")
 			}
@@ -3852,6 +5318,8 @@ func decodeDiscardImportedTransactionParams(args [2]string, argsEscaped bool, r 
 
 // GetAccountParams is parameters of getAccount operation.
 type GetAccountParams struct {
+	// The Realm's ID.
+	RealmID uuid.UUID
 	// The Household's ID.
 	HouseholdID uuid.UUID
 	// The Account's ID.
@@ -3859,6 +5327,13 @@ type GetAccountParams struct {
 }
 
 func unpackGetAccountParams(packed middleware.Parameters) (params GetAccountParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "realm_id",
+			In:   "path",
+		}
+		params.RealmID = packed[key].(uuid.UUID)
+	}
 	{
 		key := middleware.ParameterKey{
 			Name: "household_id",
@@ -3876,12 +5351,57 @@ func unpackGetAccountParams(packed middleware.Parameters) (params GetAccountPara
 	return params
 }
 
-func decodeGetAccountParams(args [2]string, argsEscaped bool, r *http.Request) (params GetAccountParams, _ error) {
-	// Decode path: household_id.
+func decodeGetAccountParams(args [3]string, argsEscaped bool, r *http.Request) (params GetAccountParams, _ error) {
+	// Decode path: realm_id.
 	if err := func() error {
 		param := args[0]
 		if argsEscaped {
 			unescaped, err := url.PathUnescape(args[0])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "realm_id",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				val, err := d.DecodeValue()
+				if err != nil {
+					return err
+				}
+
+				c, err := conv.ToUUID(val)
+				if err != nil {
+					return err
+				}
+
+				params.RealmID = c
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "realm_id",
+			In:   "path",
+			Err:  err,
+		}
+	}
+	// Decode path: household_id.
+	if err := func() error {
+		param := args[1]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[1])
 			if err != nil {
 				return errors.Wrap(err, "unescape path")
 			}
@@ -3924,9 +5444,9 @@ func decodeGetAccountParams(args [2]string, argsEscaped bool, r *http.Request) (
 	}
 	// Decode path: account_id.
 	if err := func() error {
-		param := args[1]
+		param := args[2]
 		if argsEscaped {
-			unescaped, err := url.PathUnescape(args[1])
+			unescaped, err := url.PathUnescape(args[2])
 			if err != nil {
 				return errors.Wrap(err, "unescape path")
 			}
@@ -3972,6 +5492,8 @@ func decodeGetAccountParams(args [2]string, argsEscaped bool, r *http.Request) (
 
 // GetAccountMonthParams is parameters of getAccountMonth operation.
 type GetAccountMonthParams struct {
+	// The Realm's ID.
+	RealmID uuid.UUID
 	// The Household's ID.
 	HouseholdID uuid.UUID
 	// The Account's ID.
@@ -3981,6 +5503,13 @@ type GetAccountMonthParams struct {
 }
 
 func unpackGetAccountMonthParams(packed middleware.Parameters) (params GetAccountMonthParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "realm_id",
+			In:   "path",
+		}
+		params.RealmID = packed[key].(uuid.UUID)
+	}
 	{
 		key := middleware.ParameterKey{
 			Name: "household_id",
@@ -4005,12 +5534,57 @@ func unpackGetAccountMonthParams(packed middleware.Parameters) (params GetAccoun
 	return params
 }
 
-func decodeGetAccountMonthParams(args [3]string, argsEscaped bool, r *http.Request) (params GetAccountMonthParams, _ error) {
-	// Decode path: household_id.
+func decodeGetAccountMonthParams(args [4]string, argsEscaped bool, r *http.Request) (params GetAccountMonthParams, _ error) {
+	// Decode path: realm_id.
 	if err := func() error {
 		param := args[0]
 		if argsEscaped {
 			unescaped, err := url.PathUnescape(args[0])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "realm_id",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				val, err := d.DecodeValue()
+				if err != nil {
+					return err
+				}
+
+				c, err := conv.ToUUID(val)
+				if err != nil {
+					return err
+				}
+
+				params.RealmID = c
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "realm_id",
+			In:   "path",
+			Err:  err,
+		}
+	}
+	// Decode path: household_id.
+	if err := func() error {
+		param := args[1]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[1])
 			if err != nil {
 				return errors.Wrap(err, "unescape path")
 			}
@@ -4053,9 +5627,9 @@ func decodeGetAccountMonthParams(args [3]string, argsEscaped bool, r *http.Reque
 	}
 	// Decode path: account_id.
 	if err := func() error {
-		param := args[1]
+		param := args[2]
 		if argsEscaped {
-			unescaped, err := url.PathUnescape(args[1])
+			unescaped, err := url.PathUnescape(args[2])
 			if err != nil {
 				return errors.Wrap(err, "unescape path")
 			}
@@ -4098,9 +5672,9 @@ func decodeGetAccountMonthParams(args [3]string, argsEscaped bool, r *http.Reque
 	}
 	// Decode path: booking_month.
 	if err := func() error {
-		param := args[2]
+		param := args[3]
 		if argsEscaped {
-			unescaped, err := url.PathUnescape(args[2])
+			unescaped, err := url.PathUnescape(args[3])
 			if err != nil {
 				return errors.Wrap(err, "unescape path")
 			}
@@ -4166,6 +5740,8 @@ func decodeGetAccountMonthParams(args [3]string, argsEscaped bool, r *http.Reque
 
 // GetBudgetParams is parameters of getBudget operation.
 type GetBudgetParams struct {
+	// The Realm's ID.
+	RealmID uuid.UUID
 	// The Household's ID.
 	HouseholdID uuid.UUID
 	// The Category's ID.
@@ -4173,6 +5749,13 @@ type GetBudgetParams struct {
 }
 
 func unpackGetBudgetParams(packed middleware.Parameters) (params GetBudgetParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "realm_id",
+			In:   "path",
+		}
+		params.RealmID = packed[key].(uuid.UUID)
+	}
 	{
 		key := middleware.ParameterKey{
 			Name: "household_id",
@@ -4190,12 +5773,57 @@ func unpackGetBudgetParams(packed middleware.Parameters) (params GetBudgetParams
 	return params
 }
 
-func decodeGetBudgetParams(args [2]string, argsEscaped bool, r *http.Request) (params GetBudgetParams, _ error) {
-	// Decode path: household_id.
+func decodeGetBudgetParams(args [3]string, argsEscaped bool, r *http.Request) (params GetBudgetParams, _ error) {
+	// Decode path: realm_id.
 	if err := func() error {
 		param := args[0]
 		if argsEscaped {
 			unescaped, err := url.PathUnescape(args[0])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "realm_id",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				val, err := d.DecodeValue()
+				if err != nil {
+					return err
+				}
+
+				c, err := conv.ToUUID(val)
+				if err != nil {
+					return err
+				}
+
+				params.RealmID = c
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "realm_id",
+			In:   "path",
+			Err:  err,
+		}
+	}
+	// Decode path: household_id.
+	if err := func() error {
+		param := args[1]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[1])
 			if err != nil {
 				return errors.Wrap(err, "unescape path")
 			}
@@ -4238,9 +5866,9 @@ func decodeGetBudgetParams(args [2]string, argsEscaped bool, r *http.Request) (p
 	}
 	// Decode path: category_id.
 	if err := func() error {
-		param := args[1]
+		param := args[2]
 		if argsEscaped {
-			unescaped, err := url.PathUnescape(args[1])
+			unescaped, err := url.PathUnescape(args[2])
 			if err != nil {
 				return errors.Wrap(err, "unescape path")
 			}
@@ -4286,6 +5914,8 @@ func decodeGetBudgetParams(args [2]string, argsEscaped bool, r *http.Request) (p
 
 // GetBudgetMonthParams is parameters of getBudgetMonth operation.
 type GetBudgetMonthParams struct {
+	// The Realm's ID.
+	RealmID uuid.UUID
 	// The Household's ID.
 	HouseholdID uuid.UUID
 	// The month, written YYYY-MM.
@@ -4293,6 +5923,13 @@ type GetBudgetMonthParams struct {
 }
 
 func unpackGetBudgetMonthParams(packed middleware.Parameters) (params GetBudgetMonthParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "realm_id",
+			In:   "path",
+		}
+		params.RealmID = packed[key].(uuid.UUID)
+	}
 	{
 		key := middleware.ParameterKey{
 			Name: "household_id",
@@ -4310,12 +5947,57 @@ func unpackGetBudgetMonthParams(packed middleware.Parameters) (params GetBudgetM
 	return params
 }
 
-func decodeGetBudgetMonthParams(args [2]string, argsEscaped bool, r *http.Request) (params GetBudgetMonthParams, _ error) {
-	// Decode path: household_id.
+func decodeGetBudgetMonthParams(args [3]string, argsEscaped bool, r *http.Request) (params GetBudgetMonthParams, _ error) {
+	// Decode path: realm_id.
 	if err := func() error {
 		param := args[0]
 		if argsEscaped {
 			unescaped, err := url.PathUnescape(args[0])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "realm_id",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				val, err := d.DecodeValue()
+				if err != nil {
+					return err
+				}
+
+				c, err := conv.ToUUID(val)
+				if err != nil {
+					return err
+				}
+
+				params.RealmID = c
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "realm_id",
+			In:   "path",
+			Err:  err,
+		}
+	}
+	// Decode path: household_id.
+	if err := func() error {
+		param := args[1]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[1])
 			if err != nil {
 				return errors.Wrap(err, "unescape path")
 			}
@@ -4358,9 +6040,9 @@ func decodeGetBudgetMonthParams(args [2]string, argsEscaped bool, r *http.Reques
 	}
 	// Decode path: month.
 	if err := func() error {
-		param := args[1]
+		param := args[2]
 		if argsEscaped {
-			unescaped, err := url.PathUnescape(args[1])
+			unescaped, err := url.PathUnescape(args[2])
 			if err != nil {
 				return errors.Wrap(err, "unescape path")
 			}
@@ -4426,6 +6108,8 @@ func decodeGetBudgetMonthParams(args [2]string, argsEscaped bool, r *http.Reques
 
 // GetBudgetYearParams is parameters of getBudgetYear operation.
 type GetBudgetYearParams struct {
+	// The Realm's ID.
+	RealmID uuid.UUID
 	// The Household's ID.
 	HouseholdID uuid.UUID
 	// The year, written YYYY.
@@ -4433,6 +6117,13 @@ type GetBudgetYearParams struct {
 }
 
 func unpackGetBudgetYearParams(packed middleware.Parameters) (params GetBudgetYearParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "realm_id",
+			In:   "path",
+		}
+		params.RealmID = packed[key].(uuid.UUID)
+	}
 	{
 		key := middleware.ParameterKey{
 			Name: "household_id",
@@ -4450,12 +6141,57 @@ func unpackGetBudgetYearParams(packed middleware.Parameters) (params GetBudgetYe
 	return params
 }
 
-func decodeGetBudgetYearParams(args [2]string, argsEscaped bool, r *http.Request) (params GetBudgetYearParams, _ error) {
-	// Decode path: household_id.
+func decodeGetBudgetYearParams(args [3]string, argsEscaped bool, r *http.Request) (params GetBudgetYearParams, _ error) {
+	// Decode path: realm_id.
 	if err := func() error {
 		param := args[0]
 		if argsEscaped {
 			unescaped, err := url.PathUnescape(args[0])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "realm_id",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				val, err := d.DecodeValue()
+				if err != nil {
+					return err
+				}
+
+				c, err := conv.ToUUID(val)
+				if err != nil {
+					return err
+				}
+
+				params.RealmID = c
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "realm_id",
+			In:   "path",
+			Err:  err,
+		}
+	}
+	// Decode path: household_id.
+	if err := func() error {
+		param := args[1]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[1])
 			if err != nil {
 				return errors.Wrap(err, "unescape path")
 			}
@@ -4498,9 +6234,9 @@ func decodeGetBudgetYearParams(args [2]string, argsEscaped bool, r *http.Request
 	}
 	// Decode path: year.
 	if err := func() error {
-		param := args[1]
+		param := args[2]
 		if argsEscaped {
-			unescaped, err := url.PathUnescape(args[1])
+			unescaped, err := url.PathUnescape(args[2])
 			if err != nil {
 				return errors.Wrap(err, "unescape path")
 			}
@@ -4566,11 +6302,20 @@ func decodeGetBudgetYearParams(args [2]string, argsEscaped bool, r *http.Request
 
 // GetForecastParams is parameters of getForecast operation.
 type GetForecastParams struct {
+	// The Realm's ID.
+	RealmID uuid.UUID
 	// The Household's ID.
 	HouseholdID uuid.UUID
 }
 
 func unpackGetForecastParams(packed middleware.Parameters) (params GetForecastParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "realm_id",
+			In:   "path",
+		}
+		params.RealmID = packed[key].(uuid.UUID)
+	}
 	{
 		key := middleware.ParameterKey{
 			Name: "household_id",
@@ -4581,12 +6326,57 @@ func unpackGetForecastParams(packed middleware.Parameters) (params GetForecastPa
 	return params
 }
 
-func decodeGetForecastParams(args [1]string, argsEscaped bool, r *http.Request) (params GetForecastParams, _ error) {
-	// Decode path: household_id.
+func decodeGetForecastParams(args [2]string, argsEscaped bool, r *http.Request) (params GetForecastParams, _ error) {
+	// Decode path: realm_id.
 	if err := func() error {
 		param := args[0]
 		if argsEscaped {
 			unescaped, err := url.PathUnescape(args[0])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "realm_id",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				val, err := d.DecodeValue()
+				if err != nil {
+					return err
+				}
+
+				c, err := conv.ToUUID(val)
+				if err != nil {
+					return err
+				}
+
+				params.RealmID = c
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "realm_id",
+			In:   "path",
+			Err:  err,
+		}
+	}
+	// Decode path: household_id.
+	if err := func() error {
+		param := args[1]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[1])
 			if err != nil {
 				return errors.Wrap(err, "unescape path")
 			}
@@ -4632,11 +6422,20 @@ func decodeGetForecastParams(args [1]string, argsEscaped bool, r *http.Request) 
 
 // GetHouseholdParams is parameters of getHousehold operation.
 type GetHouseholdParams struct {
+	// The Realm's ID.
+	RealmID uuid.UUID
 	// The Household's ID.
 	HouseholdID uuid.UUID
 }
 
 func unpackGetHouseholdParams(packed middleware.Parameters) (params GetHouseholdParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "realm_id",
+			In:   "path",
+		}
+		params.RealmID = packed[key].(uuid.UUID)
+	}
 	{
 		key := middleware.ParameterKey{
 			Name: "household_id",
@@ -4647,12 +6446,57 @@ func unpackGetHouseholdParams(packed middleware.Parameters) (params GetHousehold
 	return params
 }
 
-func decodeGetHouseholdParams(args [1]string, argsEscaped bool, r *http.Request) (params GetHouseholdParams, _ error) {
-	// Decode path: household_id.
+func decodeGetHouseholdParams(args [2]string, argsEscaped bool, r *http.Request) (params GetHouseholdParams, _ error) {
+	// Decode path: realm_id.
 	if err := func() error {
 		param := args[0]
 		if argsEscaped {
 			unescaped, err := url.PathUnescape(args[0])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "realm_id",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				val, err := d.DecodeValue()
+				if err != nil {
+					return err
+				}
+
+				c, err := conv.ToUUID(val)
+				if err != nil {
+					return err
+				}
+
+				params.RealmID = c
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "realm_id",
+			In:   "path",
+			Err:  err,
+		}
+	}
+	// Decode path: household_id.
+	if err := func() error {
+		param := args[1]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[1])
 			if err != nil {
 				return errors.Wrap(err, "unescape path")
 			}
@@ -4698,6 +6542,8 @@ func decodeGetHouseholdParams(args [1]string, argsEscaped bool, r *http.Request)
 
 // GetMatchParams is parameters of getMatch operation.
 type GetMatchParams struct {
+	// The Realm's ID.
+	RealmID uuid.UUID
 	// The Household's ID.
 	HouseholdID uuid.UUID
 	// The Match's ID.
@@ -4705,6 +6551,13 @@ type GetMatchParams struct {
 }
 
 func unpackGetMatchParams(packed middleware.Parameters) (params GetMatchParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "realm_id",
+			In:   "path",
+		}
+		params.RealmID = packed[key].(uuid.UUID)
+	}
 	{
 		key := middleware.ParameterKey{
 			Name: "household_id",
@@ -4722,12 +6575,57 @@ func unpackGetMatchParams(packed middleware.Parameters) (params GetMatchParams) 
 	return params
 }
 
-func decodeGetMatchParams(args [2]string, argsEscaped bool, r *http.Request) (params GetMatchParams, _ error) {
-	// Decode path: household_id.
+func decodeGetMatchParams(args [3]string, argsEscaped bool, r *http.Request) (params GetMatchParams, _ error) {
+	// Decode path: realm_id.
 	if err := func() error {
 		param := args[0]
 		if argsEscaped {
 			unescaped, err := url.PathUnescape(args[0])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "realm_id",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				val, err := d.DecodeValue()
+				if err != nil {
+					return err
+				}
+
+				c, err := conv.ToUUID(val)
+				if err != nil {
+					return err
+				}
+
+				params.RealmID = c
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "realm_id",
+			In:   "path",
+			Err:  err,
+		}
+	}
+	// Decode path: household_id.
+	if err := func() error {
+		param := args[1]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[1])
 			if err != nil {
 				return errors.Wrap(err, "unescape path")
 			}
@@ -4770,9 +6668,9 @@ func decodeGetMatchParams(args [2]string, argsEscaped bool, r *http.Request) (pa
 	}
 	// Decode path: match_id.
 	if err := func() error {
-		param := args[1]
+		param := args[2]
 		if argsEscaped {
-			unescaped, err := url.PathUnescape(args[1])
+			unescaped, err := url.PathUnescape(args[2])
 			if err != nil {
 				return errors.Wrap(err, "unescape path")
 			}
@@ -4816,8 +6714,76 @@ func decodeGetMatchParams(args [2]string, argsEscaped bool, r *http.Request) (pa
 	return params, nil
 }
 
+// GetRealmParams is parameters of getRealm operation.
+type GetRealmParams struct {
+	// The Realm's ID.
+	RealmID uuid.UUID
+}
+
+func unpackGetRealmParams(packed middleware.Parameters) (params GetRealmParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "realm_id",
+			In:   "path",
+		}
+		params.RealmID = packed[key].(uuid.UUID)
+	}
+	return params
+}
+
+func decodeGetRealmParams(args [1]string, argsEscaped bool, r *http.Request) (params GetRealmParams, _ error) {
+	// Decode path: realm_id.
+	if err := func() error {
+		param := args[0]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[0])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "realm_id",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				val, err := d.DecodeValue()
+				if err != nil {
+					return err
+				}
+
+				c, err := conv.ToUUID(val)
+				if err != nil {
+					return err
+				}
+
+				params.RealmID = c
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "realm_id",
+			In:   "path",
+			Err:  err,
+		}
+	}
+	return params, nil
+}
+
 // GetRuleParams is parameters of getRule operation.
 type GetRuleParams struct {
+	// The Realm's ID.
+	RealmID uuid.UUID
 	// The Household's ID.
 	HouseholdID uuid.UUID
 	// The Rule's ID.
@@ -4825,6 +6791,13 @@ type GetRuleParams struct {
 }
 
 func unpackGetRuleParams(packed middleware.Parameters) (params GetRuleParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "realm_id",
+			In:   "path",
+		}
+		params.RealmID = packed[key].(uuid.UUID)
+	}
 	{
 		key := middleware.ParameterKey{
 			Name: "household_id",
@@ -4842,12 +6815,57 @@ func unpackGetRuleParams(packed middleware.Parameters) (params GetRuleParams) {
 	return params
 }
 
-func decodeGetRuleParams(args [2]string, argsEscaped bool, r *http.Request) (params GetRuleParams, _ error) {
-	// Decode path: household_id.
+func decodeGetRuleParams(args [3]string, argsEscaped bool, r *http.Request) (params GetRuleParams, _ error) {
+	// Decode path: realm_id.
 	if err := func() error {
 		param := args[0]
 		if argsEscaped {
 			unescaped, err := url.PathUnescape(args[0])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "realm_id",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				val, err := d.DecodeValue()
+				if err != nil {
+					return err
+				}
+
+				c, err := conv.ToUUID(val)
+				if err != nil {
+					return err
+				}
+
+				params.RealmID = c
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "realm_id",
+			In:   "path",
+			Err:  err,
+		}
+	}
+	// Decode path: household_id.
+	if err := func() error {
+		param := args[1]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[1])
 			if err != nil {
 				return errors.Wrap(err, "unescape path")
 			}
@@ -4890,9 +6908,9 @@ func decodeGetRuleParams(args [2]string, argsEscaped bool, r *http.Request) (par
 	}
 	// Decode path: rule_id.
 	if err := func() error {
-		param := args[1]
+		param := args[2]
 		if argsEscaped {
-			unescaped, err := url.PathUnescape(args[1])
+			unescaped, err := url.PathUnescape(args[2])
 			if err != nil {
 				return errors.Wrap(err, "unescape path")
 			}
@@ -4938,6 +6956,8 @@ func decodeGetRuleParams(args [2]string, argsEscaped bool, r *http.Request) (par
 
 // GetScheduledTransactionParams is parameters of getScheduledTransaction operation.
 type GetScheduledTransactionParams struct {
+	// The Realm's ID.
+	RealmID uuid.UUID
 	// The Household's ID.
 	HouseholdID uuid.UUID
 	// The Scheduled transaction's ID.
@@ -4945,6 +6965,13 @@ type GetScheduledTransactionParams struct {
 }
 
 func unpackGetScheduledTransactionParams(packed middleware.Parameters) (params GetScheduledTransactionParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "realm_id",
+			In:   "path",
+		}
+		params.RealmID = packed[key].(uuid.UUID)
+	}
 	{
 		key := middleware.ParameterKey{
 			Name: "household_id",
@@ -4962,12 +6989,57 @@ func unpackGetScheduledTransactionParams(packed middleware.Parameters) (params G
 	return params
 }
 
-func decodeGetScheduledTransactionParams(args [2]string, argsEscaped bool, r *http.Request) (params GetScheduledTransactionParams, _ error) {
-	// Decode path: household_id.
+func decodeGetScheduledTransactionParams(args [3]string, argsEscaped bool, r *http.Request) (params GetScheduledTransactionParams, _ error) {
+	// Decode path: realm_id.
 	if err := func() error {
 		param := args[0]
 		if argsEscaped {
 			unescaped, err := url.PathUnescape(args[0])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "realm_id",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				val, err := d.DecodeValue()
+				if err != nil {
+					return err
+				}
+
+				c, err := conv.ToUUID(val)
+				if err != nil {
+					return err
+				}
+
+				params.RealmID = c
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "realm_id",
+			In:   "path",
+			Err:  err,
+		}
+	}
+	// Decode path: household_id.
+	if err := func() error {
+		param := args[1]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[1])
 			if err != nil {
 				return errors.Wrap(err, "unescape path")
 			}
@@ -5010,9 +7082,9 @@ func decodeGetScheduledTransactionParams(args [2]string, argsEscaped bool, r *ht
 	}
 	// Decode path: scheduled_transaction_id.
 	if err := func() error {
-		param := args[1]
+		param := args[2]
 		if argsEscaped {
-			unescaped, err := url.PathUnescape(args[1])
+			unescaped, err := url.PathUnescape(args[2])
 			if err != nil {
 				return errors.Wrap(err, "unescape path")
 			}
@@ -5058,6 +7130,8 @@ func decodeGetScheduledTransactionParams(args [2]string, argsEscaped bool, r *ht
 
 // KeepImportedTransactionParams is parameters of keepImportedTransaction operation.
 type KeepImportedTransactionParams struct {
+	// The Realm's ID.
+	RealmID uuid.UUID
 	// The Household's ID.
 	HouseholdID uuid.UUID
 	// The Imported transaction's ID.
@@ -5069,6 +7143,13 @@ type KeepImportedTransactionParams struct {
 }
 
 func unpackKeepImportedTransactionParams(packed middleware.Parameters) (params KeepImportedTransactionParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "realm_id",
+			In:   "path",
+		}
+		params.RealmID = packed[key].(uuid.UUID)
+	}
 	{
 		key := middleware.ParameterKey{
 			Name: "household_id",
@@ -5095,13 +7176,58 @@ func unpackKeepImportedTransactionParams(packed middleware.Parameters) (params K
 	return params
 }
 
-func decodeKeepImportedTransactionParams(args [2]string, argsEscaped bool, r *http.Request) (params KeepImportedTransactionParams, _ error) {
+func decodeKeepImportedTransactionParams(args [3]string, argsEscaped bool, r *http.Request) (params KeepImportedTransactionParams, _ error) {
 	h := uri.NewHeaderDecoder(r.Header)
-	// Decode path: household_id.
+	// Decode path: realm_id.
 	if err := func() error {
 		param := args[0]
 		if argsEscaped {
 			unescaped, err := url.PathUnescape(args[0])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "realm_id",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				val, err := d.DecodeValue()
+				if err != nil {
+					return err
+				}
+
+				c, err := conv.ToUUID(val)
+				if err != nil {
+					return err
+				}
+
+				params.RealmID = c
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "realm_id",
+			In:   "path",
+			Err:  err,
+		}
+	}
+	// Decode path: household_id.
+	if err := func() error {
+		param := args[1]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[1])
 			if err != nil {
 				return errors.Wrap(err, "unescape path")
 			}
@@ -5144,9 +7270,9 @@ func decodeKeepImportedTransactionParams(args [2]string, argsEscaped bool, r *ht
 	}
 	// Decode path: imported_transaction_id.
 	if err := func() error {
-		param := args[1]
+		param := args[2]
 		if argsEscaped {
-			unescaped, err := url.PathUnescape(args[1])
+			unescaped, err := url.PathUnescape(args[2])
 			if err != nil {
 				return errors.Wrap(err, "unescape path")
 			}
@@ -5258,6 +7384,8 @@ func decodeKeepImportedTransactionParams(args [2]string, argsEscaped bool, r *ht
 
 // ListAccountMonthsParams is parameters of listAccountMonths operation.
 type ListAccountMonthsParams struct {
+	// The Realm's ID.
+	RealmID uuid.UUID
 	// The Household's ID.
 	HouseholdID uuid.UUID
 	// The Account's ID.
@@ -5265,6 +7393,13 @@ type ListAccountMonthsParams struct {
 }
 
 func unpackListAccountMonthsParams(packed middleware.Parameters) (params ListAccountMonthsParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "realm_id",
+			In:   "path",
+		}
+		params.RealmID = packed[key].(uuid.UUID)
+	}
 	{
 		key := middleware.ParameterKey{
 			Name: "household_id",
@@ -5282,12 +7417,57 @@ func unpackListAccountMonthsParams(packed middleware.Parameters) (params ListAcc
 	return params
 }
 
-func decodeListAccountMonthsParams(args [2]string, argsEscaped bool, r *http.Request) (params ListAccountMonthsParams, _ error) {
-	// Decode path: household_id.
+func decodeListAccountMonthsParams(args [3]string, argsEscaped bool, r *http.Request) (params ListAccountMonthsParams, _ error) {
+	// Decode path: realm_id.
 	if err := func() error {
 		param := args[0]
 		if argsEscaped {
 			unescaped, err := url.PathUnescape(args[0])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "realm_id",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				val, err := d.DecodeValue()
+				if err != nil {
+					return err
+				}
+
+				c, err := conv.ToUUID(val)
+				if err != nil {
+					return err
+				}
+
+				params.RealmID = c
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "realm_id",
+			In:   "path",
+			Err:  err,
+		}
+	}
+	// Decode path: household_id.
+	if err := func() error {
+		param := args[1]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[1])
 			if err != nil {
 				return errors.Wrap(err, "unescape path")
 			}
@@ -5330,9 +7510,9 @@ func decodeListAccountMonthsParams(args [2]string, argsEscaped bool, r *http.Req
 	}
 	// Decode path: account_id.
 	if err := func() error {
-		param := args[1]
+		param := args[2]
 		if argsEscaped {
-			unescaped, err := url.PathUnescape(args[1])
+			unescaped, err := url.PathUnescape(args[2])
 			if err != nil {
 				return errors.Wrap(err, "unescape path")
 			}
@@ -5378,6 +7558,8 @@ func decodeListAccountMonthsParams(args [2]string, argsEscaped bool, r *http.Req
 
 // ListAccountTransactionsParams is parameters of listAccountTransactions operation.
 type ListAccountTransactionsParams struct {
+	// The Realm's ID.
+	RealmID uuid.UUID
 	// The Household's ID.
 	HouseholdID uuid.UUID
 	// The Account's ID.
@@ -5393,6 +7575,13 @@ type ListAccountTransactionsParams struct {
 }
 
 func unpackListAccountTransactionsParams(packed middleware.Parameters) (params ListAccountTransactionsParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "realm_id",
+			In:   "path",
+		}
+		params.RealmID = packed[key].(uuid.UUID)
+	}
 	{
 		key := middleware.ParameterKey{
 			Name: "household_id",
@@ -5446,13 +7635,58 @@ func unpackListAccountTransactionsParams(packed middleware.Parameters) (params L
 	return params
 }
 
-func decodeListAccountTransactionsParams(args [2]string, argsEscaped bool, r *http.Request) (params ListAccountTransactionsParams, _ error) {
+func decodeListAccountTransactionsParams(args [3]string, argsEscaped bool, r *http.Request) (params ListAccountTransactionsParams, _ error) {
 	q := uri.NewQueryDecoder(r.URL.Query())
-	// Decode path: household_id.
+	// Decode path: realm_id.
 	if err := func() error {
 		param := args[0]
 		if argsEscaped {
 			unescaped, err := url.PathUnescape(args[0])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "realm_id",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				val, err := d.DecodeValue()
+				if err != nil {
+					return err
+				}
+
+				c, err := conv.ToUUID(val)
+				if err != nil {
+					return err
+				}
+
+				params.RealmID = c
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "realm_id",
+			In:   "path",
+			Err:  err,
+		}
+	}
+	// Decode path: household_id.
+	if err := func() error {
+		param := args[1]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[1])
 			if err != nil {
 				return errors.Wrap(err, "unescape path")
 			}
@@ -5495,9 +7729,9 @@ func decodeListAccountTransactionsParams(args [2]string, argsEscaped bool, r *ht
 	}
 	// Decode path: account_id.
 	if err := func() error {
-		param := args[1]
+		param := args[2]
 		if argsEscaped {
-			unescaped, err := url.PathUnescape(args[1])
+			unescaped, err := url.PathUnescape(args[2])
 			if err != nil {
 				return errors.Wrap(err, "unescape path")
 			}
@@ -5796,11 +8030,20 @@ func decodeListAccountTransactionsParams(args [2]string, argsEscaped bool, r *ht
 
 // ListAccountsParams is parameters of listAccounts operation.
 type ListAccountsParams struct {
+	// The Realm's ID.
+	RealmID uuid.UUID
 	// The Household's ID.
 	HouseholdID uuid.UUID
 }
 
 func unpackListAccountsParams(packed middleware.Parameters) (params ListAccountsParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "realm_id",
+			In:   "path",
+		}
+		params.RealmID = packed[key].(uuid.UUID)
+	}
 	{
 		key := middleware.ParameterKey{
 			Name: "household_id",
@@ -5811,12 +8054,57 @@ func unpackListAccountsParams(packed middleware.Parameters) (params ListAccounts
 	return params
 }
 
-func decodeListAccountsParams(args [1]string, argsEscaped bool, r *http.Request) (params ListAccountsParams, _ error) {
-	// Decode path: household_id.
+func decodeListAccountsParams(args [2]string, argsEscaped bool, r *http.Request) (params ListAccountsParams, _ error) {
+	// Decode path: realm_id.
 	if err := func() error {
 		param := args[0]
 		if argsEscaped {
 			unescaped, err := url.PathUnescape(args[0])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "realm_id",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				val, err := d.DecodeValue()
+				if err != nil {
+					return err
+				}
+
+				c, err := conv.ToUUID(val)
+				if err != nil {
+					return err
+				}
+
+				params.RealmID = c
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "realm_id",
+			In:   "path",
+			Err:  err,
+		}
+	}
+	// Decode path: household_id.
+	if err := func() error {
+		param := args[1]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[1])
 			if err != nil {
 				return errors.Wrap(err, "unescape path")
 			}
@@ -5860,8 +8148,76 @@ func decodeListAccountsParams(args [1]string, argsEscaped bool, r *http.Request)
 	return params, nil
 }
 
+// ListAdmissionsParams is parameters of listAdmissions operation.
+type ListAdmissionsParams struct {
+	// The Realm's ID.
+	RealmID uuid.UUID
+}
+
+func unpackListAdmissionsParams(packed middleware.Parameters) (params ListAdmissionsParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "realm_id",
+			In:   "path",
+		}
+		params.RealmID = packed[key].(uuid.UUID)
+	}
+	return params
+}
+
+func decodeListAdmissionsParams(args [1]string, argsEscaped bool, r *http.Request) (params ListAdmissionsParams, _ error) {
+	// Decode path: realm_id.
+	if err := func() error {
+		param := args[0]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[0])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "realm_id",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				val, err := d.DecodeValue()
+				if err != nil {
+					return err
+				}
+
+				c, err := conv.ToUUID(val)
+				if err != nil {
+					return err
+				}
+
+				params.RealmID = c
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "realm_id",
+			In:   "path",
+			Err:  err,
+		}
+	}
+	return params, nil
+}
+
 // ListBudgetsParams is parameters of listBudgets operation.
 type ListBudgetsParams struct {
+	// The Realm's ID.
+	RealmID uuid.UUID
 	// The Household's ID.
 	HouseholdID uuid.UUID
 	// Where the page starts, the `next_cursor` of the previous page; absent for the first page.
@@ -5871,6 +8227,13 @@ type ListBudgetsParams struct {
 }
 
 func unpackListBudgetsParams(packed middleware.Parameters) (params ListBudgetsParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "realm_id",
+			In:   "path",
+		}
+		params.RealmID = packed[key].(uuid.UUID)
+	}
 	{
 		key := middleware.ParameterKey{
 			Name: "household_id",
@@ -5899,13 +8262,58 @@ func unpackListBudgetsParams(packed middleware.Parameters) (params ListBudgetsPa
 	return params
 }
 
-func decodeListBudgetsParams(args [1]string, argsEscaped bool, r *http.Request) (params ListBudgetsParams, _ error) {
+func decodeListBudgetsParams(args [2]string, argsEscaped bool, r *http.Request) (params ListBudgetsParams, _ error) {
 	q := uri.NewQueryDecoder(r.URL.Query())
-	// Decode path: household_id.
+	// Decode path: realm_id.
 	if err := func() error {
 		param := args[0]
 		if argsEscaped {
 			unescaped, err := url.PathUnescape(args[0])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "realm_id",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				val, err := d.DecodeValue()
+				if err != nil {
+					return err
+				}
+
+				c, err := conv.ToUUID(val)
+				if err != nil {
+					return err
+				}
+
+				params.RealmID = c
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "realm_id",
+			In:   "path",
+			Err:  err,
+		}
+	}
+	// Decode path: household_id.
+	if err := func() error {
+		param := args[1]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[1])
 			if err != nil {
 				return errors.Wrap(err, "unescape path")
 			}
@@ -6090,11 +8498,20 @@ func decodeListBudgetsParams(args [1]string, argsEscaped bool, r *http.Request) 
 
 // ListCategoriesParams is parameters of listCategories operation.
 type ListCategoriesParams struct {
+	// The Realm's ID.
+	RealmID uuid.UUID
 	// The Household's ID.
 	HouseholdID uuid.UUID
 }
 
 func unpackListCategoriesParams(packed middleware.Parameters) (params ListCategoriesParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "realm_id",
+			In:   "path",
+		}
+		params.RealmID = packed[key].(uuid.UUID)
+	}
 	{
 		key := middleware.ParameterKey{
 			Name: "household_id",
@@ -6105,12 +8522,57 @@ func unpackListCategoriesParams(packed middleware.Parameters) (params ListCatego
 	return params
 }
 
-func decodeListCategoriesParams(args [1]string, argsEscaped bool, r *http.Request) (params ListCategoriesParams, _ error) {
-	// Decode path: household_id.
+func decodeListCategoriesParams(args [2]string, argsEscaped bool, r *http.Request) (params ListCategoriesParams, _ error) {
+	// Decode path: realm_id.
 	if err := func() error {
 		param := args[0]
 		if argsEscaped {
 			unescaped, err := url.PathUnescape(args[0])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "realm_id",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				val, err := d.DecodeValue()
+				if err != nil {
+					return err
+				}
+
+				c, err := conv.ToUUID(val)
+				if err != nil {
+					return err
+				}
+
+				params.RealmID = c
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "realm_id",
+			In:   "path",
+			Err:  err,
+		}
+	}
+	// Decode path: household_id.
+	if err := func() error {
+		param := args[1]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[1])
 			if err != nil {
 				return errors.Wrap(err, "unescape path")
 			}
@@ -6156,6 +8618,8 @@ func decodeListCategoriesParams(args [1]string, argsEscaped bool, r *http.Reques
 
 // ListConnectionsParams is parameters of listConnections operation.
 type ListConnectionsParams struct {
+	// The Realm's ID.
+	RealmID uuid.UUID
 	// The Household's ID.
 	HouseholdID uuid.UUID
 	// The Account's ID.
@@ -6163,6 +8627,13 @@ type ListConnectionsParams struct {
 }
 
 func unpackListConnectionsParams(packed middleware.Parameters) (params ListConnectionsParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "realm_id",
+			In:   "path",
+		}
+		params.RealmID = packed[key].(uuid.UUID)
+	}
 	{
 		key := middleware.ParameterKey{
 			Name: "household_id",
@@ -6180,12 +8651,57 @@ func unpackListConnectionsParams(packed middleware.Parameters) (params ListConne
 	return params
 }
 
-func decodeListConnectionsParams(args [2]string, argsEscaped bool, r *http.Request) (params ListConnectionsParams, _ error) {
-	// Decode path: household_id.
+func decodeListConnectionsParams(args [3]string, argsEscaped bool, r *http.Request) (params ListConnectionsParams, _ error) {
+	// Decode path: realm_id.
 	if err := func() error {
 		param := args[0]
 		if argsEscaped {
 			unescaped, err := url.PathUnescape(args[0])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "realm_id",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				val, err := d.DecodeValue()
+				if err != nil {
+					return err
+				}
+
+				c, err := conv.ToUUID(val)
+				if err != nil {
+					return err
+				}
+
+				params.RealmID = c
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "realm_id",
+			In:   "path",
+			Err:  err,
+		}
+	}
+	// Decode path: household_id.
+	if err := func() error {
+		param := args[1]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[1])
 			if err != nil {
 				return errors.Wrap(err, "unescape path")
 			}
@@ -6228,9 +8744,9 @@ func decodeListConnectionsParams(args [2]string, argsEscaped bool, r *http.Reque
 	}
 	// Decode path: account_id.
 	if err := func() error {
-		param := args[1]
+		param := args[2]
 		if argsEscaped {
-			unescaped, err := url.PathUnescape(args[1])
+			unescaped, err := url.PathUnescape(args[2])
 			if err != nil {
 				return errors.Wrap(err, "unescape path")
 			}
@@ -6274,8 +8790,76 @@ func decodeListConnectionsParams(args [2]string, argsEscaped bool, r *http.Reque
 	return params, nil
 }
 
+// ListHouseholdsParams is parameters of listHouseholds operation.
+type ListHouseholdsParams struct {
+	// The Realm's ID.
+	RealmID uuid.UUID
+}
+
+func unpackListHouseholdsParams(packed middleware.Parameters) (params ListHouseholdsParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "realm_id",
+			In:   "path",
+		}
+		params.RealmID = packed[key].(uuid.UUID)
+	}
+	return params
+}
+
+func decodeListHouseholdsParams(args [1]string, argsEscaped bool, r *http.Request) (params ListHouseholdsParams, _ error) {
+	// Decode path: realm_id.
+	if err := func() error {
+		param := args[0]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[0])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "realm_id",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				val, err := d.DecodeValue()
+				if err != nil {
+					return err
+				}
+
+				c, err := conv.ToUUID(val)
+				if err != nil {
+					return err
+				}
+
+				params.RealmID = c
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "realm_id",
+			In:   "path",
+			Err:  err,
+		}
+	}
+	return params, nil
+}
+
 // ListImportedTransactionsParams is parameters of listImportedTransactions operation.
 type ListImportedTransactionsParams struct {
+	// The Realm's ID.
+	RealmID uuid.UUID
 	// The Household's ID.
 	HouseholdID uuid.UUID
 	// The Account's ID.
@@ -6291,6 +8875,13 @@ type ListImportedTransactionsParams struct {
 }
 
 func unpackListImportedTransactionsParams(packed middleware.Parameters) (params ListImportedTransactionsParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "realm_id",
+			In:   "path",
+		}
+		params.RealmID = packed[key].(uuid.UUID)
+	}
 	{
 		key := middleware.ParameterKey{
 			Name: "household_id",
@@ -6344,13 +8935,58 @@ func unpackListImportedTransactionsParams(packed middleware.Parameters) (params 
 	return params
 }
 
-func decodeListImportedTransactionsParams(args [2]string, argsEscaped bool, r *http.Request) (params ListImportedTransactionsParams, _ error) {
+func decodeListImportedTransactionsParams(args [3]string, argsEscaped bool, r *http.Request) (params ListImportedTransactionsParams, _ error) {
 	q := uri.NewQueryDecoder(r.URL.Query())
-	// Decode path: household_id.
+	// Decode path: realm_id.
 	if err := func() error {
 		param := args[0]
 		if argsEscaped {
 			unescaped, err := url.PathUnescape(args[0])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "realm_id",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				val, err := d.DecodeValue()
+				if err != nil {
+					return err
+				}
+
+				c, err := conv.ToUUID(val)
+				if err != nil {
+					return err
+				}
+
+				params.RealmID = c
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "realm_id",
+			In:   "path",
+			Err:  err,
+		}
+	}
+	// Decode path: household_id.
+	if err := func() error {
+		param := args[1]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[1])
 			if err != nil {
 				return errors.Wrap(err, "unescape path")
 			}
@@ -6393,9 +9029,9 @@ func decodeListImportedTransactionsParams(args [2]string, argsEscaped bool, r *h
 	}
 	// Decode path: account_id.
 	if err := func() error {
-		param := args[1]
+		param := args[2]
 		if argsEscaped {
-			unescaped, err := url.PathUnescape(args[1])
+			unescaped, err := url.PathUnescape(args[2])
 			if err != nil {
 				return errors.Wrap(err, "unescape path")
 			}
@@ -6689,11 +9325,20 @@ func decodeListImportedTransactionsParams(args [2]string, argsEscaped bool, r *h
 
 // ListInvitationsParams is parameters of listInvitations operation.
 type ListInvitationsParams struct {
+	// The Realm's ID.
+	RealmID uuid.UUID
 	// The Household's ID.
 	HouseholdID uuid.UUID
 }
 
 func unpackListInvitationsParams(packed middleware.Parameters) (params ListInvitationsParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "realm_id",
+			In:   "path",
+		}
+		params.RealmID = packed[key].(uuid.UUID)
+	}
 	{
 		key := middleware.ParameterKey{
 			Name: "household_id",
@@ -6704,12 +9349,57 @@ func unpackListInvitationsParams(packed middleware.Parameters) (params ListInvit
 	return params
 }
 
-func decodeListInvitationsParams(args [1]string, argsEscaped bool, r *http.Request) (params ListInvitationsParams, _ error) {
-	// Decode path: household_id.
+func decodeListInvitationsParams(args [2]string, argsEscaped bool, r *http.Request) (params ListInvitationsParams, _ error) {
+	// Decode path: realm_id.
 	if err := func() error {
 		param := args[0]
 		if argsEscaped {
 			unescaped, err := url.PathUnescape(args[0])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "realm_id",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				val, err := d.DecodeValue()
+				if err != nil {
+					return err
+				}
+
+				c, err := conv.ToUUID(val)
+				if err != nil {
+					return err
+				}
+
+				params.RealmID = c
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "realm_id",
+			In:   "path",
+			Err:  err,
+		}
+	}
+	// Decode path: household_id.
+	if err := func() error {
+		param := args[1]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[1])
 			if err != nil {
 				return errors.Wrap(err, "unescape path")
 			}
@@ -6755,11 +9445,20 @@ func decodeListInvitationsParams(args [1]string, argsEscaped bool, r *http.Reque
 
 // ListMembersParams is parameters of listMembers operation.
 type ListMembersParams struct {
+	// The Realm's ID.
+	RealmID uuid.UUID
 	// The Household's ID.
 	HouseholdID uuid.UUID
 }
 
 func unpackListMembersParams(packed middleware.Parameters) (params ListMembersParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "realm_id",
+			In:   "path",
+		}
+		params.RealmID = packed[key].(uuid.UUID)
+	}
 	{
 		key := middleware.ParameterKey{
 			Name: "household_id",
@@ -6770,12 +9469,57 @@ func unpackListMembersParams(packed middleware.Parameters) (params ListMembersPa
 	return params
 }
 
-func decodeListMembersParams(args [1]string, argsEscaped bool, r *http.Request) (params ListMembersParams, _ error) {
-	// Decode path: household_id.
+func decodeListMembersParams(args [2]string, argsEscaped bool, r *http.Request) (params ListMembersParams, _ error) {
+	// Decode path: realm_id.
 	if err := func() error {
 		param := args[0]
 		if argsEscaped {
 			unescaped, err := url.PathUnescape(args[0])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "realm_id",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				val, err := d.DecodeValue()
+				if err != nil {
+					return err
+				}
+
+				c, err := conv.ToUUID(val)
+				if err != nil {
+					return err
+				}
+
+				params.RealmID = c
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "realm_id",
+			In:   "path",
+			Err:  err,
+		}
+	}
+	// Decode path: household_id.
+	if err := func() error {
+		param := args[1]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[1])
 			if err != nil {
 				return errors.Wrap(err, "unescape path")
 			}
@@ -6821,11 +9565,20 @@ func decodeListMembersParams(args [1]string, argsEscaped bool, r *http.Request) 
 
 // ListNotificationsParams is parameters of listNotifications operation.
 type ListNotificationsParams struct {
+	// The Realm's ID.
+	RealmID uuid.UUID
 	// The Household's ID.
 	HouseholdID uuid.UUID
 }
 
 func unpackListNotificationsParams(packed middleware.Parameters) (params ListNotificationsParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "realm_id",
+			In:   "path",
+		}
+		params.RealmID = packed[key].(uuid.UUID)
+	}
 	{
 		key := middleware.ParameterKey{
 			Name: "household_id",
@@ -6836,12 +9589,57 @@ func unpackListNotificationsParams(packed middleware.Parameters) (params ListNot
 	return params
 }
 
-func decodeListNotificationsParams(args [1]string, argsEscaped bool, r *http.Request) (params ListNotificationsParams, _ error) {
-	// Decode path: household_id.
+func decodeListNotificationsParams(args [2]string, argsEscaped bool, r *http.Request) (params ListNotificationsParams, _ error) {
+	// Decode path: realm_id.
 	if err := func() error {
 		param := args[0]
 		if argsEscaped {
 			unescaped, err := url.PathUnescape(args[0])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "realm_id",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				val, err := d.DecodeValue()
+				if err != nil {
+					return err
+				}
+
+				c, err := conv.ToUUID(val)
+				if err != nil {
+					return err
+				}
+
+				params.RealmID = c
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "realm_id",
+			In:   "path",
+			Err:  err,
+		}
+	}
+	// Decode path: household_id.
+	if err := func() error {
+		param := args[1]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[1])
 			if err != nil {
 				return errors.Wrap(err, "unescape path")
 			}
@@ -6887,6 +9685,8 @@ func decodeListNotificationsParams(args [1]string, argsEscaped bool, r *http.Req
 
 // ListOccurrencesParams is parameters of listOccurrences operation.
 type ListOccurrencesParams struct {
+	// The Realm's ID.
+	RealmID uuid.UUID
 	// The Household's ID.
 	HouseholdID uuid.UUID
 	// The last date `UPCOMING` Occurrences are listed up to, included: today (UTC) + 30 days when absent,
@@ -6895,6 +9695,13 @@ type ListOccurrencesParams struct {
 }
 
 func unpackListOccurrencesParams(packed middleware.Parameters) (params ListOccurrencesParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "realm_id",
+			In:   "path",
+		}
+		params.RealmID = packed[key].(uuid.UUID)
+	}
 	{
 		key := middleware.ParameterKey{
 			Name: "household_id",
@@ -6914,13 +9721,58 @@ func unpackListOccurrencesParams(packed middleware.Parameters) (params ListOccur
 	return params
 }
 
-func decodeListOccurrencesParams(args [1]string, argsEscaped bool, r *http.Request) (params ListOccurrencesParams, _ error) {
+func decodeListOccurrencesParams(args [2]string, argsEscaped bool, r *http.Request) (params ListOccurrencesParams, _ error) {
 	q := uri.NewQueryDecoder(r.URL.Query())
-	// Decode path: household_id.
+	// Decode path: realm_id.
 	if err := func() error {
 		param := args[0]
 		if argsEscaped {
 			unescaped, err := url.PathUnescape(args[0])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "realm_id",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				val, err := d.DecodeValue()
+				if err != nil {
+					return err
+				}
+
+				c, err := conv.ToUUID(val)
+				if err != nil {
+					return err
+				}
+
+				params.RealmID = c
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "realm_id",
+			In:   "path",
+			Err:  err,
+		}
+	}
+	// Decode path: household_id.
+	if err := func() error {
+		param := args[1]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[1])
 			if err != nil {
 				return errors.Wrap(err, "unescape path")
 			}
@@ -7005,8 +9857,142 @@ func decodeListOccurrencesParams(args [1]string, argsEscaped bool, r *http.Reque
 	return params, nil
 }
 
+// ListRealmInvitationsParams is parameters of listRealmInvitations operation.
+type ListRealmInvitationsParams struct {
+	// The Realm's ID.
+	RealmID uuid.UUID
+}
+
+func unpackListRealmInvitationsParams(packed middleware.Parameters) (params ListRealmInvitationsParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "realm_id",
+			In:   "path",
+		}
+		params.RealmID = packed[key].(uuid.UUID)
+	}
+	return params
+}
+
+func decodeListRealmInvitationsParams(args [1]string, argsEscaped bool, r *http.Request) (params ListRealmInvitationsParams, _ error) {
+	// Decode path: realm_id.
+	if err := func() error {
+		param := args[0]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[0])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "realm_id",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				val, err := d.DecodeValue()
+				if err != nil {
+					return err
+				}
+
+				c, err := conv.ToUUID(val)
+				if err != nil {
+					return err
+				}
+
+				params.RealmID = c
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "realm_id",
+			In:   "path",
+			Err:  err,
+		}
+	}
+	return params, nil
+}
+
+// ListRealmNotificationsParams is parameters of listRealmNotifications operation.
+type ListRealmNotificationsParams struct {
+	// The Realm's ID.
+	RealmID uuid.UUID
+}
+
+func unpackListRealmNotificationsParams(packed middleware.Parameters) (params ListRealmNotificationsParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "realm_id",
+			In:   "path",
+		}
+		params.RealmID = packed[key].(uuid.UUID)
+	}
+	return params
+}
+
+func decodeListRealmNotificationsParams(args [1]string, argsEscaped bool, r *http.Request) (params ListRealmNotificationsParams, _ error) {
+	// Decode path: realm_id.
+	if err := func() error {
+		param := args[0]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[0])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "realm_id",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				val, err := d.DecodeValue()
+				if err != nil {
+					return err
+				}
+
+				c, err := conv.ToUUID(val)
+				if err != nil {
+					return err
+				}
+
+				params.RealmID = c
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "realm_id",
+			In:   "path",
+			Err:  err,
+		}
+	}
+	return params, nil
+}
+
 // ListRuleApplicationItemsParams is parameters of listRuleApplicationItems operation.
 type ListRuleApplicationItemsParams struct {
+	// The Realm's ID.
+	RealmID uuid.UUID
 	// The Household's ID.
 	HouseholdID uuid.UUID
 	// The Rule application's ID.
@@ -7018,6 +10004,13 @@ type ListRuleApplicationItemsParams struct {
 }
 
 func unpackListRuleApplicationItemsParams(packed middleware.Parameters) (params ListRuleApplicationItemsParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "realm_id",
+			In:   "path",
+		}
+		params.RealmID = packed[key].(uuid.UUID)
+	}
 	{
 		key := middleware.ParameterKey{
 			Name: "household_id",
@@ -7053,13 +10046,58 @@ func unpackListRuleApplicationItemsParams(packed middleware.Parameters) (params 
 	return params
 }
 
-func decodeListRuleApplicationItemsParams(args [2]string, argsEscaped bool, r *http.Request) (params ListRuleApplicationItemsParams, _ error) {
+func decodeListRuleApplicationItemsParams(args [3]string, argsEscaped bool, r *http.Request) (params ListRuleApplicationItemsParams, _ error) {
 	q := uri.NewQueryDecoder(r.URL.Query())
-	// Decode path: household_id.
+	// Decode path: realm_id.
 	if err := func() error {
 		param := args[0]
 		if argsEscaped {
 			unescaped, err := url.PathUnescape(args[0])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "realm_id",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				val, err := d.DecodeValue()
+				if err != nil {
+					return err
+				}
+
+				c, err := conv.ToUUID(val)
+				if err != nil {
+					return err
+				}
+
+				params.RealmID = c
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "realm_id",
+			In:   "path",
+			Err:  err,
+		}
+	}
+	// Decode path: household_id.
+	if err := func() error {
+		param := args[1]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[1])
 			if err != nil {
 				return errors.Wrap(err, "unescape path")
 			}
@@ -7102,9 +10140,9 @@ func decodeListRuleApplicationItemsParams(args [2]string, argsEscaped bool, r *h
 	}
 	// Decode path: rule_application_id.
 	if err := func() error {
-		param := args[1]
+		param := args[2]
 		if argsEscaped {
-			unescaped, err := url.PathUnescape(args[1])
+			unescaped, err := url.PathUnescape(args[2])
 			if err != nil {
 				return errors.Wrap(err, "unescape path")
 			}
@@ -7289,6 +10327,8 @@ func decodeListRuleApplicationItemsParams(args [2]string, argsEscaped bool, r *h
 
 // ListRuleApplicationsParams is parameters of listRuleApplications operation.
 type ListRuleApplicationsParams struct {
+	// The Realm's ID.
+	RealmID uuid.UUID
 	// The Household's ID.
 	HouseholdID uuid.UUID
 	// Only the Rule applications of this Rule.
@@ -7300,6 +10340,13 @@ type ListRuleApplicationsParams struct {
 }
 
 func unpackListRuleApplicationsParams(packed middleware.Parameters) (params ListRuleApplicationsParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "realm_id",
+			In:   "path",
+		}
+		params.RealmID = packed[key].(uuid.UUID)
+	}
 	{
 		key := middleware.ParameterKey{
 			Name: "household_id",
@@ -7337,13 +10384,58 @@ func unpackListRuleApplicationsParams(packed middleware.Parameters) (params List
 	return params
 }
 
-func decodeListRuleApplicationsParams(args [1]string, argsEscaped bool, r *http.Request) (params ListRuleApplicationsParams, _ error) {
+func decodeListRuleApplicationsParams(args [2]string, argsEscaped bool, r *http.Request) (params ListRuleApplicationsParams, _ error) {
 	q := uri.NewQueryDecoder(r.URL.Query())
-	// Decode path: household_id.
+	// Decode path: realm_id.
 	if err := func() error {
 		param := args[0]
 		if argsEscaped {
 			unescaped, err := url.PathUnescape(args[0])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "realm_id",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				val, err := d.DecodeValue()
+				if err != nil {
+					return err
+				}
+
+				c, err := conv.ToUUID(val)
+				if err != nil {
+					return err
+				}
+
+				params.RealmID = c
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "realm_id",
+			In:   "path",
+			Err:  err,
+		}
+	}
+	// Decode path: household_id.
+	if err := func() error {
+		param := args[1]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[1])
 			if err != nil {
 				return errors.Wrap(err, "unescape path")
 			}
@@ -7569,6 +10661,8 @@ func decodeListRuleApplicationsParams(args [1]string, argsEscaped bool, r *http.
 
 // ListRulesParams is parameters of listRules operation.
 type ListRulesParams struct {
+	// The Realm's ID.
+	RealmID uuid.UUID
 	// The Household's ID.
 	HouseholdID uuid.UUID
 	// Where the page starts, the `next_cursor` of the previous page; absent for the first page.
@@ -7578,6 +10672,13 @@ type ListRulesParams struct {
 }
 
 func unpackListRulesParams(packed middleware.Parameters) (params ListRulesParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "realm_id",
+			In:   "path",
+		}
+		params.RealmID = packed[key].(uuid.UUID)
+	}
 	{
 		key := middleware.ParameterKey{
 			Name: "household_id",
@@ -7606,13 +10707,58 @@ func unpackListRulesParams(packed middleware.Parameters) (params ListRulesParams
 	return params
 }
 
-func decodeListRulesParams(args [1]string, argsEscaped bool, r *http.Request) (params ListRulesParams, _ error) {
+func decodeListRulesParams(args [2]string, argsEscaped bool, r *http.Request) (params ListRulesParams, _ error) {
 	q := uri.NewQueryDecoder(r.URL.Query())
-	// Decode path: household_id.
+	// Decode path: realm_id.
 	if err := func() error {
 		param := args[0]
 		if argsEscaped {
 			unescaped, err := url.PathUnescape(args[0])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "realm_id",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				val, err := d.DecodeValue()
+				if err != nil {
+					return err
+				}
+
+				c, err := conv.ToUUID(val)
+				if err != nil {
+					return err
+				}
+
+				params.RealmID = c
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "realm_id",
+			In:   "path",
+			Err:  err,
+		}
+	}
+	// Decode path: household_id.
+	if err := func() error {
+		param := args[1]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[1])
 			if err != nil {
 				return errors.Wrap(err, "unescape path")
 			}
@@ -7797,6 +10943,8 @@ func decodeListRulesParams(args [1]string, argsEscaped bool, r *http.Request) (p
 
 // ListScheduledTransactionOccurrencesParams is parameters of listScheduledTransactionOccurrences operation.
 type ListScheduledTransactionOccurrencesParams struct {
+	// The Realm's ID.
+	RealmID uuid.UUID
 	// The Household's ID.
 	HouseholdID uuid.UUID
 	// The Scheduled transaction's ID.
@@ -7808,6 +10956,13 @@ type ListScheduledTransactionOccurrencesParams struct {
 }
 
 func unpackListScheduledTransactionOccurrencesParams(packed middleware.Parameters) (params ListScheduledTransactionOccurrencesParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "realm_id",
+			In:   "path",
+		}
+		params.RealmID = packed[key].(uuid.UUID)
+	}
 	{
 		key := middleware.ParameterKey{
 			Name: "household_id",
@@ -7839,13 +10994,58 @@ func unpackListScheduledTransactionOccurrencesParams(packed middleware.Parameter
 	return params
 }
 
-func decodeListScheduledTransactionOccurrencesParams(args [2]string, argsEscaped bool, r *http.Request) (params ListScheduledTransactionOccurrencesParams, _ error) {
+func decodeListScheduledTransactionOccurrencesParams(args [3]string, argsEscaped bool, r *http.Request) (params ListScheduledTransactionOccurrencesParams, _ error) {
 	q := uri.NewQueryDecoder(r.URL.Query())
-	// Decode path: household_id.
+	// Decode path: realm_id.
 	if err := func() error {
 		param := args[0]
 		if argsEscaped {
 			unescaped, err := url.PathUnescape(args[0])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "realm_id",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				val, err := d.DecodeValue()
+				if err != nil {
+					return err
+				}
+
+				c, err := conv.ToUUID(val)
+				if err != nil {
+					return err
+				}
+
+				params.RealmID = c
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "realm_id",
+			In:   "path",
+			Err:  err,
+		}
+	}
+	// Decode path: household_id.
+	if err := func() error {
+		param := args[1]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[1])
 			if err != nil {
 				return errors.Wrap(err, "unescape path")
 			}
@@ -7888,9 +11088,9 @@ func decodeListScheduledTransactionOccurrencesParams(args [2]string, argsEscaped
 	}
 	// Decode path: scheduled_transaction_id.
 	if err := func() error {
-		param := args[1]
+		param := args[2]
 		if argsEscaped {
-			unescaped, err := url.PathUnescape(args[1])
+			unescaped, err := url.PathUnescape(args[2])
 			if err != nil {
 				return errors.Wrap(err, "unescape path")
 			}
@@ -8008,6 +11208,8 @@ func decodeListScheduledTransactionOccurrencesParams(args [2]string, argsEscaped
 
 // ListScheduledTransactionsParams is parameters of listScheduledTransactions operation.
 type ListScheduledTransactionsParams struct {
+	// The Realm's ID.
+	RealmID uuid.UUID
 	// The Household's ID.
 	HouseholdID uuid.UUID
 	// Only the Scheduled transactions on this Account, or with it as their Counterpart Account.
@@ -8019,6 +11221,13 @@ type ListScheduledTransactionsParams struct {
 }
 
 func unpackListScheduledTransactionsParams(packed middleware.Parameters) (params ListScheduledTransactionsParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "realm_id",
+			In:   "path",
+		}
+		params.RealmID = packed[key].(uuid.UUID)
+	}
 	{
 		key := middleware.ParameterKey{
 			Name: "household_id",
@@ -8056,13 +11265,58 @@ func unpackListScheduledTransactionsParams(packed middleware.Parameters) (params
 	return params
 }
 
-func decodeListScheduledTransactionsParams(args [1]string, argsEscaped bool, r *http.Request) (params ListScheduledTransactionsParams, _ error) {
+func decodeListScheduledTransactionsParams(args [2]string, argsEscaped bool, r *http.Request) (params ListScheduledTransactionsParams, _ error) {
 	q := uri.NewQueryDecoder(r.URL.Query())
-	// Decode path: household_id.
+	// Decode path: realm_id.
 	if err := func() error {
 		param := args[0]
 		if argsEscaped {
 			unescaped, err := url.PathUnescape(args[0])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "realm_id",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				val, err := d.DecodeValue()
+				if err != nil {
+					return err
+				}
+
+				c, err := conv.ToUUID(val)
+				if err != nil {
+					return err
+				}
+
+				params.RealmID = c
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "realm_id",
+			In:   "path",
+			Err:  err,
+		}
+	}
+	// Decode path: household_id.
+	if err := func() error {
+		param := args[1]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[1])
 			if err != nil {
 				return errors.Wrap(err, "unescape path")
 			}
@@ -8288,6 +11542,8 @@ func decodeListScheduledTransactionsParams(args [1]string, argsEscaped bool, r *
 
 // ListStatementImportsParams is parameters of listStatementImports operation.
 type ListStatementImportsParams struct {
+	// The Realm's ID.
+	RealmID uuid.UUID
 	// The Household's ID.
 	HouseholdID uuid.UUID
 	// The Connection's ID.
@@ -8295,6 +11551,13 @@ type ListStatementImportsParams struct {
 }
 
 func unpackListStatementImportsParams(packed middleware.Parameters) (params ListStatementImportsParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "realm_id",
+			In:   "path",
+		}
+		params.RealmID = packed[key].(uuid.UUID)
+	}
 	{
 		key := middleware.ParameterKey{
 			Name: "household_id",
@@ -8312,12 +11575,57 @@ func unpackListStatementImportsParams(packed middleware.Parameters) (params List
 	return params
 }
 
-func decodeListStatementImportsParams(args [2]string, argsEscaped bool, r *http.Request) (params ListStatementImportsParams, _ error) {
-	// Decode path: household_id.
+func decodeListStatementImportsParams(args [3]string, argsEscaped bool, r *http.Request) (params ListStatementImportsParams, _ error) {
+	// Decode path: realm_id.
 	if err := func() error {
 		param := args[0]
 		if argsEscaped {
 			unescaped, err := url.PathUnescape(args[0])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "realm_id",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				val, err := d.DecodeValue()
+				if err != nil {
+					return err
+				}
+
+				c, err := conv.ToUUID(val)
+				if err != nil {
+					return err
+				}
+
+				params.RealmID = c
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "realm_id",
+			In:   "path",
+			Err:  err,
+		}
+	}
+	// Decode path: household_id.
+	if err := func() error {
+		param := args[1]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[1])
 			if err != nil {
 				return errors.Wrap(err, "unescape path")
 			}
@@ -8360,9 +11668,9 @@ func decodeListStatementImportsParams(args [2]string, argsEscaped bool, r *http.
 	}
 	// Decode path: connection_id.
 	if err := func() error {
-		param := args[1]
+		param := args[2]
 		if argsEscaped {
-			unescaped, err := url.PathUnescape(args[1])
+			unescaped, err := url.PathUnescape(args[2])
 			if err != nil {
 				return errors.Wrap(err, "unescape path")
 			}
@@ -8408,6 +11716,8 @@ func decodeListStatementImportsParams(args [2]string, argsEscaped bool, r *http.
 
 // ListTransferSuggestionsParams is parameters of listTransferSuggestions operation.
 type ListTransferSuggestionsParams struct {
+	// The Realm's ID.
+	RealmID uuid.UUID
 	// The Household's ID.
 	HouseholdID uuid.UUID
 	// The Imported transaction's ID.
@@ -8418,6 +11728,13 @@ type ListTransferSuggestionsParams struct {
 }
 
 func unpackListTransferSuggestionsParams(packed middleware.Parameters) (params ListTransferSuggestionsParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "realm_id",
+			In:   "path",
+		}
+		params.RealmID = packed[key].(uuid.UUID)
+	}
 	{
 		key := middleware.ParameterKey{
 			Name: "household_id",
@@ -8444,13 +11761,58 @@ func unpackListTransferSuggestionsParams(packed middleware.Parameters) (params L
 	return params
 }
 
-func decodeListTransferSuggestionsParams(args [2]string, argsEscaped bool, r *http.Request) (params ListTransferSuggestionsParams, _ error) {
+func decodeListTransferSuggestionsParams(args [3]string, argsEscaped bool, r *http.Request) (params ListTransferSuggestionsParams, _ error) {
 	q := uri.NewQueryDecoder(r.URL.Query())
-	// Decode path: household_id.
+	// Decode path: realm_id.
 	if err := func() error {
 		param := args[0]
 		if argsEscaped {
 			unescaped, err := url.PathUnescape(args[0])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "realm_id",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				val, err := d.DecodeValue()
+				if err != nil {
+					return err
+				}
+
+				c, err := conv.ToUUID(val)
+				if err != nil {
+					return err
+				}
+
+				params.RealmID = c
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "realm_id",
+			In:   "path",
+			Err:  err,
+		}
+	}
+	// Decode path: household_id.
+	if err := func() error {
+		param := args[1]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[1])
 			if err != nil {
 				return errors.Wrap(err, "unescape path")
 			}
@@ -8493,9 +11855,9 @@ func decodeListTransferSuggestionsParams(args [2]string, argsEscaped bool, r *ht
 	}
 	// Decode path: imported_transaction_id.
 	if err := func() error {
-		param := args[1]
+		param := args[2]
 		if argsEscaped {
-			unescaped, err := url.PathUnescape(args[1])
+			unescaped, err := url.PathUnescape(args[2])
 			if err != nil {
 				return errors.Wrap(err, "unescape path")
 			}
@@ -8582,6 +11944,8 @@ func decodeListTransferSuggestionsParams(args [2]string, argsEscaped bool, r *ht
 
 // MarkNotificationReadParams is parameters of markNotificationRead operation.
 type MarkNotificationReadParams struct {
+	// The Realm's ID.
+	RealmID uuid.UUID
 	// The Household's ID.
 	HouseholdID uuid.UUID
 	// The Notification's ID.
@@ -8593,6 +11957,13 @@ type MarkNotificationReadParams struct {
 }
 
 func unpackMarkNotificationReadParams(packed middleware.Parameters) (params MarkNotificationReadParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "realm_id",
+			In:   "path",
+		}
+		params.RealmID = packed[key].(uuid.UUID)
+	}
 	{
 		key := middleware.ParameterKey{
 			Name: "household_id",
@@ -8619,13 +11990,58 @@ func unpackMarkNotificationReadParams(packed middleware.Parameters) (params Mark
 	return params
 }
 
-func decodeMarkNotificationReadParams(args [2]string, argsEscaped bool, r *http.Request) (params MarkNotificationReadParams, _ error) {
+func decodeMarkNotificationReadParams(args [3]string, argsEscaped bool, r *http.Request) (params MarkNotificationReadParams, _ error) {
 	h := uri.NewHeaderDecoder(r.Header)
-	// Decode path: household_id.
+	// Decode path: realm_id.
 	if err := func() error {
 		param := args[0]
 		if argsEscaped {
 			unescaped, err := url.PathUnescape(args[0])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "realm_id",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				val, err := d.DecodeValue()
+				if err != nil {
+					return err
+				}
+
+				c, err := conv.ToUUID(val)
+				if err != nil {
+					return err
+				}
+
+				params.RealmID = c
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "realm_id",
+			In:   "path",
+			Err:  err,
+		}
+	}
+	// Decode path: household_id.
+	if err := func() error {
+		param := args[1]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[1])
 			if err != nil {
 				return errors.Wrap(err, "unescape path")
 			}
@@ -8662,6 +12078,206 @@ func decodeMarkNotificationReadParams(args [2]string, argsEscaped bool, r *http.
 	}(); err != nil {
 		return params, &ogenerrors.DecodeParamError{
 			Name: "household_id",
+			In:   "path",
+			Err:  err,
+		}
+	}
+	// Decode path: notification_id.
+	if err := func() error {
+		param := args[2]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[2])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "notification_id",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				val, err := d.DecodeValue()
+				if err != nil {
+					return err
+				}
+
+				c, err := conv.ToUUID(val)
+				if err != nil {
+					return err
+				}
+
+				params.NotificationID = c
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "notification_id",
+			In:   "path",
+			Err:  err,
+		}
+	}
+	// Decode header: Idempotency-Key.
+	if err := func() error {
+		cfg := uri.HeaderParameterDecodingConfig{
+			Name:    "Idempotency-Key",
+			Explode: false,
+		}
+		if err := h.HasParam(cfg); err == nil {
+			if err := h.DecodeParam(cfg, func(d uri.Decoder) error {
+				var paramsDotIdempotencyKeyVal string
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToString(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotIdempotencyKeyVal = c
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.IdempotencyKey.SetTo(paramsDotIdempotencyKeyVal)
+				return nil
+			}); err != nil {
+				return err
+			}
+			if err := func() error {
+				if value, ok := params.IdempotencyKey.Get(); ok {
+					if err := func() error {
+						if err := (validate.String{
+							MinLength:     1,
+							MinLengthSet:  true,
+							MaxLength:     255,
+							MaxLengthSet:  true,
+							Email:         false,
+							Hostname:      false,
+							Regex:         nil,
+							MinNumeric:    0,
+							MinNumericSet: false,
+							MaxNumeric:    0,
+							MaxNumericSet: false,
+						}).Validate(string(value)); err != nil {
+							return errors.Wrap(err, "string")
+						}
+						return nil
+					}(); err != nil {
+						return err
+					}
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "Idempotency-Key",
+			In:   "header",
+			Err:  err,
+		}
+	}
+	return params, nil
+}
+
+// MarkRealmNotificationReadParams is parameters of markRealmNotificationRead operation.
+type MarkRealmNotificationReadParams struct {
+	// The Realm's ID.
+	RealmID uuid.UUID
+	// The Notification's ID.
+	NotificationID uuid.UUID
+	// A key the client chooses for one request, such as a UUID. Sending the request again with the same
+	// key and body returns the stored response without repeating it; the same key with a different body
+	// gets 422. Keys are scoped to the caller.
+	IdempotencyKey OptString `json:",omitempty,omitzero"`
+}
+
+func unpackMarkRealmNotificationReadParams(packed middleware.Parameters) (params MarkRealmNotificationReadParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "realm_id",
+			In:   "path",
+		}
+		params.RealmID = packed[key].(uuid.UUID)
+	}
+	{
+		key := middleware.ParameterKey{
+			Name: "notification_id",
+			In:   "path",
+		}
+		params.NotificationID = packed[key].(uuid.UUID)
+	}
+	{
+		key := middleware.ParameterKey{
+			Name: "Idempotency-Key",
+			In:   "header",
+		}
+		if v, ok := packed[key]; ok {
+			params.IdempotencyKey = v.(OptString)
+		}
+	}
+	return params
+}
+
+func decodeMarkRealmNotificationReadParams(args [2]string, argsEscaped bool, r *http.Request) (params MarkRealmNotificationReadParams, _ error) {
+	h := uri.NewHeaderDecoder(r.Header)
+	// Decode path: realm_id.
+	if err := func() error {
+		param := args[0]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[0])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "realm_id",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				val, err := d.DecodeValue()
+				if err != nil {
+					return err
+				}
+
+				c, err := conv.ToUUID(val)
+				if err != nil {
+					return err
+				}
+
+				params.RealmID = c
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "realm_id",
 			In:   "path",
 			Err:  err,
 		}
@@ -8782,6 +12398,8 @@ func decodeMarkNotificationReadParams(args [2]string, argsEscaped bool, r *http.
 
 // MatchOccurrenceParams is parameters of matchOccurrence operation.
 type MatchOccurrenceParams struct {
+	// The Realm's ID.
+	RealmID uuid.UUID
 	// The Household's ID.
 	HouseholdID uuid.UUID
 	// The Scheduled transaction's ID.
@@ -8795,6 +12413,13 @@ type MatchOccurrenceParams struct {
 }
 
 func unpackMatchOccurrenceParams(packed middleware.Parameters) (params MatchOccurrenceParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "realm_id",
+			In:   "path",
+		}
+		params.RealmID = packed[key].(uuid.UUID)
+	}
 	{
 		key := middleware.ParameterKey{
 			Name: "household_id",
@@ -8828,13 +12453,58 @@ func unpackMatchOccurrenceParams(packed middleware.Parameters) (params MatchOccu
 	return params
 }
 
-func decodeMatchOccurrenceParams(args [3]string, argsEscaped bool, r *http.Request) (params MatchOccurrenceParams, _ error) {
+func decodeMatchOccurrenceParams(args [4]string, argsEscaped bool, r *http.Request) (params MatchOccurrenceParams, _ error) {
 	h := uri.NewHeaderDecoder(r.Header)
-	// Decode path: household_id.
+	// Decode path: realm_id.
 	if err := func() error {
 		param := args[0]
 		if argsEscaped {
 			unescaped, err := url.PathUnescape(args[0])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "realm_id",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				val, err := d.DecodeValue()
+				if err != nil {
+					return err
+				}
+
+				c, err := conv.ToUUID(val)
+				if err != nil {
+					return err
+				}
+
+				params.RealmID = c
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "realm_id",
+			In:   "path",
+			Err:  err,
+		}
+	}
+	// Decode path: household_id.
+	if err := func() error {
+		param := args[1]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[1])
 			if err != nil {
 				return errors.Wrap(err, "unescape path")
 			}
@@ -8877,9 +12547,9 @@ func decodeMatchOccurrenceParams(args [3]string, argsEscaped bool, r *http.Reque
 	}
 	// Decode path: scheduled_transaction_id.
 	if err := func() error {
-		param := args[1]
+		param := args[2]
 		if argsEscaped {
-			unescaped, err := url.PathUnescape(args[1])
+			unescaped, err := url.PathUnescape(args[2])
 			if err != nil {
 				return errors.Wrap(err, "unescape path")
 			}
@@ -8922,9 +12592,9 @@ func decodeMatchOccurrenceParams(args [3]string, argsEscaped bool, r *http.Reque
 	}
 	// Decode path: date.
 	if err := func() error {
-		param := args[2]
+		param := args[3]
 		if argsEscaped {
-			unescaped, err := url.PathUnescape(args[2])
+			unescaped, err := url.PathUnescape(args[3])
 			if err != nil {
 				return errors.Wrap(err, "unescape path")
 			}
@@ -9036,6 +12706,8 @@ func decodeMatchOccurrenceParams(args [3]string, argsEscaped bool, r *http.Reque
 
 // MatchTransferLegsParams is parameters of matchTransferLegs operation.
 type MatchTransferLegsParams struct {
+	// The Realm's ID.
+	RealmID uuid.UUID
 	// The Household's ID.
 	HouseholdID uuid.UUID
 	// A key the client chooses for one request, such as a UUID. Sending the request again with the same
@@ -9045,6 +12717,13 @@ type MatchTransferLegsParams struct {
 }
 
 func unpackMatchTransferLegsParams(packed middleware.Parameters) (params MatchTransferLegsParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "realm_id",
+			In:   "path",
+		}
+		params.RealmID = packed[key].(uuid.UUID)
+	}
 	{
 		key := middleware.ParameterKey{
 			Name: "household_id",
@@ -9064,13 +12743,58 @@ func unpackMatchTransferLegsParams(packed middleware.Parameters) (params MatchTr
 	return params
 }
 
-func decodeMatchTransferLegsParams(args [1]string, argsEscaped bool, r *http.Request) (params MatchTransferLegsParams, _ error) {
+func decodeMatchTransferLegsParams(args [2]string, argsEscaped bool, r *http.Request) (params MatchTransferLegsParams, _ error) {
 	h := uri.NewHeaderDecoder(r.Header)
-	// Decode path: household_id.
+	// Decode path: realm_id.
 	if err := func() error {
 		param := args[0]
 		if argsEscaped {
 			unescaped, err := url.PathUnescape(args[0])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "realm_id",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				val, err := d.DecodeValue()
+				if err != nil {
+					return err
+				}
+
+				c, err := conv.ToUUID(val)
+				if err != nil {
+					return err
+				}
+
+				params.RealmID = c
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "realm_id",
+			In:   "path",
+			Err:  err,
+		}
+	}
+	// Decode path: household_id.
+	if err := func() error {
+		param := args[1]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[1])
 			if err != nil {
 				return errors.Wrap(err, "unescape path")
 			}
@@ -9182,6 +12906,8 @@ func decodeMatchTransferLegsParams(args [1]string, argsEscaped bool, r *http.Req
 
 // PreviewRuleParams is parameters of previewRule operation.
 type PreviewRuleParams struct {
+	// The Realm's ID.
+	RealmID uuid.UUID
 	// The Household's ID.
 	HouseholdID uuid.UUID
 	// Where the page starts, the `next_cursor` of the previous page; absent for the first page.
@@ -9195,6 +12921,13 @@ type PreviewRuleParams struct {
 }
 
 func unpackPreviewRuleParams(packed middleware.Parameters) (params PreviewRuleParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "realm_id",
+			In:   "path",
+		}
+		params.RealmID = packed[key].(uuid.UUID)
+	}
 	{
 		key := middleware.ParameterKey{
 			Name: "household_id",
@@ -9232,14 +12965,59 @@ func unpackPreviewRuleParams(packed middleware.Parameters) (params PreviewRulePa
 	return params
 }
 
-func decodePreviewRuleParams(args [1]string, argsEscaped bool, r *http.Request) (params PreviewRuleParams, _ error) {
+func decodePreviewRuleParams(args [2]string, argsEscaped bool, r *http.Request) (params PreviewRuleParams, _ error) {
 	q := uri.NewQueryDecoder(r.URL.Query())
 	h := uri.NewHeaderDecoder(r.Header)
-	// Decode path: household_id.
+	// Decode path: realm_id.
 	if err := func() error {
 		param := args[0]
 		if argsEscaped {
 			unescaped, err := url.PathUnescape(args[0])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "realm_id",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				val, err := d.DecodeValue()
+				if err != nil {
+					return err
+				}
+
+				c, err := conv.ToUUID(val)
+				if err != nil {
+					return err
+				}
+
+				params.RealmID = c
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "realm_id",
+			In:   "path",
+			Err:  err,
+		}
+	}
+	// Decode path: household_id.
+	if err := func() error {
+		param := args[1]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[1])
 			if err != nil {
 				return errors.Wrap(err, "unescape path")
 			}
@@ -9490,6 +13268,8 @@ func decodePreviewRuleParams(args [1]string, argsEscaped bool, r *http.Request) 
 
 // PreviewStatementImportParams is parameters of previewStatementImport operation.
 type PreviewStatementImportParams struct {
+	// The Realm's ID.
+	RealmID uuid.UUID
 	// The Household's ID.
 	HouseholdID uuid.UUID
 	// The Connection's ID.
@@ -9501,6 +13281,13 @@ type PreviewStatementImportParams struct {
 }
 
 func unpackPreviewStatementImportParams(packed middleware.Parameters) (params PreviewStatementImportParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "realm_id",
+			In:   "path",
+		}
+		params.RealmID = packed[key].(uuid.UUID)
+	}
 	{
 		key := middleware.ParameterKey{
 			Name: "household_id",
@@ -9527,13 +13314,58 @@ func unpackPreviewStatementImportParams(packed middleware.Parameters) (params Pr
 	return params
 }
 
-func decodePreviewStatementImportParams(args [2]string, argsEscaped bool, r *http.Request) (params PreviewStatementImportParams, _ error) {
+func decodePreviewStatementImportParams(args [3]string, argsEscaped bool, r *http.Request) (params PreviewStatementImportParams, _ error) {
 	h := uri.NewHeaderDecoder(r.Header)
-	// Decode path: household_id.
+	// Decode path: realm_id.
 	if err := func() error {
 		param := args[0]
 		if argsEscaped {
 			unescaped, err := url.PathUnescape(args[0])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "realm_id",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				val, err := d.DecodeValue()
+				if err != nil {
+					return err
+				}
+
+				c, err := conv.ToUUID(val)
+				if err != nil {
+					return err
+				}
+
+				params.RealmID = c
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "realm_id",
+			In:   "path",
+			Err:  err,
+		}
+	}
+	// Decode path: household_id.
+	if err := func() error {
+		param := args[1]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[1])
 			if err != nil {
 				return errors.Wrap(err, "unescape path")
 			}
@@ -9576,9 +13408,9 @@ func decodePreviewStatementImportParams(args [2]string, argsEscaped bool, r *htt
 	}
 	// Decode path: connection_id.
 	if err := func() error {
-		param := args[1]
+		param := args[2]
 		if argsEscaped {
-			unescaped, err := url.PathUnescape(args[1])
+			unescaped, err := url.PathUnescape(args[2])
 			if err != nil {
 				return errors.Wrap(err, "unescape path")
 			}
@@ -9688,8 +13520,130 @@ func decodePreviewStatementImportParams(args [2]string, argsEscaped bool, r *htt
 	return params, nil
 }
 
+// PromoteOperatorParams is parameters of promoteOperator operation.
+type PromoteOperatorParams struct {
+	// The Realm's ID.
+	RealmID uuid.UUID
+	// The User's ID.
+	UserID uuid.UUID
+}
+
+func unpackPromoteOperatorParams(packed middleware.Parameters) (params PromoteOperatorParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "realm_id",
+			In:   "path",
+		}
+		params.RealmID = packed[key].(uuid.UUID)
+	}
+	{
+		key := middleware.ParameterKey{
+			Name: "user_id",
+			In:   "path",
+		}
+		params.UserID = packed[key].(uuid.UUID)
+	}
+	return params
+}
+
+func decodePromoteOperatorParams(args [2]string, argsEscaped bool, r *http.Request) (params PromoteOperatorParams, _ error) {
+	// Decode path: realm_id.
+	if err := func() error {
+		param := args[0]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[0])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "realm_id",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				val, err := d.DecodeValue()
+				if err != nil {
+					return err
+				}
+
+				c, err := conv.ToUUID(val)
+				if err != nil {
+					return err
+				}
+
+				params.RealmID = c
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "realm_id",
+			In:   "path",
+			Err:  err,
+		}
+	}
+	// Decode path: user_id.
+	if err := func() error {
+		param := args[1]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[1])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "user_id",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				val, err := d.DecodeValue()
+				if err != nil {
+					return err
+				}
+
+				c, err := conv.ToUUID(val)
+				if err != nil {
+					return err
+				}
+
+				params.UserID = c
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "user_id",
+			In:   "path",
+			Err:  err,
+		}
+	}
+	return params, nil
+}
+
 // RecordCashTransactionParams is parameters of recordCashTransaction operation.
 type RecordCashTransactionParams struct {
+	// The Realm's ID.
+	RealmID uuid.UUID
 	// The Household's ID.
 	HouseholdID uuid.UUID
 	// The Account's ID.
@@ -9701,6 +13655,13 @@ type RecordCashTransactionParams struct {
 }
 
 func unpackRecordCashTransactionParams(packed middleware.Parameters) (params RecordCashTransactionParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "realm_id",
+			In:   "path",
+		}
+		params.RealmID = packed[key].(uuid.UUID)
+	}
 	{
 		key := middleware.ParameterKey{
 			Name: "household_id",
@@ -9727,13 +13688,58 @@ func unpackRecordCashTransactionParams(packed middleware.Parameters) (params Rec
 	return params
 }
 
-func decodeRecordCashTransactionParams(args [2]string, argsEscaped bool, r *http.Request) (params RecordCashTransactionParams, _ error) {
+func decodeRecordCashTransactionParams(args [3]string, argsEscaped bool, r *http.Request) (params RecordCashTransactionParams, _ error) {
 	h := uri.NewHeaderDecoder(r.Header)
-	// Decode path: household_id.
+	// Decode path: realm_id.
 	if err := func() error {
 		param := args[0]
 		if argsEscaped {
 			unescaped, err := url.PathUnescape(args[0])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "realm_id",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				val, err := d.DecodeValue()
+				if err != nil {
+					return err
+				}
+
+				c, err := conv.ToUUID(val)
+				if err != nil {
+					return err
+				}
+
+				params.RealmID = c
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "realm_id",
+			In:   "path",
+			Err:  err,
+		}
+	}
+	// Decode path: household_id.
+	if err := func() error {
+		param := args[1]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[1])
 			if err != nil {
 				return errors.Wrap(err, "unescape path")
 			}
@@ -9776,9 +13782,9 @@ func decodeRecordCashTransactionParams(args [2]string, argsEscaped bool, r *http
 	}
 	// Decode path: account_id.
 	if err := func() error {
-		param := args[1]
+		param := args[2]
 		if argsEscaped {
-			unescaped, err := url.PathUnescape(args[1])
+			unescaped, err := url.PathUnescape(args[2])
 			if err != nil {
 				return errors.Wrap(err, "unescape path")
 			}
@@ -9890,6 +13896,8 @@ func decodeRecordCashTransactionParams(args [2]string, argsEscaped bool, r *http
 
 // RecountOpeningParams is parameters of recountOpening operation.
 type RecountOpeningParams struct {
+	// The Realm's ID.
+	RealmID uuid.UUID
 	// The Household's ID.
 	HouseholdID uuid.UUID
 	// The Account's ID.
@@ -9901,6 +13909,13 @@ type RecountOpeningParams struct {
 }
 
 func unpackRecountOpeningParams(packed middleware.Parameters) (params RecountOpeningParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "realm_id",
+			In:   "path",
+		}
+		params.RealmID = packed[key].(uuid.UUID)
+	}
 	{
 		key := middleware.ParameterKey{
 			Name: "household_id",
@@ -9927,13 +13942,58 @@ func unpackRecountOpeningParams(packed middleware.Parameters) (params RecountOpe
 	return params
 }
 
-func decodeRecountOpeningParams(args [2]string, argsEscaped bool, r *http.Request) (params RecountOpeningParams, _ error) {
+func decodeRecountOpeningParams(args [3]string, argsEscaped bool, r *http.Request) (params RecountOpeningParams, _ error) {
 	h := uri.NewHeaderDecoder(r.Header)
-	// Decode path: household_id.
+	// Decode path: realm_id.
 	if err := func() error {
 		param := args[0]
 		if argsEscaped {
 			unescaped, err := url.PathUnescape(args[0])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "realm_id",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				val, err := d.DecodeValue()
+				if err != nil {
+					return err
+				}
+
+				c, err := conv.ToUUID(val)
+				if err != nil {
+					return err
+				}
+
+				params.RealmID = c
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "realm_id",
+			In:   "path",
+			Err:  err,
+		}
+	}
+	// Decode path: household_id.
+	if err := func() error {
+		param := args[1]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[1])
 			if err != nil {
 				return errors.Wrap(err, "unescape path")
 			}
@@ -9976,9 +14036,9 @@ func decodeRecountOpeningParams(args [2]string, argsEscaped bool, r *http.Reques
 	}
 	// Decode path: account_id.
 	if err := func() error {
-		param := args[1]
+		param := args[2]
 		if argsEscaped {
-			unescaped, err := url.PathUnescape(args[1])
+			unescaped, err := url.PathUnescape(args[2])
 			if err != nil {
 				return errors.Wrap(err, "unescape path")
 			}
@@ -10090,6 +14150,8 @@ func decodeRecountOpeningParams(args [2]string, argsEscaped bool, r *http.Reques
 
 // RemoveMemberParams is parameters of removeMember operation.
 type RemoveMemberParams struct {
+	// The Realm's ID.
+	RealmID uuid.UUID
 	// The Household's ID.
 	HouseholdID uuid.UUID
 	// The User's ID.
@@ -10097,6 +14159,13 @@ type RemoveMemberParams struct {
 }
 
 func unpackRemoveMemberParams(packed middleware.Parameters) (params RemoveMemberParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "realm_id",
+			In:   "path",
+		}
+		params.RealmID = packed[key].(uuid.UUID)
+	}
 	{
 		key := middleware.ParameterKey{
 			Name: "household_id",
@@ -10114,12 +14183,57 @@ func unpackRemoveMemberParams(packed middleware.Parameters) (params RemoveMember
 	return params
 }
 
-func decodeRemoveMemberParams(args [2]string, argsEscaped bool, r *http.Request) (params RemoveMemberParams, _ error) {
-	// Decode path: household_id.
+func decodeRemoveMemberParams(args [3]string, argsEscaped bool, r *http.Request) (params RemoveMemberParams, _ error) {
+	// Decode path: realm_id.
 	if err := func() error {
 		param := args[0]
 		if argsEscaped {
 			unescaped, err := url.PathUnescape(args[0])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "realm_id",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				val, err := d.DecodeValue()
+				if err != nil {
+					return err
+				}
+
+				c, err := conv.ToUUID(val)
+				if err != nil {
+					return err
+				}
+
+				params.RealmID = c
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "realm_id",
+			In:   "path",
+			Err:  err,
+		}
+	}
+	// Decode path: household_id.
+	if err := func() error {
+		param := args[1]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[1])
 			if err != nil {
 				return errors.Wrap(err, "unescape path")
 			}
@@ -10162,9 +14276,9 @@ func decodeRemoveMemberParams(args [2]string, argsEscaped bool, r *http.Request)
 	}
 	// Decode path: user_id.
 	if err := func() error {
-		param := args[1]
+		param := args[2]
 		if argsEscaped {
-			unescaped, err := url.PathUnescape(args[1])
+			unescaped, err := url.PathUnescape(args[2])
 			if err != nil {
 				return errors.Wrap(err, "unescape path")
 			}
@@ -10210,6 +14324,8 @@ func decodeRemoveMemberParams(args [2]string, argsEscaped bool, r *http.Request)
 
 // ReopenAccountMonthParams is parameters of reopenAccountMonth operation.
 type ReopenAccountMonthParams struct {
+	// The Realm's ID.
+	RealmID uuid.UUID
 	// The Household's ID.
 	HouseholdID uuid.UUID
 	// The Account's ID.
@@ -10223,6 +14339,13 @@ type ReopenAccountMonthParams struct {
 }
 
 func unpackReopenAccountMonthParams(packed middleware.Parameters) (params ReopenAccountMonthParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "realm_id",
+			In:   "path",
+		}
+		params.RealmID = packed[key].(uuid.UUID)
+	}
 	{
 		key := middleware.ParameterKey{
 			Name: "household_id",
@@ -10256,13 +14379,58 @@ func unpackReopenAccountMonthParams(packed middleware.Parameters) (params Reopen
 	return params
 }
 
-func decodeReopenAccountMonthParams(args [3]string, argsEscaped bool, r *http.Request) (params ReopenAccountMonthParams, _ error) {
+func decodeReopenAccountMonthParams(args [4]string, argsEscaped bool, r *http.Request) (params ReopenAccountMonthParams, _ error) {
 	h := uri.NewHeaderDecoder(r.Header)
-	// Decode path: household_id.
+	// Decode path: realm_id.
 	if err := func() error {
 		param := args[0]
 		if argsEscaped {
 			unescaped, err := url.PathUnescape(args[0])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "realm_id",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				val, err := d.DecodeValue()
+				if err != nil {
+					return err
+				}
+
+				c, err := conv.ToUUID(val)
+				if err != nil {
+					return err
+				}
+
+				params.RealmID = c
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "realm_id",
+			In:   "path",
+			Err:  err,
+		}
+	}
+	// Decode path: household_id.
+	if err := func() error {
+		param := args[1]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[1])
 			if err != nil {
 				return errors.Wrap(err, "unescape path")
 			}
@@ -10305,9 +14473,9 @@ func decodeReopenAccountMonthParams(args [3]string, argsEscaped bool, r *http.Re
 	}
 	// Decode path: account_id.
 	if err := func() error {
-		param := args[1]
+		param := args[2]
 		if argsEscaped {
-			unescaped, err := url.PathUnescape(args[1])
+			unescaped, err := url.PathUnescape(args[2])
 			if err != nil {
 				return errors.Wrap(err, "unescape path")
 			}
@@ -10350,9 +14518,9 @@ func decodeReopenAccountMonthParams(args [3]string, argsEscaped bool, r *http.Re
 	}
 	// Decode path: booking_month.
 	if err := func() error {
-		param := args[2]
+		param := args[3]
 		if argsEscaped {
-			unescaped, err := url.PathUnescape(args[2])
+			unescaped, err := url.PathUnescape(args[3])
 			if err != nil {
 				return errors.Wrap(err, "unescape path")
 			}
@@ -10484,6 +14652,8 @@ func decodeReopenAccountMonthParams(args [3]string, argsEscaped bool, r *http.Re
 
 // ReverseTransactionParams is parameters of reverseTransaction operation.
 type ReverseTransactionParams struct {
+	// The Realm's ID.
+	RealmID uuid.UUID
 	// The Household's ID.
 	HouseholdID uuid.UUID
 	// The Transaction's ID.
@@ -10495,6 +14665,13 @@ type ReverseTransactionParams struct {
 }
 
 func unpackReverseTransactionParams(packed middleware.Parameters) (params ReverseTransactionParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "realm_id",
+			In:   "path",
+		}
+		params.RealmID = packed[key].(uuid.UUID)
+	}
 	{
 		key := middleware.ParameterKey{
 			Name: "household_id",
@@ -10521,13 +14698,58 @@ func unpackReverseTransactionParams(packed middleware.Parameters) (params Revers
 	return params
 }
 
-func decodeReverseTransactionParams(args [2]string, argsEscaped bool, r *http.Request) (params ReverseTransactionParams, _ error) {
+func decodeReverseTransactionParams(args [3]string, argsEscaped bool, r *http.Request) (params ReverseTransactionParams, _ error) {
 	h := uri.NewHeaderDecoder(r.Header)
-	// Decode path: household_id.
+	// Decode path: realm_id.
 	if err := func() error {
 		param := args[0]
 		if argsEscaped {
 			unescaped, err := url.PathUnescape(args[0])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "realm_id",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				val, err := d.DecodeValue()
+				if err != nil {
+					return err
+				}
+
+				c, err := conv.ToUUID(val)
+				if err != nil {
+					return err
+				}
+
+				params.RealmID = c
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "realm_id",
+			In:   "path",
+			Err:  err,
+		}
+	}
+	// Decode path: household_id.
+	if err := func() error {
+		param := args[1]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[1])
 			if err != nil {
 				return errors.Wrap(err, "unescape path")
 			}
@@ -10570,9 +14792,9 @@ func decodeReverseTransactionParams(args [2]string, argsEscaped bool, r *http.Re
 	}
 	// Decode path: transaction_id.
 	if err := func() error {
-		param := args[1]
+		param := args[2]
 		if argsEscaped {
-			unescaped, err := url.PathUnescape(args[1])
+			unescaped, err := url.PathUnescape(args[2])
 			if err != nil {
 				return errors.Wrap(err, "unescape path")
 			}
@@ -10682,8 +14904,130 @@ func decodeReverseTransactionParams(args [2]string, argsEscaped bool, r *http.Re
 	return params, nil
 }
 
+// RevokeAdmissionParams is parameters of revokeAdmission operation.
+type RevokeAdmissionParams struct {
+	// The Realm's ID.
+	RealmID uuid.UUID
+	// The User's ID.
+	UserID uuid.UUID
+}
+
+func unpackRevokeAdmissionParams(packed middleware.Parameters) (params RevokeAdmissionParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "realm_id",
+			In:   "path",
+		}
+		params.RealmID = packed[key].(uuid.UUID)
+	}
+	{
+		key := middleware.ParameterKey{
+			Name: "user_id",
+			In:   "path",
+		}
+		params.UserID = packed[key].(uuid.UUID)
+	}
+	return params
+}
+
+func decodeRevokeAdmissionParams(args [2]string, argsEscaped bool, r *http.Request) (params RevokeAdmissionParams, _ error) {
+	// Decode path: realm_id.
+	if err := func() error {
+		param := args[0]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[0])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "realm_id",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				val, err := d.DecodeValue()
+				if err != nil {
+					return err
+				}
+
+				c, err := conv.ToUUID(val)
+				if err != nil {
+					return err
+				}
+
+				params.RealmID = c
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "realm_id",
+			In:   "path",
+			Err:  err,
+		}
+	}
+	// Decode path: user_id.
+	if err := func() error {
+		param := args[1]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[1])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "user_id",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				val, err := d.DecodeValue()
+				if err != nil {
+					return err
+				}
+
+				c, err := conv.ToUUID(val)
+				if err != nil {
+					return err
+				}
+
+				params.UserID = c
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "user_id",
+			In:   "path",
+			Err:  err,
+		}
+	}
+	return params, nil
+}
+
 // RevokeInvitationParams is parameters of revokeInvitation operation.
 type RevokeInvitationParams struct {
+	// The Realm's ID.
+	RealmID uuid.UUID
 	// The Household's ID.
 	HouseholdID uuid.UUID
 	// The Invitation's ID.
@@ -10691,6 +15035,13 @@ type RevokeInvitationParams struct {
 }
 
 func unpackRevokeInvitationParams(packed middleware.Parameters) (params RevokeInvitationParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "realm_id",
+			In:   "path",
+		}
+		params.RealmID = packed[key].(uuid.UUID)
+	}
 	{
 		key := middleware.ParameterKey{
 			Name: "household_id",
@@ -10708,12 +15059,57 @@ func unpackRevokeInvitationParams(packed middleware.Parameters) (params RevokeIn
 	return params
 }
 
-func decodeRevokeInvitationParams(args [2]string, argsEscaped bool, r *http.Request) (params RevokeInvitationParams, _ error) {
-	// Decode path: household_id.
+func decodeRevokeInvitationParams(args [3]string, argsEscaped bool, r *http.Request) (params RevokeInvitationParams, _ error) {
+	// Decode path: realm_id.
 	if err := func() error {
 		param := args[0]
 		if argsEscaped {
 			unescaped, err := url.PathUnescape(args[0])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "realm_id",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				val, err := d.DecodeValue()
+				if err != nil {
+					return err
+				}
+
+				c, err := conv.ToUUID(val)
+				if err != nil {
+					return err
+				}
+
+				params.RealmID = c
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "realm_id",
+			In:   "path",
+			Err:  err,
+		}
+	}
+	// Decode path: household_id.
+	if err := func() error {
+		param := args[1]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[1])
 			if err != nil {
 				return errors.Wrap(err, "unescape path")
 			}
@@ -10750,6 +15146,126 @@ func decodeRevokeInvitationParams(args [2]string, argsEscaped bool, r *http.Requ
 	}(); err != nil {
 		return params, &ogenerrors.DecodeParamError{
 			Name: "household_id",
+			In:   "path",
+			Err:  err,
+		}
+	}
+	// Decode path: invitation_id.
+	if err := func() error {
+		param := args[2]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[2])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "invitation_id",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				val, err := d.DecodeValue()
+				if err != nil {
+					return err
+				}
+
+				c, err := conv.ToUUID(val)
+				if err != nil {
+					return err
+				}
+
+				params.InvitationID = c
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "invitation_id",
+			In:   "path",
+			Err:  err,
+		}
+	}
+	return params, nil
+}
+
+// RevokeRealmInvitationParams is parameters of revokeRealmInvitation operation.
+type RevokeRealmInvitationParams struct {
+	// The Realm's ID.
+	RealmID uuid.UUID
+	// The Invitation's ID.
+	InvitationID uuid.UUID
+}
+
+func unpackRevokeRealmInvitationParams(packed middleware.Parameters) (params RevokeRealmInvitationParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "realm_id",
+			In:   "path",
+		}
+		params.RealmID = packed[key].(uuid.UUID)
+	}
+	{
+		key := middleware.ParameterKey{
+			Name: "invitation_id",
+			In:   "path",
+		}
+		params.InvitationID = packed[key].(uuid.UUID)
+	}
+	return params
+}
+
+func decodeRevokeRealmInvitationParams(args [2]string, argsEscaped bool, r *http.Request) (params RevokeRealmInvitationParams, _ error) {
+	// Decode path: realm_id.
+	if err := func() error {
+		param := args[0]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[0])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "realm_id",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				val, err := d.DecodeValue()
+				if err != nil {
+					return err
+				}
+
+				c, err := conv.ToUUID(val)
+				if err != nil {
+					return err
+				}
+
+				params.RealmID = c
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "realm_id",
 			In:   "path",
 			Err:  err,
 		}
@@ -10804,6 +15320,8 @@ func decodeRevokeInvitationParams(args [2]string, argsEscaped bool, r *http.Requ
 
 // SaveCsvMappingParams is parameters of saveCsvMapping operation.
 type SaveCsvMappingParams struct {
+	// The Realm's ID.
+	RealmID uuid.UUID
 	// The Household's ID.
 	HouseholdID uuid.UUID
 	// The Account's ID.
@@ -10813,6 +15331,13 @@ type SaveCsvMappingParams struct {
 }
 
 func unpackSaveCsvMappingParams(packed middleware.Parameters) (params SaveCsvMappingParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "realm_id",
+			In:   "path",
+		}
+		params.RealmID = packed[key].(uuid.UUID)
+	}
 	{
 		key := middleware.ParameterKey{
 			Name: "household_id",
@@ -10837,12 +15362,57 @@ func unpackSaveCsvMappingParams(packed middleware.Parameters) (params SaveCsvMap
 	return params
 }
 
-func decodeSaveCsvMappingParams(args [3]string, argsEscaped bool, r *http.Request) (params SaveCsvMappingParams, _ error) {
-	// Decode path: household_id.
+func decodeSaveCsvMappingParams(args [4]string, argsEscaped bool, r *http.Request) (params SaveCsvMappingParams, _ error) {
+	// Decode path: realm_id.
 	if err := func() error {
 		param := args[0]
 		if argsEscaped {
 			unescaped, err := url.PathUnescape(args[0])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "realm_id",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				val, err := d.DecodeValue()
+				if err != nil {
+					return err
+				}
+
+				c, err := conv.ToUUID(val)
+				if err != nil {
+					return err
+				}
+
+				params.RealmID = c
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "realm_id",
+			In:   "path",
+			Err:  err,
+		}
+	}
+	// Decode path: household_id.
+	if err := func() error {
+		param := args[1]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[1])
 			if err != nil {
 				return errors.Wrap(err, "unescape path")
 			}
@@ -10885,9 +15455,9 @@ func decodeSaveCsvMappingParams(args [3]string, argsEscaped bool, r *http.Reques
 	}
 	// Decode path: account_id.
 	if err := func() error {
-		param := args[1]
+		param := args[2]
 		if argsEscaped {
-			unescaped, err := url.PathUnescape(args[1])
+			unescaped, err := url.PathUnescape(args[2])
 			if err != nil {
 				return errors.Wrap(err, "unescape path")
 			}
@@ -10930,9 +15500,9 @@ func decodeSaveCsvMappingParams(args [3]string, argsEscaped bool, r *http.Reques
 	}
 	// Decode path: connection_id.
 	if err := func() error {
-		param := args[2]
+		param := args[3]
 		if argsEscaped {
-			unescaped, err := url.PathUnescape(args[2])
+			unescaped, err := url.PathUnescape(args[3])
 			if err != nil {
 				return errors.Wrap(err, "unescape path")
 			}
@@ -10978,6 +15548,8 @@ func decodeSaveCsvMappingParams(args [3]string, argsEscaped bool, r *http.Reques
 
 // SetBudgetOverrideParams is parameters of setBudgetOverride operation.
 type SetBudgetOverrideParams struct {
+	// The Realm's ID.
+	RealmID uuid.UUID
 	// The Household's ID.
 	HouseholdID uuid.UUID
 	// The Category's ID.
@@ -10987,6 +15559,13 @@ type SetBudgetOverrideParams struct {
 }
 
 func unpackSetBudgetOverrideParams(packed middleware.Parameters) (params SetBudgetOverrideParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "realm_id",
+			In:   "path",
+		}
+		params.RealmID = packed[key].(uuid.UUID)
+	}
 	{
 		key := middleware.ParameterKey{
 			Name: "household_id",
@@ -11011,12 +15590,57 @@ func unpackSetBudgetOverrideParams(packed middleware.Parameters) (params SetBudg
 	return params
 }
 
-func decodeSetBudgetOverrideParams(args [3]string, argsEscaped bool, r *http.Request) (params SetBudgetOverrideParams, _ error) {
-	// Decode path: household_id.
+func decodeSetBudgetOverrideParams(args [4]string, argsEscaped bool, r *http.Request) (params SetBudgetOverrideParams, _ error) {
+	// Decode path: realm_id.
 	if err := func() error {
 		param := args[0]
 		if argsEscaped {
 			unescaped, err := url.PathUnescape(args[0])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "realm_id",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				val, err := d.DecodeValue()
+				if err != nil {
+					return err
+				}
+
+				c, err := conv.ToUUID(val)
+				if err != nil {
+					return err
+				}
+
+				params.RealmID = c
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "realm_id",
+			In:   "path",
+			Err:  err,
+		}
+	}
+	// Decode path: household_id.
+	if err := func() error {
+		param := args[1]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[1])
 			if err != nil {
 				return errors.Wrap(err, "unescape path")
 			}
@@ -11059,9 +15683,9 @@ func decodeSetBudgetOverrideParams(args [3]string, argsEscaped bool, r *http.Req
 	}
 	// Decode path: category_id.
 	if err := func() error {
-		param := args[1]
+		param := args[2]
 		if argsEscaped {
-			unescaped, err := url.PathUnescape(args[1])
+			unescaped, err := url.PathUnescape(args[2])
 			if err != nil {
 				return errors.Wrap(err, "unescape path")
 			}
@@ -11104,9 +15728,9 @@ func decodeSetBudgetOverrideParams(args [3]string, argsEscaped bool, r *http.Req
 	}
 	// Decode path: month.
 	if err := func() error {
-		param := args[2]
+		param := args[3]
 		if argsEscaped {
-			unescaped, err := url.PathUnescape(args[2])
+			unescaped, err := url.PathUnescape(args[3])
 			if err != nil {
 				return errors.Wrap(err, "unescape path")
 			}
@@ -11172,6 +15796,8 @@ func decodeSetBudgetOverrideParams(args [3]string, argsEscaped bool, r *http.Req
 
 // SkipOccurrenceParams is parameters of skipOccurrence operation.
 type SkipOccurrenceParams struct {
+	// The Realm's ID.
+	RealmID uuid.UUID
 	// The Household's ID.
 	HouseholdID uuid.UUID
 	// The Scheduled transaction's ID.
@@ -11185,6 +15811,13 @@ type SkipOccurrenceParams struct {
 }
 
 func unpackSkipOccurrenceParams(packed middleware.Parameters) (params SkipOccurrenceParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "realm_id",
+			In:   "path",
+		}
+		params.RealmID = packed[key].(uuid.UUID)
+	}
 	{
 		key := middleware.ParameterKey{
 			Name: "household_id",
@@ -11218,13 +15851,58 @@ func unpackSkipOccurrenceParams(packed middleware.Parameters) (params SkipOccurr
 	return params
 }
 
-func decodeSkipOccurrenceParams(args [3]string, argsEscaped bool, r *http.Request) (params SkipOccurrenceParams, _ error) {
+func decodeSkipOccurrenceParams(args [4]string, argsEscaped bool, r *http.Request) (params SkipOccurrenceParams, _ error) {
 	h := uri.NewHeaderDecoder(r.Header)
-	// Decode path: household_id.
+	// Decode path: realm_id.
 	if err := func() error {
 		param := args[0]
 		if argsEscaped {
 			unescaped, err := url.PathUnescape(args[0])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "realm_id",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				val, err := d.DecodeValue()
+				if err != nil {
+					return err
+				}
+
+				c, err := conv.ToUUID(val)
+				if err != nil {
+					return err
+				}
+
+				params.RealmID = c
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "realm_id",
+			In:   "path",
+			Err:  err,
+		}
+	}
+	// Decode path: household_id.
+	if err := func() error {
+		param := args[1]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[1])
 			if err != nil {
 				return errors.Wrap(err, "unescape path")
 			}
@@ -11267,9 +15945,9 @@ func decodeSkipOccurrenceParams(args [3]string, argsEscaped bool, r *http.Reques
 	}
 	// Decode path: scheduled_transaction_id.
 	if err := func() error {
-		param := args[1]
+		param := args[2]
 		if argsEscaped {
-			unescaped, err := url.PathUnescape(args[1])
+			unescaped, err := url.PathUnescape(args[2])
 			if err != nil {
 				return errors.Wrap(err, "unescape path")
 			}
@@ -11312,9 +15990,9 @@ func decodeSkipOccurrenceParams(args [3]string, argsEscaped bool, r *http.Reques
 	}
 	// Decode path: date.
 	if err := func() error {
-		param := args[2]
+		param := args[3]
 		if argsEscaped {
-			unescaped, err := url.PathUnescape(args[2])
+			unescaped, err := url.PathUnescape(args[3])
 			if err != nil {
 				return errors.Wrap(err, "unescape path")
 			}
@@ -11426,6 +16104,8 @@ func decodeSkipOccurrenceParams(args [3]string, argsEscaped bool, r *http.Reques
 
 // TestCsvMappingParams is parameters of testCsvMapping operation.
 type TestCsvMappingParams struct {
+	// The Realm's ID.
+	RealmID uuid.UUID
 	// The Household's ID.
 	HouseholdID uuid.UUID
 	// The Account's ID.
@@ -11437,6 +16117,13 @@ type TestCsvMappingParams struct {
 }
 
 func unpackTestCsvMappingParams(packed middleware.Parameters) (params TestCsvMappingParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "realm_id",
+			In:   "path",
+		}
+		params.RealmID = packed[key].(uuid.UUID)
+	}
 	{
 		key := middleware.ParameterKey{
 			Name: "household_id",
@@ -11463,13 +16150,58 @@ func unpackTestCsvMappingParams(packed middleware.Parameters) (params TestCsvMap
 	return params
 }
 
-func decodeTestCsvMappingParams(args [2]string, argsEscaped bool, r *http.Request) (params TestCsvMappingParams, _ error) {
+func decodeTestCsvMappingParams(args [3]string, argsEscaped bool, r *http.Request) (params TestCsvMappingParams, _ error) {
 	h := uri.NewHeaderDecoder(r.Header)
-	// Decode path: household_id.
+	// Decode path: realm_id.
 	if err := func() error {
 		param := args[0]
 		if argsEscaped {
 			unescaped, err := url.PathUnescape(args[0])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "realm_id",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				val, err := d.DecodeValue()
+				if err != nil {
+					return err
+				}
+
+				c, err := conv.ToUUID(val)
+				if err != nil {
+					return err
+				}
+
+				params.RealmID = c
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "realm_id",
+			In:   "path",
+			Err:  err,
+		}
+	}
+	// Decode path: household_id.
+	if err := func() error {
+		param := args[1]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[1])
 			if err != nil {
 				return errors.Wrap(err, "unescape path")
 			}
@@ -11512,9 +16244,9 @@ func decodeTestCsvMappingParams(args [2]string, argsEscaped bool, r *http.Reques
 	}
 	// Decode path: account_id.
 	if err := func() error {
-		param := args[1]
+		param := args[2]
 		if argsEscaped {
-			unescaped, err := url.PathUnescape(args[1])
+			unescaped, err := url.PathUnescape(args[2])
 			if err != nil {
 				return errors.Wrap(err, "unescape path")
 			}
@@ -11626,6 +16358,8 @@ func decodeTestCsvMappingParams(args [2]string, argsEscaped bool, r *http.Reques
 
 // UndoRuleApplicationParams is parameters of undoRuleApplication operation.
 type UndoRuleApplicationParams struct {
+	// The Realm's ID.
+	RealmID uuid.UUID
 	// The Household's ID.
 	HouseholdID uuid.UUID
 	// The Rule application's ID.
@@ -11637,6 +16371,13 @@ type UndoRuleApplicationParams struct {
 }
 
 func unpackUndoRuleApplicationParams(packed middleware.Parameters) (params UndoRuleApplicationParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "realm_id",
+			In:   "path",
+		}
+		params.RealmID = packed[key].(uuid.UUID)
+	}
 	{
 		key := middleware.ParameterKey{
 			Name: "household_id",
@@ -11663,13 +16404,58 @@ func unpackUndoRuleApplicationParams(packed middleware.Parameters) (params UndoR
 	return params
 }
 
-func decodeUndoRuleApplicationParams(args [2]string, argsEscaped bool, r *http.Request) (params UndoRuleApplicationParams, _ error) {
+func decodeUndoRuleApplicationParams(args [3]string, argsEscaped bool, r *http.Request) (params UndoRuleApplicationParams, _ error) {
 	h := uri.NewHeaderDecoder(r.Header)
-	// Decode path: household_id.
+	// Decode path: realm_id.
 	if err := func() error {
 		param := args[0]
 		if argsEscaped {
 			unescaped, err := url.PathUnescape(args[0])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "realm_id",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				val, err := d.DecodeValue()
+				if err != nil {
+					return err
+				}
+
+				c, err := conv.ToUUID(val)
+				if err != nil {
+					return err
+				}
+
+				params.RealmID = c
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "realm_id",
+			In:   "path",
+			Err:  err,
+		}
+	}
+	// Decode path: household_id.
+	if err := func() error {
+		param := args[1]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[1])
 			if err != nil {
 				return errors.Wrap(err, "unescape path")
 			}
@@ -11712,9 +16498,9 @@ func decodeUndoRuleApplicationParams(args [2]string, argsEscaped bool, r *http.R
 	}
 	// Decode path: rule_application_id.
 	if err := func() error {
-		param := args[1]
+		param := args[2]
 		if argsEscaped {
-			unescaped, err := url.PathUnescape(args[1])
+			unescaped, err := url.PathUnescape(args[2])
 			if err != nil {
 				return errors.Wrap(err, "unescape path")
 			}
@@ -11826,6 +16612,8 @@ func decodeUndoRuleApplicationParams(args [2]string, argsEscaped bool, r *http.R
 
 // UnmatchOccurrenceParams is parameters of unmatchOccurrence operation.
 type UnmatchOccurrenceParams struct {
+	// The Realm's ID.
+	RealmID uuid.UUID
 	// The Household's ID.
 	HouseholdID uuid.UUID
 	// The Scheduled transaction's ID.
@@ -11839,6 +16627,13 @@ type UnmatchOccurrenceParams struct {
 }
 
 func unpackUnmatchOccurrenceParams(packed middleware.Parameters) (params UnmatchOccurrenceParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "realm_id",
+			In:   "path",
+		}
+		params.RealmID = packed[key].(uuid.UUID)
+	}
 	{
 		key := middleware.ParameterKey{
 			Name: "household_id",
@@ -11872,13 +16667,58 @@ func unpackUnmatchOccurrenceParams(packed middleware.Parameters) (params Unmatch
 	return params
 }
 
-func decodeUnmatchOccurrenceParams(args [3]string, argsEscaped bool, r *http.Request) (params UnmatchOccurrenceParams, _ error) {
+func decodeUnmatchOccurrenceParams(args [4]string, argsEscaped bool, r *http.Request) (params UnmatchOccurrenceParams, _ error) {
 	h := uri.NewHeaderDecoder(r.Header)
-	// Decode path: household_id.
+	// Decode path: realm_id.
 	if err := func() error {
 		param := args[0]
 		if argsEscaped {
 			unescaped, err := url.PathUnescape(args[0])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "realm_id",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				val, err := d.DecodeValue()
+				if err != nil {
+					return err
+				}
+
+				c, err := conv.ToUUID(val)
+				if err != nil {
+					return err
+				}
+
+				params.RealmID = c
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "realm_id",
+			In:   "path",
+			Err:  err,
+		}
+	}
+	// Decode path: household_id.
+	if err := func() error {
+		param := args[1]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[1])
 			if err != nil {
 				return errors.Wrap(err, "unescape path")
 			}
@@ -11921,9 +16761,9 @@ func decodeUnmatchOccurrenceParams(args [3]string, argsEscaped bool, r *http.Req
 	}
 	// Decode path: scheduled_transaction_id.
 	if err := func() error {
-		param := args[1]
+		param := args[2]
 		if argsEscaped {
-			unescaped, err := url.PathUnescape(args[1])
+			unescaped, err := url.PathUnescape(args[2])
 			if err != nil {
 				return errors.Wrap(err, "unescape path")
 			}
@@ -11966,9 +16806,9 @@ func decodeUnmatchOccurrenceParams(args [3]string, argsEscaped bool, r *http.Req
 	}
 	// Decode path: date.
 	if err := func() error {
-		param := args[2]
+		param := args[3]
 		if argsEscaped {
-			unescaped, err := url.PathUnescape(args[2])
+			unescaped, err := url.PathUnescape(args[3])
 			if err != nil {
 				return errors.Wrap(err, "unescape path")
 			}
@@ -12080,6 +16920,8 @@ func decodeUnmatchOccurrenceParams(args [3]string, argsEscaped bool, r *http.Req
 
 // UnmatchTransferLegsParams is parameters of unmatchTransferLegs operation.
 type UnmatchTransferLegsParams struct {
+	// The Realm's ID.
+	RealmID uuid.UUID
 	// The Household's ID.
 	HouseholdID uuid.UUID
 	// The Match's ID.
@@ -12091,6 +16933,13 @@ type UnmatchTransferLegsParams struct {
 }
 
 func unpackUnmatchTransferLegsParams(packed middleware.Parameters) (params UnmatchTransferLegsParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "realm_id",
+			In:   "path",
+		}
+		params.RealmID = packed[key].(uuid.UUID)
+	}
 	{
 		key := middleware.ParameterKey{
 			Name: "household_id",
@@ -12117,13 +16966,58 @@ func unpackUnmatchTransferLegsParams(packed middleware.Parameters) (params Unmat
 	return params
 }
 
-func decodeUnmatchTransferLegsParams(args [2]string, argsEscaped bool, r *http.Request) (params UnmatchTransferLegsParams, _ error) {
+func decodeUnmatchTransferLegsParams(args [3]string, argsEscaped bool, r *http.Request) (params UnmatchTransferLegsParams, _ error) {
 	h := uri.NewHeaderDecoder(r.Header)
-	// Decode path: household_id.
+	// Decode path: realm_id.
 	if err := func() error {
 		param := args[0]
 		if argsEscaped {
 			unescaped, err := url.PathUnescape(args[0])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "realm_id",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				val, err := d.DecodeValue()
+				if err != nil {
+					return err
+				}
+
+				c, err := conv.ToUUID(val)
+				if err != nil {
+					return err
+				}
+
+				params.RealmID = c
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "realm_id",
+			In:   "path",
+			Err:  err,
+		}
+	}
+	// Decode path: household_id.
+	if err := func() error {
+		param := args[1]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[1])
 			if err != nil {
 				return errors.Wrap(err, "unescape path")
 			}
@@ -12166,9 +17060,9 @@ func decodeUnmatchTransferLegsParams(args [2]string, argsEscaped bool, r *http.R
 	}
 	// Decode path: match_id.
 	if err := func() error {
-		param := args[1]
+		param := args[2]
 		if argsEscaped {
-			unescaped, err := url.PathUnescape(args[1])
+			unescaped, err := url.PathUnescape(args[2])
 			if err != nil {
 				return errors.Wrap(err, "unescape path")
 			}
@@ -12280,6 +17174,8 @@ func decodeUnmatchTransferLegsParams(args [2]string, argsEscaped bool, r *http.R
 
 // UnskipOccurrenceParams is parameters of unskipOccurrence operation.
 type UnskipOccurrenceParams struct {
+	// The Realm's ID.
+	RealmID uuid.UUID
 	// The Household's ID.
 	HouseholdID uuid.UUID
 	// The Scheduled transaction's ID.
@@ -12293,6 +17189,13 @@ type UnskipOccurrenceParams struct {
 }
 
 func unpackUnskipOccurrenceParams(packed middleware.Parameters) (params UnskipOccurrenceParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "realm_id",
+			In:   "path",
+		}
+		params.RealmID = packed[key].(uuid.UUID)
+	}
 	{
 		key := middleware.ParameterKey{
 			Name: "household_id",
@@ -12326,13 +17229,58 @@ func unpackUnskipOccurrenceParams(packed middleware.Parameters) (params UnskipOc
 	return params
 }
 
-func decodeUnskipOccurrenceParams(args [3]string, argsEscaped bool, r *http.Request) (params UnskipOccurrenceParams, _ error) {
+func decodeUnskipOccurrenceParams(args [4]string, argsEscaped bool, r *http.Request) (params UnskipOccurrenceParams, _ error) {
 	h := uri.NewHeaderDecoder(r.Header)
-	// Decode path: household_id.
+	// Decode path: realm_id.
 	if err := func() error {
 		param := args[0]
 		if argsEscaped {
 			unescaped, err := url.PathUnescape(args[0])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "realm_id",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				val, err := d.DecodeValue()
+				if err != nil {
+					return err
+				}
+
+				c, err := conv.ToUUID(val)
+				if err != nil {
+					return err
+				}
+
+				params.RealmID = c
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "realm_id",
+			In:   "path",
+			Err:  err,
+		}
+	}
+	// Decode path: household_id.
+	if err := func() error {
+		param := args[1]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[1])
 			if err != nil {
 				return errors.Wrap(err, "unescape path")
 			}
@@ -12375,9 +17323,9 @@ func decodeUnskipOccurrenceParams(args [3]string, argsEscaped bool, r *http.Requ
 	}
 	// Decode path: scheduled_transaction_id.
 	if err := func() error {
-		param := args[1]
+		param := args[2]
 		if argsEscaped {
-			unescaped, err := url.PathUnescape(args[1])
+			unescaped, err := url.PathUnescape(args[2])
 			if err != nil {
 				return errors.Wrap(err, "unescape path")
 			}
@@ -12420,9 +17368,9 @@ func decodeUnskipOccurrenceParams(args [3]string, argsEscaped bool, r *http.Requ
 	}
 	// Decode path: date.
 	if err := func() error {
-		param := args[2]
+		param := args[3]
 		if argsEscaped {
-			unescaped, err := url.PathUnescape(args[2])
+			unescaped, err := url.PathUnescape(args[3])
 			if err != nil {
 				return errors.Wrap(err, "unescape path")
 			}
@@ -12534,6 +17482,8 @@ func decodeUnskipOccurrenceParams(args [3]string, argsEscaped bool, r *http.Requ
 
 // UpdateScheduledTransactionParams is parameters of updateScheduledTransaction operation.
 type UpdateScheduledTransactionParams struct {
+	// The Realm's ID.
+	RealmID uuid.UUID
 	// The Household's ID.
 	HouseholdID uuid.UUID
 	// The Scheduled transaction's ID.
@@ -12545,6 +17495,13 @@ type UpdateScheduledTransactionParams struct {
 }
 
 func unpackUpdateScheduledTransactionParams(packed middleware.Parameters) (params UpdateScheduledTransactionParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "realm_id",
+			In:   "path",
+		}
+		params.RealmID = packed[key].(uuid.UUID)
+	}
 	{
 		key := middleware.ParameterKey{
 			Name: "household_id",
@@ -12571,13 +17528,58 @@ func unpackUpdateScheduledTransactionParams(packed middleware.Parameters) (param
 	return params
 }
 
-func decodeUpdateScheduledTransactionParams(args [2]string, argsEscaped bool, r *http.Request) (params UpdateScheduledTransactionParams, _ error) {
+func decodeUpdateScheduledTransactionParams(args [3]string, argsEscaped bool, r *http.Request) (params UpdateScheduledTransactionParams, _ error) {
 	h := uri.NewHeaderDecoder(r.Header)
-	// Decode path: household_id.
+	// Decode path: realm_id.
 	if err := func() error {
 		param := args[0]
 		if argsEscaped {
 			unescaped, err := url.PathUnescape(args[0])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "realm_id",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				val, err := d.DecodeValue()
+				if err != nil {
+					return err
+				}
+
+				c, err := conv.ToUUID(val)
+				if err != nil {
+					return err
+				}
+
+				params.RealmID = c
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "realm_id",
+			In:   "path",
+			Err:  err,
+		}
+	}
+	// Decode path: household_id.
+	if err := func() error {
+		param := args[1]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[1])
 			if err != nil {
 				return errors.Wrap(err, "unescape path")
 			}
@@ -12620,9 +17622,9 @@ func decodeUpdateScheduledTransactionParams(args [2]string, argsEscaped bool, r 
 	}
 	// Decode path: scheduled_transaction_id.
 	if err := func() error {
-		param := args[1]
+		param := args[2]
 		if argsEscaped {
-			unescaped, err := url.PathUnescape(args[1])
+			unescaped, err := url.PathUnescape(args[2])
 			if err != nil {
 				return errors.Wrap(err, "unescape path")
 			}
@@ -12734,6 +17736,8 @@ func decodeUpdateScheduledTransactionParams(args [2]string, argsEscaped bool, r 
 
 // UploadStatementImportParams is parameters of uploadStatementImport operation.
 type UploadStatementImportParams struct {
+	// The Realm's ID.
+	RealmID uuid.UUID
 	// The Household's ID.
 	HouseholdID uuid.UUID
 	// The Connection's ID.
@@ -12745,6 +17749,13 @@ type UploadStatementImportParams struct {
 }
 
 func unpackUploadStatementImportParams(packed middleware.Parameters) (params UploadStatementImportParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "realm_id",
+			In:   "path",
+		}
+		params.RealmID = packed[key].(uuid.UUID)
+	}
 	{
 		key := middleware.ParameterKey{
 			Name: "household_id",
@@ -12771,13 +17782,58 @@ func unpackUploadStatementImportParams(packed middleware.Parameters) (params Upl
 	return params
 }
 
-func decodeUploadStatementImportParams(args [2]string, argsEscaped bool, r *http.Request) (params UploadStatementImportParams, _ error) {
+func decodeUploadStatementImportParams(args [3]string, argsEscaped bool, r *http.Request) (params UploadStatementImportParams, _ error) {
 	h := uri.NewHeaderDecoder(r.Header)
-	// Decode path: household_id.
+	// Decode path: realm_id.
 	if err := func() error {
 		param := args[0]
 		if argsEscaped {
 			unescaped, err := url.PathUnescape(args[0])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "realm_id",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				val, err := d.DecodeValue()
+				if err != nil {
+					return err
+				}
+
+				c, err := conv.ToUUID(val)
+				if err != nil {
+					return err
+				}
+
+				params.RealmID = c
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "realm_id",
+			In:   "path",
+			Err:  err,
+		}
+	}
+	// Decode path: household_id.
+	if err := func() error {
+		param := args[1]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[1])
 			if err != nil {
 				return errors.Wrap(err, "unescape path")
 			}
@@ -12820,9 +17876,9 @@ func decodeUploadStatementImportParams(args [2]string, argsEscaped bool, r *http
 	}
 	// Decode path: connection_id.
 	if err := func() error {
-		param := args[1]
+		param := args[2]
 		if argsEscaped {
-			unescaped, err := url.PathUnescape(args[1])
+			unescaped, err := url.PathUnescape(args[2])
 			if err != nil {
 				return errors.Wrap(err, "unescape path")
 			}
@@ -12934,6 +17990,8 @@ func decodeUploadStatementImportParams(args [2]string, argsEscaped bool, r *http
 
 // VoidStatementImportParams is parameters of voidStatementImport operation.
 type VoidStatementImportParams struct {
+	// The Realm's ID.
+	RealmID uuid.UUID
 	// The Household's ID.
 	HouseholdID uuid.UUID
 	// The Connection's ID.
@@ -12947,6 +18005,13 @@ type VoidStatementImportParams struct {
 }
 
 func unpackVoidStatementImportParams(packed middleware.Parameters) (params VoidStatementImportParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "realm_id",
+			In:   "path",
+		}
+		params.RealmID = packed[key].(uuid.UUID)
+	}
 	{
 		key := middleware.ParameterKey{
 			Name: "household_id",
@@ -12980,13 +18045,58 @@ func unpackVoidStatementImportParams(packed middleware.Parameters) (params VoidS
 	return params
 }
 
-func decodeVoidStatementImportParams(args [3]string, argsEscaped bool, r *http.Request) (params VoidStatementImportParams, _ error) {
+func decodeVoidStatementImportParams(args [4]string, argsEscaped bool, r *http.Request) (params VoidStatementImportParams, _ error) {
 	h := uri.NewHeaderDecoder(r.Header)
-	// Decode path: household_id.
+	// Decode path: realm_id.
 	if err := func() error {
 		param := args[0]
 		if argsEscaped {
 			unescaped, err := url.PathUnescape(args[0])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "realm_id",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				val, err := d.DecodeValue()
+				if err != nil {
+					return err
+				}
+
+				c, err := conv.ToUUID(val)
+				if err != nil {
+					return err
+				}
+
+				params.RealmID = c
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "realm_id",
+			In:   "path",
+			Err:  err,
+		}
+	}
+	// Decode path: household_id.
+	if err := func() error {
+		param := args[1]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[1])
 			if err != nil {
 				return errors.Wrap(err, "unescape path")
 			}
@@ -13029,9 +18139,9 @@ func decodeVoidStatementImportParams(args [3]string, argsEscaped bool, r *http.R
 	}
 	// Decode path: connection_id.
 	if err := func() error {
-		param := args[1]
+		param := args[2]
 		if argsEscaped {
-			unescaped, err := url.PathUnescape(args[1])
+			unescaped, err := url.PathUnescape(args[2])
 			if err != nil {
 				return errors.Wrap(err, "unescape path")
 			}
@@ -13074,9 +18184,9 @@ func decodeVoidStatementImportParams(args [3]string, argsEscaped bool, r *http.R
 	}
 	// Decode path: statement_import_id.
 	if err := func() error {
-		param := args[2]
+		param := args[3]
 		if argsEscaped {
-			unescaped, err := url.PathUnescape(args[2])
+			unescaped, err := url.PathUnescape(args[3])
 			if err != nil {
 				return errors.Wrap(err, "unescape path")
 			}

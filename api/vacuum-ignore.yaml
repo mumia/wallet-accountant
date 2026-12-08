@@ -22,3 +22,16 @@ should-declare-enum-values-using-upper-snake-case-format:
   - "$.components.schemas.CsvMapping.properties.thousands_separator['x-extensible-enum'][2]"
   - "$.components.schemas.CsvMapping.properties.thousands_separator['x-extensible-enum'][3]"
   - "$.components.schemas.CsvMapping.properties.thousands_separator['x-extensible-enum'][4]"
+
+# Every Household path is under its Realm, /realms/{realm_id} (ADR-0030), so
+# the deepest Household paths, at most three levels below the Household,
+# gain a fourth level [147]. The Realm in the path is the decision; these
+# paths stay as deep as they were under /households.
+should-limit-number-of-sub-resource-levels:
+  - "$.paths['/realms/{realm_id}/households/{household_id}/accounts/{account_id}/connections/{connection_id}/csv-mapping']"
+  - "$.paths['/realms/{realm_id}/households/{household_id}/accounts/{account_id}/months/{booking_month}/close']"
+  - "$.paths['/realms/{realm_id}/households/{household_id}/accounts/{account_id}/months/{booking_month}/reopen']"
+  - "$.paths['/realms/{realm_id}/households/{household_id}/connections/{connection_id}/statement-imports/previews']"
+  - "$.paths['/realms/{realm_id}/households/{household_id}/connections/{connection_id}/statement-imports/{statement_import_id}/void']"
+  - "$.paths['/realms/{realm_id}/households/{household_id}/scheduled-transactions/{scheduled_transaction_id}/occurrences/{date}/match']"
+  - "$.paths['/realms/{realm_id}/households/{household_id}/scheduled-transactions/{scheduled_transaction_id}/occurrences/{date}/skip']"

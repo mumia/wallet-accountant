@@ -31,9 +31,18 @@ import (
 	"github.com/mumia/wallet-accountant/internal/platform/config"
 	"github.com/mumia/wallet-accountant/internal/platform/database/databasetest"
 	"github.com/mumia/wallet-accountant/internal/platform/forwarding"
+	"github.com/mumia/wallet-accountant/internal/platform/httpapi"
 	"github.com/mumia/wallet-accountant/internal/platform/telemetry"
 	"github.com/mumia/wallet-accountant/internal/wiring"
 )
+
+// RealmID is the Realm the tests put in every path under /realms/{realm_id}.
+// Those operations ignore it until Realms exist (ticket 02 of
+// .scratch/realms).
+const RealmID = httpapi.PlaceholderRealmID
+
+// RealmPath is RealmID's path, under which its Households are.
+const RealmPath = "/api/realms/" + RealmID
 
 // App is a running application.
 type App struct {

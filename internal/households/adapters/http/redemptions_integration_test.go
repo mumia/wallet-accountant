@@ -12,10 +12,12 @@ import (
 	"github.com/mumia/wallet-accountant/internal/apitest"
 )
 
+// join redeems an Invitation as a User: createRedemption, which keeps
+// createMembership's behaviour for Invitations to a Household.
 func join(app *apitest.App, t *testing.T, token, code string) *apitest.Response {
 	t.Helper()
 
-	return app.Post(t, "/api/memberships", token, map[string]string{"invitation_code": code})
+	return app.Post(t, "/api/redemptions", token, map[string]string{"invitation_code": code})
 }
 
 func TestAUserWithAHouseholdJoinsASecondOne(t *testing.T) {
@@ -29,21 +31,21 @@ func TestAUserWithAHouseholdJoinsASecondOne(t *testing.T) {
 	var account struct {
 		AccountID string `json:"account_id"`
 	}
-	app.Post(t, "/api/households/"+home.HouseholdID+"/accounts", alice, map[string]string{
+	app.Post(t, apitest.RealmPath+"/households/"+home.HouseholdID+"/accounts", alice, map[string]string{
 		"name": "Main", "kind": "BANK_ACCOUNT", "currency": "EUR", "start_date": "2026-01-01",
 	}).AssertJSON(t, http.StatusCreated, &account)
 
 	issued := issueInvitation(t, app, alice, home.HouseholdID)
 
-	var joined household
+	var joined redemption
 	join(app, t, bob, issued.Code).AssertJSON(t, http.StatusCreated, &joined)
 
-	if joined != home {
-		t.Errorf("joined = %+v, want %+v", joined, home)
+	if joined.Realm.ID != apitest.RealmID || joined.Household == nil || *joined.Household != home {
+		t.Errorf("joined = %+v, want the placeholder Realm and %+v", joined, home)
 	}
 
 	var list householdList
-	app.Get(t, "/api/households", bob).AssertJSON(t, http.StatusOK, &list)
+	app.Get(t, apitest.RealmPath+"/households", bob).AssertJSON(t, http.StatusOK, &list)
 
 	if len(list.Items) != 2 || list.Items[0] != home || list.Items[1] != bobs {
 		t.Errorf("bob's Households = %+v, want %+v then %+v", list.Items, home, bobs)
@@ -54,7 +56,7 @@ func TestAUserWithAHouseholdJoinsASecondOne(t *testing.T) {
 			AccountID string `json:"account_id"`
 		} `json:"items"`
 	}
-	app.Get(t, "/api/households/"+home.HouseholdID+"/accounts", bob).AssertJSON(t, http.StatusOK, &accounts)
+	app.Get(t, apitest.RealmPath+"/households/"+home.HouseholdID+"/accounts", bob).AssertJSON(t, http.StatusOK, &accounts)
 
 	if len(accounts.Items) != 1 || accounts.Items[0].AccountID != account.AccountID {
 		t.Errorf("bob sees Accounts %+v, want alice's %s", accounts.Items, account.AccountID)
@@ -80,10 +82,10 @@ func TestJoiningAHouseholdYouBelongToLeavesTheCodeUnused(t *testing.T) {
 		t.Fatalf("open Invitations after the refusal: %+v, want %s still open", list.Items, issued.InvitationID)
 	}
 
-	var joined household
+	var joined redemption
 	join(app, t, bob, issued.Code).AssertJSON(t, http.StatusCreated, &joined)
 
-	if joined != home {
+	if joined.Household == nil || *joined.Household != home {
 		t.Errorf("bob joined %+v, want %+v", joined, home)
 	}
 }
@@ -107,7 +109,7 @@ func TestEveryInvalidCodeGetsTheSameProblem(t *testing.T) {
 	}
 
 	redeemed := issueInvitation(t, app, alice, home.HouseholdID)
-	join(app, t, bob, redeemed.Code).AssertJSON(t, http.StatusCreated, &household{})
+	join(app, t, bob, redeemed.Code).AssertJSON(t, http.StatusCreated, &redemption{})
 
 	expired := issueInvitation(t, app, alice, home.HouseholdID)
 
@@ -134,7 +136,7 @@ func TestEveryInvalidCodeGetsTheSameProblem(t *testing.T) {
 	}
 
 	var list householdList
-	app.Get(t, "/api/households", carol).AssertJSON(t, http.StatusOK, &list)
+	app.Get(t, apitest.RealmPath+"/households", carol).AssertJSON(t, http.StatusOK, &list)
 
 	if len(list.Items) != 0 {
 		t.Errorf("carol's Households = %+v, want none", list.Items)
@@ -154,7 +156,7 @@ func TestAMemberWithAnInvalidCodeForTheirHouseholdGetsTheSameProblem(t *testing.
 	home := createHousehold(t, app, alice, "Home")
 
 	redeemed := issueInvitation(t, app, alice, home.HouseholdID)
-	join(app, t, bob, redeemed.Code).AssertJSON(t, http.StatusCreated, &household{})
+	join(app, t, bob, redeemed.Code).AssertJSON(t, http.StatusCreated, &redemption{})
 
 	expired := issueInvitation(t, app, alice, home.HouseholdID)
 
@@ -222,7 +224,7 @@ func TestConcurrentRedemptionsOfOneCodeSucceedOnce(t *testing.T) {
 
 	for _, token := range tokens {
 		var list householdList
-		app.Get(t, "/api/households", token).AssertJSON(t, http.StatusOK, &list)
+		app.Get(t, apitest.RealmPath+"/households", token).AssertJSON(t, http.StatusOK, &list)
 		joined += len(list.Items)
 	}
 

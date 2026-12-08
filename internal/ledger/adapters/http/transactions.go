@@ -165,7 +165,7 @@ func (h *TransactionHandler) MatchTransferLegs(ctx context.Context, req *oas.Tra
 	}
 
 	return &oas.MatchHeaders{
-		Location: fmt.Sprintf("/households/%s/matches/%s", params.HouseholdID, m.ID),
+		Location: fmt.Sprintf("/realms/%s/households/%s/matches/%s", params.RealmID, params.HouseholdID, m.ID),
 		Response: *matchBody(m),
 	}, nil
 }

@@ -146,15 +146,20 @@ func (u *Users) Rename(ctx context.Context, id authn.Identity, displayName strin
 // A code to a Household registers the User with role user, then joins the
 // Household in the same transaction: the instance-level User events come
 // first, then the Household's, and any refusal rolls the registration back.
-func (u *Users) Register(ctx context.Context, id authn.Identity, code, displayName string) (User, error) {
+// It returns the User and the Household joined, which has no ID for any
+// other code.
+func (u *Users) Register(ctx context.Context, id authn.Identity, code, displayName string) (User, Household, error) {
 	userID, err := uuid.NewV7()
 	if err != nil {
-		return User{}, fmt.Errorf("user id: %w", err)
+		return User{}, Household{}, fmt.Errorf("user id: %w", err)
 	}
 
 	hash := domain.HashCode(code)
 
-	var user User
+	var (
+		user   User
+		joined Household
+	)
 
 	err = u.store.InTx(ctx, eventstore.Scope{ActorID: userID}, func(ctx context.Context, tx *eventstore.Tx) error {
 		if _, registered, err := u.lookups.UserByIdentity(ctx, tx, id); err != nil {
@@ -197,7 +202,7 @@ func (u *Users) Register(ctx context.Context, id authn.Identity, code, displayNa
 		}
 
 		if joining {
-			if _, err := u.join(ctx, tx, userID, hash, found); err != nil {
+			if joined, err = u.join(ctx, tx, userID, hash, found); err != nil {
 				return err
 			}
 		}
@@ -211,10 +216,10 @@ func (u *Users) Register(ctx context.Context, id authn.Identity, code, displayNa
 		return nil
 	})
 	if err != nil {
-		return User{}, fmt.Errorf("register: %w", err)
+		return User{}, Household{}, fmt.Errorf("register: %w", err)
 	}
 
-	return user, nil
+	return user, joined, nil
 }
 
 // IssueBootstrapInvitation issues the bootstrap Invitation, which grants

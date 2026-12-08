@@ -17,7 +17,7 @@ const matchRemovedType = "io.walletaccountant.ledger.match.removed.v1"
 func (f acceptFixture) unmatch(t *testing.T, matchID string) *apitest.Response {
 	t.Helper()
 
-	return f.app.Do(t, http.MethodDelete, "/api/households/"+f.household+"/matches/"+matchID, f.token, nil)
+	return f.app.Do(t, http.MethodDelete, apitest.RealmPath+"/households/"+f.household+"/matches/"+matchID, f.token, nil)
 }
 
 // unmatched Unmatches the Match, expecting 204.
@@ -259,7 +259,7 @@ func TestUnmatchingAMatchThatIsntThere(t *testing.T) {
 		"an unknown Match":    func() *apitest.Response { return f.unmatch(t, "0193b3a0-0000-7000-8000-000000000000") },
 		"another Household's": func() *apitest.Response { return f.unmatch(t, bobsMatch) },
 		"a Household not the caller's": func() *apitest.Response {
-			return bob.app.Do(t, http.MethodDelete, "/api/households/"+f.household+"/matches/"+bank.MatchID,
+			return bob.app.Do(t, http.MethodDelete, apitest.RealmPath+"/households/"+f.household+"/matches/"+bank.MatchID,
 				bob.token, nil)
 		},
 		"one already Unmatched":    func() *apitest.Response { return f.unmatch(t, bank.MatchID) },
@@ -285,7 +285,7 @@ func TestUnmatchingLeavesAnOccurrenceMatched(t *testing.T) {
 	bank, card := twoByTwo(t, newAcceptFixture(t, app, "alice"))
 	out := bank.accepted(t, "Out one", bank.pair(card, "In one"))
 	in := card.legsOf(t, card.account, "")[0]
-	base := "/api/households/" + bank.household
+	base := apitest.RealmPath + "/households/" + bank.household
 
 	var st struct {
 		ID string `json:"scheduled_transaction_id"`

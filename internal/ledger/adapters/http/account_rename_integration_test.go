@@ -18,7 +18,7 @@ func TestRenamingAnAccount(t *testing.T) {
 	created := addAccount(t, app, token, household, map[string]string{
 		"name": "Main", "kind": "CREDIT_CARD", "currency": "USD", "start_date": "2026-02-01",
 	})
-	path := "/api/households/" + household + "/accounts/" + created.AccountID
+	path := apitest.RealmPath + "/households/" + household + "/accounts/" + created.AccountID
 
 	var renamed account
 	app.Patch(t, path, token, map[string]any{"name": "  Travel card "}).AssertJSON(t, http.StatusOK, &renamed)
@@ -31,7 +31,7 @@ func TestRenamingAnAccount(t *testing.T) {
 	}
 
 	var got accountList
-	app.Get(t, "/api/households/"+household+"/accounts", token).AssertJSON(t, http.StatusOK, &got)
+	app.Get(t, apitest.RealmPath+"/households/"+household+"/accounts", token).AssertJSON(t, http.StatusOK, &got)
 
 	if len(got.Items) != 1 || got.Items[0] != want {
 		t.Errorf("GET accounts = %+v, want %+v", got.Items, want)
@@ -72,7 +72,7 @@ func TestRenamingAnAccountIsRefused(t *testing.T) {
 	created := addAccount(t, app, token, household, map[string]string{
 		"name": "Main", "kind": "BANK_ACCOUNT", "currency": "EUR", "start_date": "2026-01-01",
 	})
-	path := "/api/households/" + household + "/accounts/" + created.AccountID
+	path := apitest.RealmPath + "/households/" + household + "/accounts/" + created.AccountID
 
 	t.Run("a name of only spaces", func(t *testing.T) {
 		p := app.Patch(t, path, token, map[string]any{"name": "   "}).
@@ -96,7 +96,7 @@ func TestRenamingAnAccountIsRefused(t *testing.T) {
 	}
 
 	t.Run("an unknown Account", func(t *testing.T) {
-		app.Patch(t, "/api/households/"+household+"/accounts/"+household, token, map[string]any{"name": "Elsewhere"}).
+		app.Patch(t, apitest.RealmPath+"/households/"+household+"/accounts/"+household, token, map[string]any{"name": "Elsewhere"}).
 			AssertProblem(t, http.StatusNotFound, "about:blank")
 	})
 
@@ -105,7 +105,7 @@ func TestRenamingAnAccountIsRefused(t *testing.T) {
 		bobs := newHousehold(t, app, bob)
 
 		app.Patch(t, path, bob, map[string]any{"name": "Mine"}).AssertProblem(t, http.StatusNotFound, "about:blank")
-		app.Patch(t, "/api/households/"+bobs+"/accounts/"+created.AccountID, bob, map[string]any{"name": "Mine"}).
+		app.Patch(t, apitest.RealmPath+"/households/"+bobs+"/accounts/"+created.AccountID, bob, map[string]any{"name": "Mine"}).
 			AssertProblem(t, http.StatusNotFound, "about:blank")
 	})
 

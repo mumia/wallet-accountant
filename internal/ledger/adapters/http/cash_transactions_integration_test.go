@@ -35,14 +35,14 @@ func recordCash(t *testing.T, app *apitest.App, token, household, account string
 ) *apitest.Response {
 	t.Helper()
 
-	return app.Post(t, "/api/households/"+household+"/accounts/"+account+"/transactions", token, body)
+	return app.Post(t, apitest.RealmPath+"/households/"+household+"/accounts/"+account+"/transactions", token, body)
 }
 
 func walletBalance(t *testing.T, app *apitest.App, token, household, accountID string) string {
 	t.Helper()
 
 	var got account
-	app.Get(t, "/api/households/"+household+"/accounts/"+accountID, token).AssertJSON(t, http.StatusOK, &got)
+	app.Get(t, apitest.RealmPath+"/households/"+household+"/accounts/"+accountID, token).AssertJSON(t, http.StatusOK, &got)
 
 	if got.Balance == nil {
 		t.Fatalf("account = %+v, want a balance", got)
@@ -93,7 +93,7 @@ func TestRecordingCashTransactions(t *testing.T) {
 
 	// Categorise it later, then close January.
 	var categorised transaction
-	patch := app.Patch(t, "/api/households/"+household+"/transactions/"+coffee.TransactionID, token,
+	patch := app.Patch(t, apitest.RealmPath+"/households/"+household+"/transactions/"+coffee.TransactionID, token,
 		map[string]any{"category_id": food.CategoryID})
 	patch.AssertJSON(t, http.StatusOK, &categorised)
 
@@ -101,7 +101,7 @@ func TestRecordingCashTransactions(t *testing.T) {
 		t.Errorf("categorised = %+v, want Food", categorised)
 	}
 
-	app.Post(t, "/api/households/"+household+"/accounts/"+wallet.AccountID+"/months/2026-01/close", token,
+	app.Post(t, apitest.RealmPath+"/households/"+household+"/accounts/"+wallet.AccountID+"/months/2026-01/close", token,
 		map[string]any{"statement_balance": eur("37.50"), "counted_on": "2026-02-01"}).
 		AssertJSON(t, http.StatusOK, &map[string]any{})
 
@@ -124,12 +124,12 @@ func TestRecordingCashTransactions(t *testing.T) {
 		t.Errorf("month-closed = %+v, want January of the wallet", closed)
 	}
 
-	app.Post(t, "/api/households/"+household+"/transactions/"+coffee.TransactionID+"/reverse", token, nil).
+	app.Post(t, apitest.RealmPath+"/households/"+household+"/transactions/"+coffee.TransactionID+"/reverse", token, nil).
 		AssertProblem(t, http.StatusConflict, "/problems/month-closed")
 
 	// A Transaction in a month after the Open month (February) reverses.
 	var reversal transaction
-	app.Post(t, "/api/households/"+household+"/transactions/"+groceries.TransactionID+"/reverse", token, nil).
+	app.Post(t, apitest.RealmPath+"/households/"+household+"/transactions/"+groceries.TransactionID+"/reverse", token, nil).
 		AssertJSON(t, http.StatusCreated, &reversal)
 
 	if reversal.ReversalOfTransactionID != groceries.TransactionID || reversal.Amount.Amount != "10.00" ||

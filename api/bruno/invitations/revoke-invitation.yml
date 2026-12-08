@@ -1,11 +1,15 @@
 info:
   name: Revoke an Invitation
   type: http
-  seq: 3
+  seq: 6
 http:
   method: DELETE
-  url: '{{baseUrl}}/households/:household_id/invitations/:invitation_id'
+  url: '{{baseUrl}}/realms/:realm_id/households/:household_id/invitations/:invitation_id'
   params:
+    - name: realm_id
+      value: '{{realm_id}}'
+      type: path
+      description: The Realm's ID
     - name: household_id
       value: '{{household_id}}'
       type: path

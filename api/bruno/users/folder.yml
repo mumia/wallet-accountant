@@ -5,5 +5,5 @@ info:
 request:
   auth: inherit
 docs:
-  content: The signed-in identity and its registration
+  content: The signed-in identity, and redeeming Invitations to become a User or as one (ADR-0017, ADR-0030)
   type: text/markdown

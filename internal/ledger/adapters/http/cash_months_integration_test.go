@@ -32,7 +32,7 @@ func closeByCount(t *testing.T, app *apitest.App, token, household, account, mon
 ) *apitest.Response {
 	t.Helper()
 
-	return app.Post(t, "/api/households/"+household+"/accounts/"+account+"/months/"+month+"/close", token, body)
+	return app.Post(t, apitest.RealmPath+"/households/"+household+"/accounts/"+account+"/months/"+month+"/close", token, body)
 }
 
 // A cash month closes by a count taken after it ends. A short count is
@@ -92,7 +92,7 @@ func TestClosingACashMonthByACount(t *testing.T) {
 	}
 
 	var got cashMonth
-	app.Get(t, "/api/households/"+household+"/accounts/"+wallet.AccountID+"/months/2026-01", token).
+	app.Get(t, apitest.RealmPath+"/households/"+household+"/accounts/"+wallet.AccountID+"/months/2026-01", token).
 		AssertJSON(t, http.StatusOK, &got)
 
 	if got.CountedOn != "2026-02-03" || got.StatementBalance == nil || got.StatementBalance.Amount != "35.00" ||
@@ -102,7 +102,7 @@ func TestClosingACashMonthByACount(t *testing.T) {
 
 	// February has Transactions, yet January reopens, and they stay.
 	var reopened cashMonth
-	app.Post(t, "/api/households/"+household+"/accounts/"+wallet.AccountID+"/months/2026-01/reopen", token, nil).
+	app.Post(t, apitest.RealmPath+"/households/"+household+"/accounts/"+wallet.AccountID+"/months/2026-01/reopen", token, nil).
 		AssertJSON(t, http.StatusOK, &reopened)
 
 	if reopened.State != "OPEN" || reopened.StatementBalance != nil || reopened.CountedOn != "" {
@@ -166,7 +166,7 @@ func TestClosingACashMonthIsRefused(t *testing.T) {
 	}
 
 	var january cashMonth
-	app.Get(t, "/api/households/"+household+"/accounts/"+wallet.AccountID+"/months/2026-01", token).
+	app.Get(t, apitest.RealmPath+"/households/"+household+"/accounts/"+wallet.AccountID+"/months/2026-01", token).
 		AssertJSON(t, http.StatusOK, &january)
 
 	if january.State != "OPEN" {

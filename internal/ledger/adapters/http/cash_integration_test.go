@@ -33,7 +33,7 @@ func addWallet(t *testing.T, app *apitest.App, token, household, count string) a
 	t.Helper()
 
 	var created account
-	app.Post(t, "/api/households/"+household+"/accounts", token, map[string]any{
+	app.Post(t, apitest.RealmPath+"/households/"+household+"/accounts", token, map[string]any{
 		"name": "Wallet", "kind": "CASH", "currency": "EUR", "start_date": "2026-01-01",
 		"opening_count": eur(count), "opening_count_confirmation": eur(count),
 	}).AssertJSON(t, http.StatusCreated, &created)
@@ -45,7 +45,7 @@ func accountLines(t *testing.T, app *apitest.App, token, household, account stri
 	t.Helper()
 
 	var page accountLinePage
-	app.Get(t, "/api/households/"+household+"/accounts/"+account+"/transactions", token).
+	app.Get(t, apitest.RealmPath+"/households/"+household+"/accounts/"+account+"/transactions", token).
 		AssertJSON(t, http.StatusOK, &page)
 
 	return page.Items
@@ -67,7 +67,7 @@ func TestAddingACashAccountRecordsItsOpeningCount(t *testing.T) {
 	}
 
 	var got account
-	app.Get(t, "/api/households/"+household+"/accounts/"+wallet.AccountID, token).AssertJSON(t, http.StatusOK, &got)
+	app.Get(t, apitest.RealmPath+"/households/"+household+"/accounts/"+wallet.AccountID, token).AssertJSON(t, http.StatusOK, &got)
 
 	if got.Balance == nil || got.Balance.Amount != "40.00" {
 		t.Errorf("GET account = %+v, want a balance of 40.00", got)
@@ -90,7 +90,7 @@ func TestAddingACashAccountIsRefused(t *testing.T) {
 	app := apitest.Start(t)
 	token := app.Register(t, "https://issuer.example", "alice")
 	household := newHousehold(t, app, token)
-	path := "/api/households/" + household + "/accounts"
+	path := apitest.RealmPath + "/households/" + household + "/accounts"
 
 	cash := func(fields map[string]any) map[string]any {
 		body := map[string]any{"name": "Wallet", "kind": "CASH", "currency": "EUR", "start_date": "2026-01-01"}
@@ -136,7 +136,7 @@ func TestRecountingACashAccountsOpeningCount(t *testing.T) {
 	token := app.Register(t, "https://issuer.example", "alice")
 	household := newHousehold(t, app, token)
 	wallet := addWallet(t, app, token, household, "40.00")
-	path := "/api/households/" + household + "/accounts/" + wallet.AccountID + "/opening-count"
+	path := apitest.RealmPath + "/households/" + household + "/accounts/" + wallet.AccountID + "/opening-count"
 
 	var recounted account
 	app.Post(t, path, token, map[string]any{
@@ -194,7 +194,7 @@ func TestRecountingAnOpeningCountIsRefused(t *testing.T) {
 	app := apitest.Start(t)
 	token := app.Register(t, "https://issuer.example", "alice")
 	household := newHousehold(t, app, token)
-	base := "/api/households/" + household + "/accounts/"
+	base := apitest.RealmPath + "/households/" + household + "/accounts/"
 	wallet := addWallet(t, app, token, household, "40.00")
 	main := addAccount(t, app, token, household, map[string]string{
 		"name": "Main", "kind": "BANK_ACCOUNT", "currency": "EUR", "start_date": "2026-01-01",
@@ -235,7 +235,7 @@ func TestACashAccountTakesNoConnection(t *testing.T) {
 	household := newHousehold(t, app, token)
 	wallet := addWallet(t, app, token, household, "40.00")
 
-	app.Post(t, "/api/households/"+household+"/accounts/"+wallet.AccountID+"/connections", token, map[string]any{
+	app.Post(t, apitest.RealmPath+"/households/"+household+"/accounts/"+wallet.AccountID+"/connections", token, map[string]any{
 		"name": "Statements", "kind": "STATEMENT_FILE_IMPORT",
 	}).AssertProblem(t, http.StatusUnprocessableEntity, "/problems/invalid-connection")
 }

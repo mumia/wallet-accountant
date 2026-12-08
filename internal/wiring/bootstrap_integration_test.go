@@ -16,9 +16,8 @@ import (
 )
 
 type me struct {
-	UserID                  string `json:"user_id"`
-	IsInstanceAdministrator bool   `json:"is_instance_administrator"`
-	DisplayName             string `json:"display_name,omitempty"`
+	UserID      string `json:"user_id"`
+	DisplayName string `json:"display_name,omitempty"`
 }
 
 func TestBootstrapAdmitsTheFirstInstanceAdministratorOnce(t *testing.T) {
@@ -49,18 +48,13 @@ func TestBootstrapAdmitsTheFirstInstanceAdministratorOnce(t *testing.T) {
 	app.Post(t, "/api/registrations", owner, map[string]string{"invitation_code": first, "display_name": "Ana"}).
 		AssertProblem(t, http.StatusUnprocessableEntity, "/problems/invalid-invitation")
 
-	var registered me
 	app.Post(t, "/api/registrations", owner, map[string]string{"invitation_code": second, "display_name": "Ana"}).
-		AssertJSON(t, http.StatusCreated, &registered)
-
-	if !registered.IsInstanceAdministrator || registered.DisplayName != "Ana" {
-		t.Errorf("registered = %+v, want an Instance administrator named Ana", registered)
-	}
+		AssertStatus(t, http.StatusCreated)
 
 	var households struct {
 		Items []json.RawMessage `json:"items"`
 	}
-	app.Get(t, "/api/households", owner).AssertJSON(t, http.StatusOK, &households)
+	app.Get(t, apitest.RealmPath+"/households", owner).AssertJSON(t, http.StatusOK, &households)
 
 	if len(households.Items) != 0 {
 		t.Errorf("Households after redeeming the bootstrap code = %s, want none", households.Items)
@@ -69,8 +63,8 @@ func TestBootstrapAdmitsTheFirstInstanceAdministratorOnce(t *testing.T) {
 	var got me
 	app.Get(t, "/api/me", owner).AssertJSON(t, http.StatusOK, &got)
 
-	if got != registered {
-		t.Errorf("GET /me = %+v, want %+v", got, registered)
+	if got.UserID == "" || got.DisplayName != "Ana" {
+		t.Errorf("GET /me = %+v, want a User named Ana", got)
 	}
 
 	if _, err := app.RunBootstrap(t); !errors.Is(err, householdsapp.ErrBootstrapRefused) {
