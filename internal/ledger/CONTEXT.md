@@ -93,7 +93,7 @@ The state of a Transfer leg that has no Match yet and isn't reversed, such as ca
 _Avoid_: Pending (Ingestion's word), unmatched, open
 
 **Household transfer**:
-Money moving between two Households. Each Household records its own side against an Internal Category, and the two sides are linked by a Match.
+Money moving between two Households in the same Realm. Each Household records its own side against an Internal Category, and the two sides are linked by a Match.
 _Avoid_: Contribution, inter-household payment
 
 ## Closing a month
