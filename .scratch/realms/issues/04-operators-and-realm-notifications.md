@@ -8,7 +8,7 @@ Spec: user stories 12–14 and 18. ADR-0030, "Operators".
 
 **Blocked by:** 03
 
-**Status:** claimed
+**Status:** resolved
 
 - [ ] `listAdmissions`: Operators only. Returns `user_id`, `display_name`, `admitted_at` and `is_operator`
 - [ ] **`promoteOperator`:**

@@ -8,7 +8,7 @@ Spec: user stories 5 and 6. ADR-0030, "Creating a Realm".
 
 **Blocked by:** 04
 
-**Status:** ready-for-agent
+**Status:** claimed
 
 - [ ] **`bootstrap --realm <id>`** once the bootstrap code is redeemed:
   - issues the Realm's recovery Invitation, one stream per Realm, derived from its ID;
