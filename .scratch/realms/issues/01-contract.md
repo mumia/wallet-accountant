@@ -4,7 +4,7 @@
 
 **Blocked by:** —
 
-**Status:** ready-for-agent
+**Status:** claimed
 
 - [ ] Every `/households…` path moves under `/realms/{realm_id}`, with a `RealmID` path parameter and no other change to its shape
 - [ ] New operations:
