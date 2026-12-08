@@ -22,11 +22,6 @@ func TestRealmOperationsAnswerNotImplementedYet(t *testing.T) {
 	anID := uuid.NewString()
 
 	for name, send := range map[string]func() *apitest.Response{
-		"listRealms (03)": func() *apitest.Response { return app.Get(t, "/api/realms", token) },
-		"getRealm (03)":   func() *apitest.Response { return app.Get(t, base, token) },
-		"changeRealm (03)": func() *apitest.Response {
-			return app.Patch(t, base, token, map[string]string{"name": "The Silvas"})
-		},
 		"promoteOperator (04)": func() *apitest.Response {
 			return app.Put(t, base+"/operators/"+anID, token, nil)
 		},

@@ -45,11 +45,12 @@ var errNoIdentity = errors.New("request has no authenticated identity")
 type Handler struct {
 	users      *app.Users
 	households *app.Households
+	realms     *app.Realms
 }
 
 // NewHandler returns the Households HTTP adapter.
-func NewHandler(users *app.Users, households *app.Households) *Handler {
-	return &Handler{users: users, households: households}
+func NewHandler(users *app.Users, households *app.Households, realms *app.Realms) *Handler {
+	return &Handler{users: users, households: households, realms: realms}
 }
 
 // GetMe implements getMe.

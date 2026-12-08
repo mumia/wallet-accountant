@@ -4,11 +4,13 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/google/uuid"
 
 	"github.com/mumia/wallet-accountant/internal/households/domain"
+	"github.com/mumia/wallet-accountant/internal/platform/authn"
 	"github.com/mumia/wallet-accountant/internal/platform/eventstore"
 	"github.com/mumia/wallet-accountant/internal/platform/tenancy"
 )
@@ -42,6 +44,19 @@ type RealmLookups interface {
 	// IsAdmitted reports whether the User has an Admission to the Realm the
 	// transaction is set to.
 	IsAdmitted(ctx context.Context, tx *eventstore.Tx, user uuid.UUID) (bool, error)
+	// IsOperator reports whether the User is an Operator of the Realm the
+	// transaction is set to.
+	IsOperator(ctx context.Context, tx *eventstore.Tx, user uuid.UUID) (bool, error)
+	// AdmittedTo returns the Realm the transaction is set to as the User
+	// sees it, with when they were admitted, if they have an Admission to
+	// it.
+	AdmittedTo(ctx context.Context, tx *eventstore.Tx, user uuid.UUID) (AdmittedRealm, bool, error)
+}
+
+// AdmittedRealm is a Realm a User is admitted to, with when they were.
+type AdmittedRealm struct {
+	Realm
+	AdmittedAt time.Time
 }
 
 // Stream ID namespaces of the streams one per Realm, or one per Realm and
@@ -65,18 +80,145 @@ func AdmissionID(realm, user uuid.UUID) uuid.UUID {
 }
 
 // Realms creates Realms and issues their bootstrap Invitations, for the
-// bootstrap run mode (ADR-0030).
+// bootstrap run mode, and lists, reads and renames them for their Users
+// (ADR-0030).
 type Realms struct {
 	store       *eventstore.Store
 	realms      RealmAggregate
 	invitations InvitationAggregate
+	users       Lookups
+	lookups     RealmLookups
 	now         func() time.Time
 }
 
 // NewRealms returns the Realms service. now is the clock bootstrap codes
 // expire by.
-func NewRealms(store *eventstore.Store, realms RealmAggregate, invitations InvitationAggregate, now func() time.Time) *Realms {
-	return &Realms{store: store, realms: realms, invitations: invitations, now: now}
+func NewRealms(store *eventstore.Store, realms RealmAggregate, invitations InvitationAggregate, users Lookups,
+	lookups RealmLookups, now func() time.Time,
+) *Realms {
+	return &Realms{store: store, realms: realms, invitations: invitations, users: users, lookups: lookups, now: now}
+}
+
+func (r *Realms) access() realmAccess {
+	return realmAccess{store: r.store, users: r.users, realms: r.lookups}
+}
+
+// List returns the Realms the caller is admitted to, in the order they
+// were admitted. A Realm with no name yet never appears. It lists the
+// registry in instance scope, then reads the caller's Admission to each
+// Realm in that Realm's scope. An Unregistered caller gets
+// ErrRegistrationRequired.
+func (r *Realms) List(ctx context.Context, id authn.Identity) ([]Realm, error) {
+	var admitted []AdmittedRealm
+
+	err := r.store.InTx(ctx, eventstore.Scope{}, func(ctx context.Context, tx *eventstore.Tx) error {
+		user, ok, err := r.users.UserByIdentity(ctx, tx, id)
+		if err != nil {
+			return err //nolint:wrapcheck // the adapter's error
+		}
+
+		if !ok {
+			return ErrRegistrationRequired
+		}
+
+		realms, err := r.lookups.AllRealms(ctx, tx)
+		if err != nil {
+			return err //nolint:wrapcheck // the adapter's error
+		}
+
+		registered := false
+
+		for _, realm := range realms {
+			if err := tx.SetRealm(ctx, realm); err != nil {
+				return err //nolint:wrapcheck // already wrapped by the runtime
+			}
+
+			got, ok, err := r.lookups.AdmittedTo(ctx, tx, user.ID)
+			if err != nil {
+				return err //nolint:wrapcheck // the adapter's error
+			}
+
+			registered = registered || ok
+			if ok && got.Name != "" {
+				admitted = append(admitted, got)
+			}
+		}
+
+		if !registered {
+			return ErrRegistrationRequired
+		}
+
+		return nil
+	})
+	if err != nil {
+		return nil, fmt.Errorf("list realms: %w", err)
+	}
+
+	slices.SortStableFunc(admitted, func(a, b AdmittedRealm) int { return a.AdmittedAt.Compare(b.AdmittedAt) })
+
+	list := make([]Realm, 0, len(admitted))
+	for _, a := range admitted {
+		list = append(list, a.Realm)
+	}
+
+	return list, nil
+}
+
+// Get returns the Realm the request names, which the caller must be
+// admitted to: any other gets ErrRealmNotFound, or ErrRegistrationRequired
+// for an Unregistered caller.
+func (r *Realms) Get(ctx context.Context, id authn.Identity) (Realm, error) {
+	var got AdmittedRealm
+
+	err := r.access().inRealm(ctx, id, func(ctx context.Context, tx *eventstore.Tx, _, user uuid.UUID) error {
+		var (
+			ok  bool
+			err error
+		)
+
+		got, ok, err = r.lookups.AdmittedTo(ctx, tx, user)
+		if err != nil {
+			return err //nolint:wrapcheck // the adapter's error
+		}
+
+		if !ok || got.Name == "" {
+			return ErrRealmNotFound
+		}
+
+		return nil
+	})
+	if err != nil {
+		return Realm{}, fmt.Errorf("get realm: %w", err)
+	}
+
+	return got.Realm, nil
+}
+
+// Rename renames the Realm the request names, with the trimmed name, as
+// one of its Operators (consistency map: Rename Realm). A caller who isn't
+// one gets ErrOperatorRequired, and a blank name ErrInvalidRealm.
+func (r *Realms) Rename(ctx context.Context, id authn.Identity, name string) (Realm, error) {
+	var renamed Realm
+
+	err := r.access().asOperator(ctx, id, func(ctx context.Context, tx *eventstore.Tx, realm, _ uuid.UUID) error {
+		res, err := r.realms.Execute(ctx, tx, realm, domain.RenameRealm{Name: name})
+		if errors.Is(err, domain.ErrRealmNameRequired) {
+			return fmt.Errorf("%w: %w", ErrInvalidRealm, err)
+		}
+
+		if err != nil {
+			return err //nolint:wrapcheck // the domain's or the runtime's error
+		}
+
+		renamed = Realm{ID: realm, Name: res.State.Name, IsOperator: true}
+
+		return nil
+	})
+	if err != nil {
+		return Realm{}, fmt.Errorf("rename realm: %w", err)
+	}
+
+	return renamed, nil
 }
 
 // BootstrapCode is a Realm's bootstrap Invitation code as the bootstrap run

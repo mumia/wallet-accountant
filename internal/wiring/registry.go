@@ -36,12 +36,15 @@ func NewUsers(pool *pgxpool.Pool, now func() time.Time) *householdsapp.Users {
 }
 
 // NewRealms builds the Households Realms service, which the bootstrap run
-// mode creates Realms with, on pool, which connects as wa_app. now is the
-// clock bootstrap codes expire by.
+// mode creates Realms with and the API lists, reads and renames them with,
+// on pool, which connects as wa_app. now is the clock bootstrap codes
+// expire by.
 func NewRealms(pool *pgxpool.Pool, now func() time.Time) *householdsapp.Realms {
 	return householdsapp.NewRealms(eventstore.NewStore(pool, eventstore.WithClock(now)),
 		householdsapp.NewRealmAggregate(householdspg.RealmFolds{}),
 		householdsapp.NewInvitationAggregate(householdspg.InvitationFolds{}),
+		householdspg.Lookups{},
+		householdspg.RealmLookups{},
 		now,
 	)
 }
@@ -49,7 +52,9 @@ func NewRealms(pool *pgxpool.Pool, now func() time.Time) *householdsapp.Realms {
 // Contexts are the bounded contexts' application services, built on one
 // wa_app pool.
 type Contexts struct {
-	Users      *householdsapp.Users
+	Users *householdsapp.Users
+	// Realms lists, reads and renames the caller's Realms.
+	Realms     *householdsapp.Realms
 	Households *householdsapp.Households
 	Categories *ledgerapp.Categories
 	Accounts   *ledgerapp.Accounts
@@ -141,6 +146,7 @@ func NewContexts(pool *pgxpool.Pool, now func() time.Time) Contexts {
 
 	return Contexts{
 		Users:        NewUsers(pool, now),
+		Realms:       NewRealms(pool, now),
 		Households:   households,
 		Categories:   categories,
 		Accounts:     accounts,

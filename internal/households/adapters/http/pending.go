@@ -10,21 +10,6 @@ import (
 // The operations below are in the contract but not implemented yet: each
 // answers 501 until its ticket in .scratch/realms lands.
 
-// ListRealms implements listRealms (ticket 03).
-func (h *Handler) ListRealms(context.Context) (oas.ListRealmsRes, error) {
-	return nil, httpapi.ErrNotImplemented
-}
-
-// GetRealm implements getRealm (ticket 03).
-func (h *Handler) GetRealm(context.Context, oas.GetRealmParams) (oas.GetRealmRes, error) {
-	return nil, httpapi.ErrNotImplemented
-}
-
-// ChangeRealm implements changeRealm (ticket 03).
-func (h *Handler) ChangeRealm(context.Context, *oas.RealmChange, oas.ChangeRealmParams) (oas.ChangeRealmRes, error) {
-	return nil, httpapi.ErrNotImplemented
-}
-
 // ListAdmissions implements listAdmissions (ticket 04).
 func (h *Handler) ListAdmissions(context.Context, oas.ListAdmissionsParams) (oas.ListAdmissionsRes, error) {
 	return nil, httpapi.ErrNotImplemented

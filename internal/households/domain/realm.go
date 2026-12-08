@@ -57,6 +57,14 @@ type (
 		Name string
 	}
 
+	// RenameRealm renames the Realm, as an Operator does. The name is
+	// trimmed and must not be blank; the same name again records nothing.
+	// Only Operators may rename a Realm, which the application checks
+	// before it decides.
+	RenameRealm struct {
+		Name string
+	}
+
 	// PromoteOperator makes a User an Operator of the Realm. Admitted is
 	// whether the User has an Admission to the Realm, which a promotion
 	// needs: Admissions are streams of their own. Promoting an Operator
@@ -69,6 +77,7 @@ type (
 
 func (CreateRealm) isRealmCommand()     {}
 func (NameRealm) isRealmCommand()       {}
+func (RenameRealm) isRealmCommand()     {}
 func (PromoteOperator) isRealmCommand() {}
 
 type (
@@ -85,6 +94,12 @@ type (
 		Name string `json:"name"`
 	}
 
+	// RealmRenamed is recorded when an Operator renames the Realm. The
+	// Operator is the event's actor.
+	RealmRenamed struct {
+		Name string `json:"name"`
+	}
+
 	// RealmOperatorPromoted is recorded when a User becomes an Operator.
 	RealmOperatorPromoted struct {
 		UserID sharedkernel.ID `json:"userid"`
@@ -93,6 +108,7 @@ type (
 
 func (RealmCreated) isRealmEvent()          {}
 func (RealmNamed) isRealmEvent()            {}
+func (RealmRenamed) isRealmEvent()          {}
 func (RealmOperatorPromoted) isRealmEvent() {}
 
 // Realm is the Realm Decider, in its Realm's scope (ADR-0030).
@@ -126,6 +142,17 @@ func decideRealm(s RealmState, c RealmCommand) ([]RealmEvent, error) {
 		}
 
 		return []RealmEvent{RealmNamed{Name: name}}, nil
+	case RenameRealm:
+		name := strings.TrimSpace(c.Name)
+
+		switch name {
+		case "":
+			return nil, ErrRealmNameRequired
+		case s.Name:
+			return nil, nil
+		}
+
+		return []RealmEvent{RealmRenamed{Name: name}}, nil
 	case PromoteOperator:
 		switch {
 		case !c.Admitted:
@@ -145,6 +172,8 @@ func evolveRealm(s RealmState, e decider.Envelope[RealmEvent]) RealmState {
 	case RealmCreated:
 		s.Created, s.CreatedAt = true, e.Time
 	case RealmNamed:
+		s.Name = ev.Name
+	case RealmRenamed:
 		s.Name = ev.Name
 	case RealmOperatorPromoted:
 		s.Operators = append(slices.Clone(s.Operators), ev.UserID)
