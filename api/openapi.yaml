@@ -4741,6 +4741,13 @@ components:
         created_by_transfer:
           type: boolean
           description: Whether an Accept as Transfer recorded this cash leg automatically
+        match_inseparable:
+          type: boolean
+          description: |
+            Whether this leg's Match is Inseparable, so `unmatchTransferLegs`
+            answers 409 `/problems/match-inseparable`: one of its legs is a
+            cash leg an Accept as Transfer recorded, or both are on cash
+            Accounts. Present exactly when `match_id` is.
         scheduled_match:
           $ref: '#/components/schemas/ScheduledMatch'
     Transaction:
@@ -4823,6 +4830,13 @@ components:
         created_by_transfer:
           type: boolean
           description: Whether an Accept as Transfer recorded this cash leg automatically
+        match_inseparable:
+          type: boolean
+          description: |
+            Whether this leg's Match is Inseparable, so `unmatchTransferLegs`
+            answers 409 `/problems/match-inseparable`: one of its legs is a
+            cash leg an Accept as Transfer recorded, or both are on cash
+            Accounts. Present exactly when `match_id` is.
         scheduled_match:
           $ref: '#/components/schemas/ScheduledMatch'
     CashTransactionCreation:
@@ -4906,6 +4920,7 @@ components:
       required:
         - transaction_id
         - account_id
+        - booking_date
       properties:
         transaction_id:
           type: string
@@ -4915,6 +4930,11 @@ components:
           type: string
           format: uuid
           description: The Account it is on
+        booking_date:
+          type: string
+          format: date
+          description: The Transaction's booking date, which names the month its Account's list shows it in
+          example: '2026-01-15'
     TransactionChange:
       type: object
       description: A change to a Transaction

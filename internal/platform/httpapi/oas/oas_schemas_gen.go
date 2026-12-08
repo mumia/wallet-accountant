@@ -550,8 +550,12 @@ type AccountTransaction struct {
 	// The Match linking this Transfer leg to the other one; absent while it is In transit.
 	MatchID OptUUID `json:"match_id"`
 	// Whether an Accept as Transfer recorded this cash leg automatically.
-	CreatedByTransfer OptBool           `json:"created_by_transfer"`
-	ScheduledMatch    OptScheduledMatch `json:"scheduled_match"`
+	CreatedByTransfer OptBool `json:"created_by_transfer"`
+	// Whether this leg's Match is Inseparable, so `unmatchTransferLegs` answers 409
+	// `/problems/match-inseparable`: one of its legs is a cash leg an Accept as Transfer recorded, or both
+	// are on cash Accounts. Present exactly when `match_id` is.
+	MatchInseparable OptBool           `json:"match_inseparable"`
+	ScheduledMatch   OptScheduledMatch `json:"scheduled_match"`
 }
 
 // GetTransactionID returns the value of TransactionID.
@@ -617,6 +621,11 @@ func (s *AccountTransaction) GetMatchID() OptUUID {
 // GetCreatedByTransfer returns the value of CreatedByTransfer.
 func (s *AccountTransaction) GetCreatedByTransfer() OptBool {
 	return s.CreatedByTransfer
+}
+
+// GetMatchInseparable returns the value of MatchInseparable.
+func (s *AccountTransaction) GetMatchInseparable() OptBool {
+	return s.MatchInseparable
 }
 
 // GetScheduledMatch returns the value of ScheduledMatch.
@@ -687,6 +696,11 @@ func (s *AccountTransaction) SetMatchID(val OptUUID) {
 // SetCreatedByTransfer sets the value of CreatedByTransfer.
 func (s *AccountTransaction) SetCreatedByTransfer(val OptBool) {
 	s.CreatedByTransfer = val
+}
+
+// SetMatchInseparable sets the value of MatchInseparable.
+func (s *AccountTransaction) SetMatchInseparable(val OptBool) {
+	s.MatchInseparable = val
 }
 
 // SetScheduledMatch sets the value of ScheduledMatch.
@@ -3860,6 +3874,8 @@ type MatchLeg struct {
 	TransactionID uuid.UUID `json:"transaction_id"`
 	// The Account it is on.
 	AccountID uuid.UUID `json:"account_id"`
+	// The Transaction's booking date, which names the month its Account's list shows it in.
+	BookingDate time.Time `json:"booking_date"`
 }
 
 // GetTransactionID returns the value of TransactionID.
@@ -3872,6 +3888,11 @@ func (s *MatchLeg) GetAccountID() uuid.UUID {
 	return s.AccountID
 }
 
+// GetBookingDate returns the value of BookingDate.
+func (s *MatchLeg) GetBookingDate() time.Time {
+	return s.BookingDate
+}
+
 // SetTransactionID sets the value of TransactionID.
 func (s *MatchLeg) SetTransactionID(val uuid.UUID) {
 	s.TransactionID = val
@@ -3880,6 +3901,11 @@ func (s *MatchLeg) SetTransactionID(val uuid.UUID) {
 // SetAccountID sets the value of AccountID.
 func (s *MatchLeg) SetAccountID(val uuid.UUID) {
 	s.AccountID = val
+}
+
+// SetBookingDate sets the value of BookingDate.
+func (s *MatchLeg) SetBookingDate(val time.Time) {
+	s.BookingDate = val
 }
 
 type MatchOccurrenceBadRequest Problem
@@ -9385,8 +9411,12 @@ type Transaction struct {
 	// The Match linking this Transfer leg to the other one; absent while it is In transit.
 	MatchID OptUUID `json:"match_id"`
 	// Whether an Accept as Transfer recorded this cash leg automatically.
-	CreatedByTransfer OptBool           `json:"created_by_transfer"`
-	ScheduledMatch    OptScheduledMatch `json:"scheduled_match"`
+	CreatedByTransfer OptBool `json:"created_by_transfer"`
+	// Whether this leg's Match is Inseparable, so `unmatchTransferLegs` answers 409
+	// `/problems/match-inseparable`: one of its legs is a cash leg an Accept as Transfer recorded, or both
+	// are on cash Accounts. Present exactly when `match_id` is.
+	MatchInseparable OptBool           `json:"match_inseparable"`
+	ScheduledMatch   OptScheduledMatch `json:"scheduled_match"`
 }
 
 // GetTransactionID returns the value of TransactionID.
@@ -9467,6 +9497,11 @@ func (s *Transaction) GetMatchID() OptUUID {
 // GetCreatedByTransfer returns the value of CreatedByTransfer.
 func (s *Transaction) GetCreatedByTransfer() OptBool {
 	return s.CreatedByTransfer
+}
+
+// GetMatchInseparable returns the value of MatchInseparable.
+func (s *Transaction) GetMatchInseparable() OptBool {
+	return s.MatchInseparable
 }
 
 // GetScheduledMatch returns the value of ScheduledMatch.
@@ -9552,6 +9587,11 @@ func (s *Transaction) SetMatchID(val OptUUID) {
 // SetCreatedByTransfer sets the value of CreatedByTransfer.
 func (s *Transaction) SetCreatedByTransfer(val OptBool) {
 	s.CreatedByTransfer = val
+}
+
+// SetMatchInseparable sets the value of MatchInseparable.
+func (s *Transaction) SetMatchInseparable(val OptBool) {
+	s.MatchInseparable = val
 }
 
 // SetScheduledMatch sets the value of ScheduledMatch.

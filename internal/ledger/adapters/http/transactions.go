@@ -97,6 +97,7 @@ func (h *TransactionHandler) ListAccountTransactions(ctx context.Context, params
 			CounterpartAccountID: optionalID(t.CounterpartAccountID),
 			MatchID:              optionalID(t.MatchID),
 			CreatedByTransfer:    optionalTrue(t.CreatedByTransfer),
+			MatchInseparable:     matchInseparable(t.MatchID, t.MatchInseparable),
 			ScheduledMatch:       scheduledMatch(t.ScheduledMatch),
 		})
 	}
@@ -130,7 +131,9 @@ func matchBody(m app.MatchDetail) *oas.Match {
 	}
 
 	for _, l := range m.Legs {
-		out.Legs = append(out.Legs, oas.MatchLeg{TransactionID: l.TransactionID, AccountID: l.AccountID})
+		out.Legs = append(out.Legs, oas.MatchLeg{
+			TransactionID: l.TransactionID, AccountID: l.AccountID, BookingDate: l.BookingDate,
+		})
 	}
 
 	return out
@@ -194,6 +197,16 @@ func optionalTrue(b bool) oas.OptBool {
 	}
 
 	return oas.NewOptBool(true)
+}
+
+// matchInseparable is match_inseparable: present exactly when the
+// Transaction has a Match.
+func matchInseparable(match uuid.UUID, inseparable bool) oas.OptBool {
+	if match == uuid.Nil {
+		return oas.OptBool{}
+	}
+
+	return oas.NewOptBool(inseparable)
 }
 
 // scheduledMatch is the Match badge; absent while the Transaction is

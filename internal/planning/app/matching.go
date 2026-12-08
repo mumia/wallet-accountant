@@ -40,7 +40,8 @@ var (
 // BookedTransaction is a booked Transaction's Posting on an Account, as
 // Planning reads it from the Ledger: CategoryID is the Category on the
 // other side, CounterpartAccountID the other Account of a Transfer leg and
-// MatchID that leg's Match (each uuid.Nil when there's none), and
+// MatchID that leg's Match (each uuid.Nil when there's none), with
+// MatchInseparable saying Unmatching it is refused, and
 // ImportedTransactionID the Imported transaction whose Accept recorded it.
 type BookedTransaction struct {
 	ID                    uuid.UUID
@@ -58,6 +59,7 @@ type BookedTransaction struct {
 	CounterpartAccountID  uuid.UUID
 	MatchID               uuid.UUID
 	CreatedByTransfer     bool
+	MatchInseparable      bool
 }
 
 func (b BookedTransaction) candidate() domain.Candidate {

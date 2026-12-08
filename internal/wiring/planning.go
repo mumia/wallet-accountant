@@ -68,6 +68,7 @@ func (l planningLedger) BookedTransactions(ctx context.Context, tx *eventstore.T
 			TransactionDate: d.TransactionDate, ValueDate: d.ValueDate, Description: d.Description, Party: d.Party,
 			CategoryID: d.CategoryID, CategoryName: d.CategoryName, ImportedTransactionID: d.ImportedTransactionID,
 			CounterpartAccountID: d.CounterpartAccountID, MatchID: d.MatchID, CreatedByTransfer: d.CreatedByTransfer,
+			MatchInseparable: d.MatchInseparable,
 		})
 	}
 

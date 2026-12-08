@@ -35,6 +35,9 @@ type TransactionDetail struct {
 	CounterpartAccountID  uuid.UUID
 	MatchID               uuid.UUID
 	CreatedByTransfer     bool
+	// MatchInseparable says its Match is Inseparable: Unmatching it is
+	// refused. False while it has no Match.
+	MatchInseparable bool
 	// ScheduledMatch is the Occurrence of a Scheduled transaction it is
 	// Matched to; nil while it is Matched to none.
 	ScheduledMatch *ScheduledMatch
@@ -316,6 +319,26 @@ func (t *Transactions) inseparable(ctx context.Context, tx *eventstore.Tx, a, b 
 	return false, nil
 }
 
+// matchInseparable reports whether the Match is Inseparable, by the rule
+// UnmatchTransferLegs refuses it by.
+func (t *Transactions) matchInseparable(ctx context.Context, tx *eventstore.Tx, id uuid.UUID) (bool, error) {
+	match, found, err := t.matches.Folds.Load(ctx, tx, id)
+	if err != nil {
+		return false, fmt.Errorf("load match %s: %w", id, err)
+	}
+
+	if !found {
+		return false, fmt.Errorf("load match %s: %w", id, ErrMatchNotFound)
+	}
+
+	legs, err := t.matchedLegs(ctx, tx, match.State)
+	if err != nil {
+		return false, err
+	}
+
+	return t.inseparable(ctx, tx, legs[0], legs[1])
+}
+
 // bothCash reports whether both legs are on cash Accounts.
 func (t *Transactions) bothCash(ctx context.Context, tx *eventstore.Tx, legs ...reversing) (bool, error) {
 	for _, leg := range legs {
@@ -485,6 +508,13 @@ func (t *Transactions) detail(ctx context.Context, tx *eventstore.Tx, id uuid.UU
 			d.AccountID, d.Amount, d.Currency = p.AccountID, p.Amount, p.Currency
 
 			break
+		}
+	}
+
+	if d.MatchID != uuid.Nil {
+		var err error
+		if d.MatchInseparable, err = t.matchInseparable(ctx, tx, d.MatchID); err != nil {
+			return TransactionDetail{}, err
 		}
 	}
 

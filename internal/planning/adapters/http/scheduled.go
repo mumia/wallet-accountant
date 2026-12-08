@@ -464,6 +464,7 @@ func transactionOut(b app.BookedTransaction) oas.Transaction {
 
 	if b.MatchID != uuid.Nil {
 		out.MatchID = oas.NewOptUUID(b.MatchID)
+		out.MatchInseparable = oas.NewOptBool(b.MatchInseparable)
 	}
 
 	if b.CreatedByTransfer {

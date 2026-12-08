@@ -1434,6 +1434,12 @@ func (s *AccountTransaction) encodeFields(e *jx.Encoder) {
 		}
 	}
 	{
+		if s.MatchInseparable.Set {
+			e.FieldStart("match_inseparable")
+			s.MatchInseparable.Encode(e)
+		}
+	}
+	{
 		if s.ScheduledMatch.Set {
 			e.FieldStart("scheduled_match")
 			s.ScheduledMatch.Encode(e)
@@ -1441,7 +1447,7 @@ func (s *AccountTransaction) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfAccountTransaction = [14]string{
+var jsonFieldsNameOfAccountTransaction = [15]string{
 	0:  "transaction_id",
 	1:  "amount",
 	2:  "booking_date",
@@ -1455,7 +1461,8 @@ var jsonFieldsNameOfAccountTransaction = [14]string{
 	10: "counterpart_account_id",
 	11: "match_id",
 	12: "created_by_transfer",
-	13: "scheduled_match",
+	13: "match_inseparable",
+	14: "scheduled_match",
 }
 
 // Decode decodes AccountTransaction from json.
@@ -1608,6 +1615,16 @@ func (s *AccountTransaction) Decode(d *jx.Decoder) error {
 				return nil
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"created_by_transfer\"")
+			}
+		case "match_inseparable":
+			if err := func() error {
+				s.MatchInseparable.Reset()
+				if err := s.MatchInseparable.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"match_inseparable\"")
 			}
 		case "scheduled_match":
 			if err := func() error {
@@ -14369,11 +14386,16 @@ func (s *MatchLeg) encodeFields(e *jx.Encoder) {
 		e.FieldStart("account_id")
 		json.EncodeUUID(e, s.AccountID)
 	}
+	{
+		e.FieldStart("booking_date")
+		json.EncodeDate(e, s.BookingDate)
+	}
 }
 
-var jsonFieldsNameOfMatchLeg = [2]string{
+var jsonFieldsNameOfMatchLeg = [3]string{
 	0: "transaction_id",
 	1: "account_id",
+	2: "booking_date",
 }
 
 // Decode decodes MatchLeg from json.
@@ -14409,6 +14431,18 @@ func (s *MatchLeg) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"account_id\"")
 			}
+		case "booking_date":
+			requiredBitSet[0] |= 1 << 2
+			if err := func() error {
+				v, err := json.DecodeDate(d)
+				s.BookingDate = v
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"booking_date\"")
+			}
 		default:
 			return d.Skip()
 		}
@@ -14419,7 +14453,7 @@ func (s *MatchLeg) Decode(d *jx.Decoder) error {
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b00000011,
+		0b00000111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -26992,6 +27026,12 @@ func (s *Transaction) encodeFields(e *jx.Encoder) {
 		}
 	}
 	{
+		if s.MatchInseparable.Set {
+			e.FieldStart("match_inseparable")
+			s.MatchInseparable.Encode(e)
+		}
+	}
+	{
 		if s.ScheduledMatch.Set {
 			e.FieldStart("scheduled_match")
 			s.ScheduledMatch.Encode(e)
@@ -26999,7 +27039,7 @@ func (s *Transaction) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfTransaction = [17]string{
+var jsonFieldsNameOfTransaction = [18]string{
 	0:  "transaction_id",
 	1:  "account_id",
 	2:  "amount",
@@ -27016,7 +27056,8 @@ var jsonFieldsNameOfTransaction = [17]string{
 	13: "counterpart_account_id",
 	14: "match_id",
 	15: "created_by_transfer",
-	16: "scheduled_match",
+	16: "match_inseparable",
+	17: "scheduled_match",
 }
 
 // Decode decodes Transaction from json.
@@ -27201,6 +27242,16 @@ func (s *Transaction) Decode(d *jx.Decoder) error {
 				return nil
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"created_by_transfer\"")
+			}
+		case "match_inseparable":
+			if err := func() error {
+				s.MatchInseparable.Reset()
+				if err := s.MatchInseparable.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"match_inseparable\"")
 			}
 		case "scheduled_match":
 			if err := func() error {

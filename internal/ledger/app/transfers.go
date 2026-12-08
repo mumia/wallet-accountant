@@ -120,9 +120,17 @@ func NewMatchAggregate(folds eventstore.FoldStore[domain.MatchState]) MatchAggre
 type MatchDetail struct {
 	ID          uuid.UUID
 	Kind        domain.MatchKind
-	Legs        [2]domain.MatchLeg
+	Legs        [2]MatchDetailLeg
 	ConfirmedBy uuid.UUID
 	ConfirmedAt time.Time
+}
+
+// MatchDetailLeg is one Transaction a Match links, the Account it is on,
+// and its booking date, read from the Transaction when the Match is read.
+type MatchDetailLeg struct {
+	TransactionID uuid.UUID
+	AccountID     uuid.UUID
+	BookingDate   time.Time
 }
 
 // Match returns the Household's Match; a removed one is ErrMatchNotFound.
@@ -226,8 +234,20 @@ func (t *Transactions) matchDetail(ctx context.Context, tx *eventstore.Tx, id uu
 	}
 
 	s := fold.State
+	out := MatchDetail{ID: id, Kind: s.Kind, ConfirmedBy: s.ConfirmedBy, ConfirmedAt: s.ConfirmedAt}
 
-	return MatchDetail{ID: id, Kind: s.Kind, Legs: s.Legs, ConfirmedBy: s.ConfirmedBy, ConfirmedAt: s.ConfirmedAt}, nil
+	for i, leg := range s.Legs {
+		transaction, _, err := t.transactions.Folds.Load(ctx, tx, leg.TransactionID)
+		if err != nil {
+			return MatchDetail{}, fmt.Errorf("load leg %s: %w", leg.TransactionID, err)
+		}
+
+		out.Legs[i] = MatchDetailLeg{
+			TransactionID: leg.TransactionID, AccountID: leg.AccountID, BookingDate: transaction.State.BookingDate,
+		}
+	}
+
+	return out, nil
 }
 
 // MatchTransferLegs Matches two In transit Transfer legs directly, in one

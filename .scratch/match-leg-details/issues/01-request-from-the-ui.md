@@ -7,7 +7,7 @@
 
 **Blocked by:** —
 
-**Status:** open
+**Status:** ready-for-agent
 
 **Asked by:** wallet-accountant-ui, while grilling its standalone-match spec (`../wallet-accountant-ui/.scratch/standalone-match/spec.md`, "Contract"). The UI's tickets 04 (Matched badge), 05 (Unmatch) and 08 (smoke test) wait for the release that carries this. Decided by grilling on 2026-12-08.
 
@@ -36,3 +36,14 @@ False or absent when the row has no `match_id`. It must be true on **both** legs
 ## Both are additive
 
 Nothing the UI reads or sends today changes shape or meaning.
+
+## Decisions (grilled 2026-12-08)
+
+1. **`booking_date` is looked up when the Match is read**, not recorded. `getMatch` and `matchTransferLegs` join each leg's Account Posting for its booking date (a booking date never changes; corrections reverse). The API's leg shape is its own (`MatchDetail` legs with a `BookingDate`); `domain.MatchLeg`, the `MatchConfirmed` payload and the Match fold stay as they are.
+2. **The flag is `match_inseparable`**, the word of `/problems/match-inseparable` and `ErrMatchInseparable`.
+3. **Present exactly when `match_id` is**, true or false; absent otherwise.
+4. **On `AccountTransaction` and `Transaction`**, so every row shape that carries `match_id` carries it. Not on `Match`.
+5. **The list computes it in SQL**: left-join the other leg (same `match_id`, other id) and both Accounts' `kind`. An integration test asserts parity with `unmatchTransferLegs` for each case (Accept-created cash leg, manual bank ↔ cash, cash ↔ cash, bank ↔ bank): the flag is true exactly when Unmatch answers 409.
+6. **The single-Transaction responses** (`recordCashTransaction`, `changeTransaction`, `reverseTransaction`) compute it with `Transactions.inseparable` itself, so the SQL in the list is the rule's only copy, and the parity test guards it.
+7. **Glossary**: add **Inseparable** to `internal/ledger/CONTEXT.md` under Transfers, after **In transit**.
+8. **One PR, released as `v0.17.0`**: OpenAPI, ogen regeneration, Bruno examples (`getMatch`, `listAccountTransactions`), integration tests; then close this issue noting the release, which unblocks the UI's tickets 04, 05 and 08.
