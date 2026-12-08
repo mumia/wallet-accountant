@@ -24,13 +24,16 @@ import (
 // keyed is the middleware in front of next, with the caller's token.
 type keyed struct {
 	idem  *idempotency
+	urls  databasetest.URLs
 	token string
 }
 
 func newKeyed(t *testing.T, abandonAfter time.Duration, next http.Handler) keyed {
 	t.Helper()
 
-	pool, err := pgxpool.New(t.Context(), databasetest.New(t).App)
+	urls := databasetest.New(t)
+
+	pool, err := pgxpool.New(t.Context(), urls.App)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -43,6 +46,7 @@ func newKeyed(t *testing.T, abandonAfter time.Duration, next http.Handler) keyed
 		idem: &idempotency{
 			pool: pool, auth: auth, logger: slog.New(slog.DiscardHandler), next: next, abandonAfter: abandonAfter,
 		},
+		urls:  urls,
 		token: auth.Token(authn.Identity{Issuer: "https://issuer.example", Subject: "alice"}),
 	}
 }
@@ -167,8 +171,9 @@ func TestAResponseUnderAHouseholdsPathIsStoredInItsScope(t *testing.T) {
 	var runs atomic.Int32
 
 	k := newKeyed(t, time.Hour, created(&runs))
-	household := uuid.New()
-	path := PathPrefix + "/realms/" + uuid.NewString() + "/households/" + household.String() + "/things"
+	realm, household := uuid.New(), uuid.New()
+	databasetest.SeedHousehold(t, k.urls, realm, household)
+	path := PathPrefix + "/realms/" + realm.String() + "/households/" + household.String() + "/things"
 
 	if res, _ := k.postTo(t, path); res.Code != http.StatusCreated {
 		t.Fatalf("first request = %d %s, want 201", res.Code, res.Body)
@@ -181,7 +186,7 @@ func TestAResponseUnderAHouseholdsPathIsStoredInItsScope(t *testing.T) {
 	var inHousehold, withKey int
 
 	err := pgx.BeginFunc(t.Context(), k.idem.pool, func(tx pgx.Tx) error {
-		if err := setScope(t.Context(), tx, household); err != nil {
+		if err := setScope(t.Context(), tx, responseScope{realm: realm, household: household}); err != nil {
 			return err
 		}
 
@@ -189,12 +194,12 @@ func TestAResponseUnderAHouseholdsPathIsStoredInItsScope(t *testing.T) {
 			return err
 		}
 
-		if err := setScope(t.Context(), tx, uuid.Nil); err != nil {
+		if err := setScope(t.Context(), tx, responseScope{}); err != nil {
 			return err
 		}
 
 		return tx.QueryRow(t.Context(), `SELECT count(*) FROM idempotency_keys
-			WHERE household_id = $1 AND body IS NULL`, household).Scan(&withKey)
+			WHERE realm_id = $1 AND household_id = $2 AND body IS NULL`, realm, household).Scan(&withKey)
 	})
 	if err != nil {
 		t.Fatal(err)

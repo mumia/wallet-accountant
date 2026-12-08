@@ -189,14 +189,15 @@ func TestAChangeFromAPastDateRaisesNothingForHistory(t *testing.T) {
 	}
 }
 
-// Each Household's sweep sees only its own rows (ADR-0014).
-func TestEachHouseholdIsSweptInItsOwnScope(t *testing.T) {
+// The sweep visits every Realm, then each of its Households, and each
+// Household's sweep sees only its own rows (ADR-0014, ADR-0030).
+func TestEachHouseholdOfEveryRealmIsSweptInItsOwnScope(t *testing.T) {
 	t.Parallel()
 
 	clock := newClock(day("2026-03-10"))
 	app := apitest.Start(t, apitest.WithClock(clock.read))
 	alice := newFixture(t, app, "alice")
-	bob := newFixture(t, app, "bob")
+	bob := newFixtureIn(t, app, app.NewRealm(t), "bob")
 
 	alicePhone := alice.scheduled(t, monthlyBody("Phone", alice.wallet, alice.category(t, "Bills", "EXPENSE", ""),
 		"-20.00", "2026-03-12")).ScheduledTransactionID
@@ -206,7 +207,7 @@ func TestEachHouseholdIsSweptInItsOwnScope(t *testing.T) {
 	clock.set(day("2026-03-20"))
 
 	if raised := app.SweepMissingPayments(t); raised != 2 {
-		t.Errorf("raised = %d, want one per Household", raised)
+		t.Errorf("raised = %d, want one per Household, in either Realm", raised)
 	}
 
 	if got := alice.notifications(t); len(got) != 1 || got[0].ScheduledTransactionID != alicePhone ||

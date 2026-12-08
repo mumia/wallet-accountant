@@ -120,6 +120,7 @@ func (c *Codec[E]) Decode(ce CloudEvent) (decider.Envelope[E], error) {
 		StreamID:      ce.Subject,
 		StreamVersion: ce.StreamVersion,
 		Time:          ce.Time,
+		RealmID:       ce.RealmID,
 		HouseholdID:   ce.HouseholdID,
 		ActorID:       ce.ActorID,
 		Event:         event,

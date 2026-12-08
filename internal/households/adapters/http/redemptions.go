@@ -18,9 +18,8 @@ import (
 // already belongs to.
 const AlreadyAMemberType = "/problems/already-a-member"
 
-// CreateRedemption implements createRedemption: redeeming an Invitation as a
-// User. Until ticket 02 of .scratch/realms, it redeems Invitations to a
-// Household only, as Join Household.
+// CreateRedemption implements createRedemption: redeeming an Invitation of
+// any kind as a User.
 func (h *Handler) CreateRedemption(ctx context.Context, req *oas.RedemptionCreation, _ oas.CreateRedemptionParams,
 ) (oas.CreateRedemptionRes, error) {
 	id, ok := authn.IdentityFrom(ctx)
@@ -28,11 +27,7 @@ func (h *Handler) CreateRedemption(ctx context.Context, req *oas.RedemptionCreat
 		return nil, errNoIdentity
 	}
 
-	if req.RealmName.Set {
-		return nil, httpapi.ErrNotImplemented // naming a Realm comes with ticket 02
-	}
-
-	joined, err := h.users.Join(ctx, id, string(req.InvitationCode))
+	redeemed, err := h.users.Redeem(ctx, id, string(req.InvitationCode), string(req.RealmName.Or("")))
 
 	switch {
 	case errors.Is(err, app.ErrRegistrationRequired):
@@ -44,23 +39,27 @@ func (h *Handler) CreateRedemption(ctx context.Context, req *oas.RedemptionCreat
 			"You are already a member of this Household. The Invitation code is still unused.")
 
 		return new(oas.CreateRedemptionConflict(p)), nil
+	case errors.Is(err, app.ErrRealmNameRequired):
+		return new(oas.CreateRedemptionUnprocessableEntity(realmNameRequired())), nil
+	case errors.Is(err, app.ErrInvalidRealm):
+		return new(oas.CreateRedemptionUnprocessableEntity(blankRealmName())), nil
 	case err != nil:
 		return nil, fmt.Errorf("create redemption: %w", err)
 	}
 
-	// The response holds the Household's data, so a replay of it is stored
-	// in that Household's scope.
-	httpapi.ResponseBelongsTo(ctx, joined.ID)
-
-	return redemptionResponse(joined), nil
+	return redemptionResponse(ctx, redeemed), nil
 }
 
 // redemptionResponse answers a redemption with the Realm and the Household
-// joined, if it has an ID. Until codes have a Realm (ticket 02), the Realm is
-// placeholderRealm.
-func redemptionResponse(joined app.Household) *oas.Redemption {
-	out := &oas.Redemption{Realm: placeholderRealm()}
-	if joined.ID != uuid.Nil {
+// joined, if it has an ID. A response holding a Household's data is stored
+// in that Household's scope for a replay.
+func redemptionResponse(ctx context.Context, redeemed app.Redeemed) *oas.Redemption {
+	out := &oas.Redemption{Realm: oas.Realm{
+		ID: redeemed.Realm.ID, Name: redeemed.Realm.Name, IsOperator: redeemed.Realm.IsOperator,
+	}}
+
+	if joined := redeemed.Household; joined.ID != uuid.Nil {
+		httpapi.ResponseBelongsTo(ctx, joined.RealmID, joined.ID)
 		out.Household = oas.NewOptHousehold(*householdResponse(joined))
 	}
 

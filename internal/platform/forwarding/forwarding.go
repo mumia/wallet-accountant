@@ -19,7 +19,6 @@ import (
 	"github.com/ThreeDotsLabs/watermill"
 	wsql "github.com/ThreeDotsLabs/watermill-sql/v4/pkg/sql"
 	"github.com/ThreeDotsLabs/watermill/message"
-	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"go.opentelemetry.io/otel/attribute"
@@ -262,17 +261,14 @@ func (t *guardedTx) Rollback() error {
 }
 
 func attempt(ctx context.Context, tx pgx.Tx, h Handler, ev eventstore.CloudEvent) error {
-	household := ""
-	if ev.HouseholdID != uuid.Nil {
-		household = ev.HouseholdID.String()
-	}
-
 	if _, err := tx.Exec(ctx, `SET LOCAL ROLE wa_app`); err != nil {
 		return fmt.Errorf("set role: %w", err)
 	}
 
-	if _, err := tx.Exec(ctx, `SELECT set_config('app.household_id', $1, true)`, household); err != nil {
-		return fmt.Errorf("set household: %w", err)
+	// The event's own scope: its Realm and Household, neither for an
+	// instance-level event (ADR-0030).
+	if err := eventstore.SetScope(ctx, tx, ev.RealmID, ev.HouseholdID); err != nil {
+		return err //nolint:wrapcheck // already wrapped by the event store
 	}
 
 	tag, err := tx.Exec(ctx, `INSERT INTO processed_events (consumer_group, event_id) VALUES ($1, $2) ON CONFLICT DO NOTHING`, h.Name, ev.ID)

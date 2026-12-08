@@ -25,6 +25,13 @@ const (
 	HouseholdMemberAddedType   = "io.walletaccountant.households.household.memberadded.v1"
 	HouseholdMemberRemovedType = "io.walletaccountant.households.household.memberremoved.v1"
 
+	RealmStreamType           = "households.realm"
+	RealmCreatedType          = "io.walletaccountant.households.realm.created.v1"
+	RealmNamedType            = "io.walletaccountant.households.realm.named.v1"
+	RealmOperatorPromotedType = "io.walletaccountant.households.realm.operatorpromoted.v1"
+	AdmissionStreamType       = "households.admission"
+	AdmissionGrantedType      = "io.walletaccountant.households.admission.granted.v1"
+
 	NotificationStreamType = "households.notification"
 	NotificationRaisedType = "io.walletaccountant.households.notification.raised.v1"
 	NotificationReadType   = "io.walletaccountant.households.notification.read.v1"
@@ -55,7 +62,41 @@ type (
 	UserAggregate = eventstore.Aggregate[domain.UserState, domain.UserCommand, domain.UserEvent]
 	// HouseholdAggregate is the Household Decider wired to the runtime.
 	HouseholdAggregate = eventstore.Aggregate[domain.HouseholdState, domain.HouseholdCommand, domain.HouseholdEvent]
+	// RealmAggregate is the Realm Decider wired to the runtime.
+	RealmAggregate = eventstore.Aggregate[domain.RealmState, domain.RealmCommand, domain.RealmEvent]
+	// AdmissionAggregate is the Admission Decider wired to the runtime.
+	AdmissionAggregate = eventstore.Aggregate[domain.AdmissionState, domain.AdmissionCommand, domain.AdmissionEvent]
 )
+
+// NewRealmAggregate wires the Realm Decider to its fold store.
+func NewRealmAggregate(folds eventstore.FoldStore[domain.RealmState]) RealmAggregate {
+	codec := eventstore.NewCodec[domain.RealmEvent](Source)
+	eventstore.Register[domain.RealmEvent, domain.RealmCreated](codec, RealmCreatedType)
+	eventstore.Register[domain.RealmEvent, domain.RealmNamed](codec, RealmNamedType)
+	eventstore.Register[domain.RealmEvent, domain.RealmOperatorPromoted](codec, RealmOperatorPromotedType)
+
+	return RealmAggregate{
+		StreamType:        RealmStreamType,
+		Decider:           domain.Realm,
+		Codec:             codec,
+		Folds:             folds,
+		FoldSchemaVersion: 1,
+	}
+}
+
+// NewAdmissionAggregate wires the Admission Decider to its fold store.
+func NewAdmissionAggregate(folds eventstore.FoldStore[domain.AdmissionState]) AdmissionAggregate {
+	codec := eventstore.NewCodec[domain.AdmissionEvent](Source)
+	eventstore.Register[domain.AdmissionEvent, domain.AdmissionGranted](codec, AdmissionGrantedType)
+
+	return AdmissionAggregate{
+		StreamType:        AdmissionStreamType,
+		Decider:           domain.Admission,
+		Codec:             codec,
+		Folds:             folds,
+		FoldSchemaVersion: 1,
+	}
+}
 
 // NewInvitationAggregate wires the Invitation Decider to its fold store.
 func NewInvitationAggregate(folds eventstore.FoldStore[domain.InvitationState]) InvitationAggregate {

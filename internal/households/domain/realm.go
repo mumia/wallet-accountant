@@ -1,0 +1,162 @@
+package domain
+
+import (
+	"errors"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/mumia/wallet-accountant/internal/sharedkernel"
+	"github.com/mumia/wallet-accountant/internal/sharedkernel/decider"
+)
+
+var (
+	// ErrRealmAlreadyCreated is returned for creating a Realm twice.
+	ErrRealmAlreadyCreated = errors.New("realm already created")
+	// ErrRealmNotCreated is returned for a command to a Realm that was never
+	// created.
+	ErrRealmNotCreated = errors.New("realm not created")
+	// ErrRealmNameRequired is returned for a blank Realm name.
+	ErrRealmNameRequired = errors.New("realm name required")
+	// ErrRealmAlreadyNamed is returned for naming a Realm that has a name:
+	// only redeeming its bootstrap Invitation names it.
+	ErrRealmAlreadyNamed = errors.New("realm already named")
+	// ErrNotAdmitted is returned for promoting a User who has no Admission
+	// to the Realm.
+	ErrNotAdmitted = errors.New("user not admitted to the realm")
+)
+
+// RealmState is a Realm's fold (ADR-0030): its name, when it was created,
+// and its Operators. It holds the whole set of Operators, so it alone
+// enforces that a Realm always has one.
+type RealmState struct {
+	Created   bool
+	CreatedAt time.Time
+	// Name is empty until the bootstrap Invitation is redeemed.
+	Name string
+	// Operators are the Realm's Operators, in the order they were
+	// promoted, with when.
+	Operators  []sharedkernel.ID
+	PromotedAt map[sharedkernel.ID]time.Time
+}
+
+// IsOperator reports whether the User is an Operator of the Realm.
+func (s RealmState) IsOperator(user sharedkernel.ID) bool { return slices.Contains(s.Operators, user) }
+
+type (
+	// RealmCommand is a command to a Realm.
+	RealmCommand interface{ isRealmCommand() }
+
+	// CreateRealm creates a Realm with no name and no Operator, as the
+	// bootstrap run mode does.
+	CreateRealm struct{}
+
+	// NameRealm gives the Realm its name, as redeeming its bootstrap
+	// Invitation does. The name is trimmed and must not be blank.
+	NameRealm struct {
+		Name string
+	}
+
+	// PromoteOperator makes a User an Operator of the Realm. Admitted is
+	// whether the User has an Admission to the Realm, which a promotion
+	// needs: Admissions are streams of their own. Promoting an Operator
+	// records nothing.
+	PromoteOperator struct {
+		UserID   sharedkernel.ID
+		Admitted bool
+	}
+)
+
+func (CreateRealm) isRealmCommand()     {}
+func (NameRealm) isRealmCommand()       {}
+func (PromoteOperator) isRealmCommand() {}
+
+type (
+	// RealmEvent is a Realm's event.
+	RealmEvent interface{ isRealmEvent() }
+
+	// RealmCreated is recorded when the bootstrap run mode creates a Realm.
+	// It has no actor.
+	RealmCreated struct{}
+
+	// RealmNamed is recorded when the redeemer of the bootstrap Invitation
+	// names the Realm.
+	RealmNamed struct {
+		Name string `json:"name"`
+	}
+
+	// RealmOperatorPromoted is recorded when a User becomes an Operator.
+	RealmOperatorPromoted struct {
+		UserID sharedkernel.ID `json:"userid"`
+	}
+)
+
+func (RealmCreated) isRealmEvent()          {}
+func (RealmNamed) isRealmEvent()            {}
+func (RealmOperatorPromoted) isRealmEvent() {}
+
+// Realm is the Realm Decider, in its Realm's scope (ADR-0030).
+var Realm = decider.Decider[RealmState, RealmCommand, RealmEvent]{
+	Decide: decideRealm,
+	Evolve: evolveRealm,
+}
+
+func decideRealm(s RealmState, c RealmCommand) ([]RealmEvent, error) {
+	if _, creating := c.(CreateRealm); creating {
+		if s.Created {
+			return nil, ErrRealmAlreadyCreated
+		}
+
+		return []RealmEvent{RealmCreated{}}, nil
+	}
+
+	if !s.Created {
+		return nil, ErrRealmNotCreated
+	}
+
+	switch c := c.(type) {
+	case NameRealm:
+		name := strings.TrimSpace(c.Name)
+
+		switch {
+		case name == "":
+			return nil, ErrRealmNameRequired
+		case s.Name != "":
+			return nil, ErrRealmAlreadyNamed
+		}
+
+		return []RealmEvent{RealmNamed{Name: name}}, nil
+	case PromoteOperator:
+		switch {
+		case !c.Admitted:
+			return nil, ErrNotAdmitted
+		case s.IsOperator(c.UserID):
+			return nil, nil
+		}
+
+		return []RealmEvent{RealmOperatorPromoted{UserID: c.UserID}}, nil
+	default:
+		return nil, nil
+	}
+}
+
+func evolveRealm(s RealmState, e decider.Envelope[RealmEvent]) RealmState {
+	switch ev := e.Event.(type) {
+	case RealmCreated:
+		s.Created, s.CreatedAt = true, e.Time
+	case RealmNamed:
+		s.Name = ev.Name
+	case RealmOperatorPromoted:
+		s.Operators = append(slices.Clone(s.Operators), ev.UserID)
+
+		promoted := make(map[sharedkernel.ID]time.Time, len(s.PromotedAt)+1)
+		for user, at := range s.PromotedAt {
+			promoted[user] = at
+		}
+
+		promoted[ev.UserID] = e.Time
+		s.PromotedAt = promoted
+	}
+
+	return s
+}

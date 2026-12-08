@@ -52,22 +52,22 @@ const (
 // householdPath matches the path of a Household-scoped route, in its Realm
 // under PathPrefix.
 var householdPath = regexp.MustCompile(`^` + regexp.QuoteMeta(PathPrefix) +
-	`/realms/[0-9a-fA-F-]{36}/households/([0-9a-fA-F-]{36})(?:/|$)`)
+	`/realms/([0-9a-fA-F-]{36})/households/([0-9a-fA-F-]{36})(?:/|$)`)
 
 type responseScopeKey struct{}
 
 // responseScope is where a successful response's data belongs.
 type responseScope struct {
-	household uuid.UUID
+	realm, household uuid.UUID
 }
 
 // ResponseBelongsTo records that the response to the request of ctx holds
-// the Household's data, for a request whose path doesn't name it, such as
-// creating a Household. A replay of the response is then stored in that
-// Household's scope (ADR-0014).
-func ResponseBelongsTo(ctx context.Context, household uuid.UUID) {
+// the data of the Household, in its Realm, for a request whose path doesn't
+// name it, such as creating a Household. A replay of the response is then
+// stored in that Household's scope (ADR-0014, ADR-0030).
+func ResponseBelongsTo(ctx context.Context, realm, household uuid.UUID) {
 	if s, ok := ctx.Value(responseScopeKey{}).(*responseScope); ok {
-		s.household = household
+		s.realm, s.household = realm, household
 	}
 }
 
@@ -150,7 +150,9 @@ func (i *idempotency) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 	scope := &responseScope{}
 	if m := householdPath.FindStringSubmatch(r.URL.Path); m != nil {
-		scope.household, _ = uuid.Parse(m[1]) // uuid.Nil if malformed: ogen refuses it
+		// uuid.Nil if malformed: ogen refuses it.
+		scope.realm, _ = uuid.Parse(m[1])
+		scope.household, _ = uuid.Parse(m[2])
 	}
 
 	// The outcome is recorded even if the client has gone away.
@@ -160,7 +162,7 @@ func (i *idempotency) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	i.serveReserved(done, keyID, stored.reservedAt, rec, r.WithContext(context.WithValue(ctx, responseScopeKey{}, scope)))
 
 	if rec.status >= statusSuccessFirst && rec.status <= statusSuccessLast {
-		if err := i.complete(done, keyID, stored.reservedAt, scope.household, rec.response()); err != nil {
+		if err := i.complete(done, keyID, stored.reservedAt, *scope, rec.response()); err != nil {
 			// The key stays reserved: a retry gets 409, never a second run.
 			i.logger.ErrorContext(ctx, "store idempotent response", "error", err)
 		}
@@ -233,7 +235,7 @@ type storedKey struct {
 func (i *idempotency) reserve(ctx context.Context, keyID, requestHash string) (storedKey, error) {
 	var stored storedKey
 
-	err := i.inScope(ctx, uuid.Nil, func(tx pgx.Tx) error {
+	err := i.inScope(ctx, responseScope{}, func(tx pgx.Tx) error {
 		err := tx.QueryRow(ctx, `INSERT INTO idempotency_keys (key_id, request_hash, created_at)
 			VALUES ($1, $2, clock_timestamp())
 			ON CONFLICT (key_id) DO NOTHING RETURNING created_at`, keyID, requestHash).Scan(&stored.reservedAt)
@@ -248,17 +250,17 @@ func (i *idempotency) reserve(ctx context.Context, keyID, requestHash string) (s
 		}
 
 		var (
-			hash      string
-			completed bool
-			household *uuid.UUID
-			status    *int
-			res       storedResponse
+			hash             string
+			completed        bool
+			realm, household *uuid.UUID
+			status           *int
+			res              storedResponse
 		)
 
-		err = tx.QueryRow(ctx, `SELECT request_hash, completed_at IS NOT NULL, household_id, status,
+		err = tx.QueryRow(ctx, `SELECT request_hash, completed_at IS NOT NULL, realm_id, household_id, status,
 			COALESCE(content_type, ''), COALESCE(location, ''), COALESCE(body, ''::bytea)
 			FROM idempotency_keys WHERE key_id = $1`, keyID).
-			Scan(&hash, &completed, &household, &status, &res.contentType, &res.location, &res.body)
+			Scan(&hash, &completed, &realm, &household, &status, &res.contentType, &res.location, &res.body)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return errKeyReleased
 		}
@@ -272,9 +274,9 @@ func (i *idempotency) reserve(ctx context.Context, keyID, requestHash string) (s
 			stored.state = keyMismatch
 		case !completed:
 			stored.state, stored.reservedAt, err = i.takeOver(ctx, tx, keyID)
-		case household != nil:
+		case realm != nil && household != nil:
 			stored.state = keyCompleted
-			stored.response, err = householdResponse(ctx, tx, *household, keyID)
+			stored.response, err = householdResponse(ctx, tx, responseScope{realm: *realm, household: *household}, keyID)
 		default:
 			stored.state = keyCompleted
 			res.status = derefStatus(status)
@@ -316,15 +318,15 @@ func (i *idempotency) takeOver(ctx context.Context, tx pgx.Tx, keyID string) (ke
 	return keyReserved, reservedAt, nil
 }
 
-func householdResponse(ctx context.Context, tx pgx.Tx, household uuid.UUID, keyID string) (storedResponse, error) {
-	if err := setScope(ctx, tx, household); err != nil {
+func householdResponse(ctx context.Context, tx pgx.Tx, scope responseScope, keyID string) (storedResponse, error) {
+	if err := setScope(ctx, tx, scope); err != nil {
 		return storedResponse{}, err
 	}
 
 	var res storedResponse
 
 	err := tx.QueryRow(ctx, `SELECT status, COALESCE(content_type, ''), COALESCE(location, ''), body
-		FROM idempotency_responses WHERE household_id = $1 AND key_id = $2`, household, keyID).
+		FROM idempotency_responses WHERE household_id = $1 AND key_id = $2`, scope.household, keyID).
 		Scan(&res.status, &res.contentType, &res.location, &res.body)
 	if err != nil {
 		return storedResponse{}, fmt.Errorf("read stored response: %w", err)
@@ -335,11 +337,15 @@ func householdResponse(ctx context.Context, tx pgx.Tx, household uuid.UUID, keyI
 
 // complete stores the response of the request that reserved the key at
 // reservedAt; nothing is stored if its reservation was taken over.
-func (i *idempotency) complete(ctx context.Context, keyID string, reservedAt time.Time, household uuid.UUID,
+func (i *idempotency) complete(ctx context.Context, keyID string, reservedAt time.Time, scope responseScope,
 	res storedResponse,
 ) error {
-	return i.inScope(ctx, household, func(tx pgx.Tx) error {
-		if household == uuid.Nil {
+	if scope.realm == uuid.Nil || scope.household == uuid.Nil {
+		scope = responseScope{}
+	}
+
+	return i.inScope(ctx, scope, func(tx pgx.Tx) error {
+		if scope.household == uuid.Nil {
 			tag, err := tx.Exec(ctx, `UPDATE idempotency_keys
 				SET completed_at = now(), status = $3, content_type = NULLIF($4, ''), location = NULLIF($5, ''), body = $6
 				WHERE key_id = $1 AND created_at = $2 AND completed_at IS NULL`,
@@ -357,16 +363,16 @@ func (i *idempotency) complete(ctx context.Context, keyID string, reservedAt tim
 
 		if _, err := tx.Exec(ctx, `INSERT INTO idempotency_responses (household_id, key_id, status, content_type, location, body)
 			VALUES ($1, $2, $3, NULLIF($4, ''), NULLIF($5, ''), $6)`,
-			household, keyID, res.status, res.contentType, res.location, res.body); err != nil {
+			scope.household, keyID, res.status, res.contentType, res.location, res.body); err != nil {
 			return fmt.Errorf("store response: %w", err)
 		}
 
-		if err := setScope(ctx, tx, uuid.Nil); err != nil {
+		if err := setScope(ctx, tx, responseScope{}); err != nil {
 			return err
 		}
 
-		tag, err := tx.Exec(ctx, `UPDATE idempotency_keys SET completed_at = now(), household_id = $3
-			WHERE key_id = $1 AND created_at = $2 AND completed_at IS NULL`, keyID, reservedAt, household)
+		tag, err := tx.Exec(ctx, `UPDATE idempotency_keys SET completed_at = now(), realm_id = $3, household_id = $4
+			WHERE key_id = $1 AND created_at = $2 AND completed_at IS NULL`, keyID, reservedAt, scope.realm, scope.household)
 		if err != nil {
 			return fmt.Errorf("complete key: %w", err)
 		}
@@ -383,7 +389,7 @@ func (i *idempotency) complete(ctx context.Context, keyID string, reservedAt tim
 // release frees the key of a request that didn't succeed, unless a retry
 // took its reservation over.
 func (i *idempotency) release(ctx context.Context, keyID string, reservedAt time.Time) error {
-	return i.inScope(ctx, uuid.Nil, func(tx pgx.Tx) error {
+	return i.inScope(ctx, responseScope{}, func(tx pgx.Tx) error {
 		if _, err := tx.Exec(ctx, `DELETE FROM idempotency_keys WHERE key_id = $1 AND created_at = $2 AND completed_at IS NULL`,
 			keyID, reservedAt); err != nil {
 			return fmt.Errorf("release: %w", err)
@@ -393,11 +399,11 @@ func (i *idempotency) release(ctx context.Context, keyID string, reservedAt time
 	})
 }
 
-// inScope runs fn in a committed transaction as wa_app, with app.household_id
-// set to household (instance scope for uuid.Nil).
-func (i *idempotency) inScope(ctx context.Context, household uuid.UUID, fn func(pgx.Tx) error) error {
+// inScope runs fn in a committed transaction as wa_app, with app.realm_id
+// and app.household_id set to scope (instance scope for the zero scope).
+func (i *idempotency) inScope(ctx context.Context, scope responseScope, fn func(pgx.Tx) error) error {
 	err := pgx.BeginFunc(ctx, i.pool, func(tx pgx.Tx) error {
-		if err := setScope(ctx, tx, household); err != nil {
+		if err := setScope(ctx, tx, scope); err != nil {
 			return err
 		}
 
@@ -410,17 +416,21 @@ func (i *idempotency) inScope(ctx context.Context, household uuid.UUID, fn func(
 	return nil
 }
 
-func setScope(ctx context.Context, tx pgx.Tx, household uuid.UUID) error {
-	setting := ""
-	if household != uuid.Nil {
-		setting = household.String()
-	}
-
-	if _, err := tx.Exec(ctx, `SELECT set_config('app.household_id', $1, true)`, setting); err != nil {
-		return fmt.Errorf("set household: %w", err)
+func setScope(ctx context.Context, tx pgx.Tx, scope responseScope) error {
+	if _, err := tx.Exec(ctx, `SELECT set_config('app.realm_id', $1, true), set_config('app.household_id', $2, true)`,
+		setting(scope.realm), setting(scope.household)); err != nil {
+		return fmt.Errorf("set scope: %w", err)
 	}
 
 	return nil
+}
+
+func setting(id uuid.UUID) string {
+	if id == uuid.Nil {
+		return ""
+	}
+
+	return id.String()
 }
 
 func derefStatus(s *int) int {

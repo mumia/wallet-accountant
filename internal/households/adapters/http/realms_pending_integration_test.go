@@ -12,8 +12,8 @@ import (
 )
 
 // The Realms contract (ticket 01 of .scratch/realms) is wired before it is
-// built: every new operation, and naming a Realm when redeeming a code,
-// answers 501 until its ticket lands. Each ticket deletes its cases here.
+// built: every new operation answers 501 until its ticket lands. Each
+// ticket deletes its cases here.
 func TestRealmOperationsAnswerNotImplementedYet(t *testing.T) {
 	t.Parallel()
 	app := apitest.Start(t)
@@ -22,16 +22,6 @@ func TestRealmOperationsAnswerNotImplementedYet(t *testing.T) {
 	anID := uuid.NewString()
 
 	for name, send := range map[string]func() *apitest.Response{
-		"createRegistration with realm_name (02)": func() *apitest.Response {
-			return app.Post(t, "/api/registrations", app.TokenFor("https://issuer.example", "bea"), map[string]string{
-				"invitation_code": app.SeedInvitation(t), "display_name": "Bea", "realm_name": "The Silvas",
-			})
-		},
-		"createRedemption with realm_name (02)": func() *apitest.Response {
-			return app.Post(t, "/api/redemptions", token, map[string]string{
-				"invitation_code": app.SeedInvitation(t), "realm_name": "The Silvas",
-			})
-		},
 		"listRealms (03)": func() *apitest.Response { return app.Get(t, "/api/realms", token) },
 		"getRealm (03)":   func() *apitest.Response { return app.Get(t, base, token) },
 		"changeRealm (03)": func() *apitest.Response {

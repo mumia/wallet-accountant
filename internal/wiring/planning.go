@@ -265,7 +265,7 @@ func budgetMerge() forwarding.Handler {
 		ledgerpg.CategoryReader{})
 	households := householdsapp.NewHouseholds(nil,
 		householdsapp.NewHouseholdAggregate(householdspg.HouseholdFolds{}),
-		householdspg.Lookups{}, householdspg.HouseholdLookups{}, categories)
+		householdspg.Lookups{}, householdspg.RealmLookups{}, householdspg.HouseholdLookups{}, categories)
 	merges := planningapp.NewBudgetMerges(planningLedger{categories: categories}, households,
 		planningapp.NewBudgetAggregate(planningpg.BudgetFolds{}))
 

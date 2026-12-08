@@ -96,7 +96,7 @@ func TestACommandAppendsItsEventsAndSavesTheFold(t *testing.T) {
 	t.Parallel()
 	e := setup(t)
 	household := uuid.New()
-	scope := eventstore.Scope{HouseholdID: household}
+	scope := eventstore.Scope{RealmID: uuid.New(), HouseholdID: household}
 	stream := uuid.Must(uuid.NewV7())
 
 	e.add(t, scope, stream, 5)
@@ -128,7 +128,7 @@ func TestACommandAppendsItsEventsAndSavesTheFold(t *testing.T) {
 func TestTheLiveFoldIsWhatAReplayProduces(t *testing.T) {
 	t.Parallel()
 	e := setup(t)
-	scope := eventstore.Scope{HouseholdID: uuid.New()}
+	scope := householdScope()
 
 	res := e.add(t, scope, uuid.Must(uuid.NewV7()), 1)
 
@@ -145,7 +145,7 @@ func TestEventsAreStampedOnce(t *testing.T) {
 	ctx, span := spans.Tracer("test").Start(context.Background(), "command")
 
 	e := setup(t)
-	scope := eventstore.Scope{HouseholdID: uuid.New(), ActorID: uuid.New(), CorrelationID: uuid.New(), CausationID: uuid.New()}
+	scope := eventstore.Scope{RealmID: uuid.New(), HouseholdID: uuid.New(), ActorID: uuid.New(), CorrelationID: uuid.New(), CausationID: uuid.New()}
 	stream := uuid.Must(uuid.NewV7())
 
 	err := e.store.InTx(ctx, scope, func(ctx context.Context, tx *eventstore.Tx) error {
@@ -177,7 +177,7 @@ func TestEventsAreStampedOnce(t *testing.T) {
 		t.Errorf("subject %s, streamtype %q, source %q", ev.Subject, ev.StreamType, ev.Source)
 	}
 
-	if ev.HouseholdID != scope.HouseholdID || ev.ActorID != scope.ActorID ||
+	if ev.RealmID != scope.RealmID || ev.HouseholdID != scope.HouseholdID || ev.ActorID != scope.ActorID ||
 		ev.CorrelationID != scope.CorrelationID || ev.CausationID != scope.CausationID {
 		t.Errorf("event %+v does not carry the scope %+v", ev, scope)
 	}
@@ -191,7 +191,7 @@ func TestEventsAreStampedOnce(t *testing.T) {
 func TestARejectedCommandRecordsNothing(t *testing.T) {
 	t.Parallel()
 	e := setup(t)
-	scope := eventstore.Scope{HouseholdID: uuid.New()}
+	scope := householdScope()
 	stream := uuid.Must(uuid.NewV7())
 
 	e.add(t, scope, stream, 100)
@@ -217,7 +217,7 @@ func TestARejectedCommandRecordsNothing(t *testing.T) {
 func TestAVersionConflictRetriesTheCommand(t *testing.T) {
 	t.Parallel()
 	e := setup(t)
-	scope := eventstore.Scope{HouseholdID: uuid.New()}
+	scope := householdScope()
 
 	for _, c := range []struct {
 		name     string
@@ -268,7 +268,7 @@ func TestAVersionConflictIsReportedAfterTheLastAttempt(t *testing.T) {
 func TestAStaleFoldIsRebuiltFromItsStreamOnLoad(t *testing.T) {
 	t.Parallel()
 	e := setup(t)
-	scope := eventstore.Scope{HouseholdID: uuid.New()}
+	scope := householdScope()
 	stream := uuid.Must(uuid.NewV7())
 
 	e.add(t, scope, stream, 2)
@@ -289,20 +289,22 @@ func TestAStaleFoldIsRebuiltFromItsStreamOnLoad(t *testing.T) {
 	}
 }
 
-func TestRebuildRecomputesEveryFoldOfEveryHousehold(t *testing.T) {
+func TestRebuildRecomputesEveryFoldOfEveryRealmAndHousehold(t *testing.T) {
 	t.Parallel()
 	e := setup(t)
-	h1, h2 := eventstore.Scope{HouseholdID: uuid.New()}, eventstore.Scope{HouseholdID: uuid.New()}
-	s1, s2, s3 := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
+	h1, h2 := householdScope(), householdScope()
+	r1 := eventstore.Scope{RealmID: h1.RealmID}
+	s1, s2, s3, s4 := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 
 	e.add(t, h1, s1, 1)
 	e.add(t, h1, s1, 2)
 	e.add(t, h2, s2, 5)
 	e.add(t, eventstore.Scope{}, s3, 7) // instance level
+	e.add(t, r1, s4, 11)                // Realm level
 
 	e.counter.FoldSchemaVersion = 2
 
-	for _, s := range []uuid.UUID{s1, s2, s3} {
+	for _, s := range []uuid.UUID{s1, s2, s3, s4} {
 		corruptFold(t, e.urls.Owner, s)
 	}
 
@@ -314,12 +316,17 @@ func TestRebuildRecomputesEveryFoldOfEveryHousehold(t *testing.T) {
 		scope  eventstore.Scope
 		stream uuid.UUID
 		value  int64
-	}{{h1, s1, 3}, {h2, s2, 5}, {eventstore.Scope{}, s3, 7}} {
+	}{{h1, s1, 3}, {h2, s2, 5}, {eventstore.Scope{}, s3, 7}, {r1, s4, 11}} {
 		fold, found := e.load(t, c.scope, c.stream)
 		if !found || fold.State.Value != c.value || fold.SchemaVersion != 2 {
 			t.Errorf("stream %s: fold %+v (found %v), want value %d at schema version 2", c.stream, fold, found, c.value)
 		}
 	}
+}
+
+// householdScope is the scope of a new Household in a new Realm.
+func householdScope() eventstore.Scope {
+	return eventstore.Scope{RealmID: uuid.New(), HouseholdID: uuid.New()}
 }
 
 // corruptFold overwrites a stored fold behind the runtime's back, as an

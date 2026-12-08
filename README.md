@@ -10,7 +10,7 @@ make local-ca       # once per Mac: create the mkcert CA and trust it (asks for 
 make local-prefetch # online, once: mirror the env repo's images.lock, so the rest works offline
 make local-up       # the k3d cluster: Traefik, cert-manager, CloudNativePG (apps-db), Zitadel, Headlamp, Swagger UI
 make local-deploy   # build the image and chart from this working tree and roll them out through Flux
-make local-bootstrap   # print a bootstrap Invitation code (only to this terminal)
+make local-bootstrap   # create a Realm: print its ID and bootstrap Invitation code (only to this terminal; REALM=<id> reissues)
 make lint test test-integration
 ```
 
@@ -40,7 +40,7 @@ Production is the env repo's `clusters/prod`: a k3s VM on the homelab, at `https
 
 ```sh
 make prod-check       # build and check clusters/prod without a cluster (REQUIRE_ENCRYPTED=1: every Secret sealed)
-make prod-bootstrap   # print production's bootstrap Invitation code (only to this terminal)
+make prod-bootstrap   # create a Realm in production: print its ID and bootstrap code (only to this terminal; REALM=<id> reissues)
 make prod-bruno-env   # production's api-clients client ID for Bruno's environment prod
 ```
 

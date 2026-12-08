@@ -35,7 +35,11 @@ spec:
     - name: {{ $name }}
       image: {{ include "wa.image" $root }}
       imagePullPolicy: {{ $root.Values.image.pullPolicy }}
+      {{- if and (eq $mode "bootstrap") $root.Values.operatorPod.realm }}
+      args: [{{ $mode | quote }}, "--realm", {{ $root.Values.operatorPod.realm | quote }}]
+      {{- else }}
       args: [{{ $mode | quote }}]
+      {{- end }}
       stdin: true
       env:
         {{- include "wa.appEnv" $root | nindent 8 }}

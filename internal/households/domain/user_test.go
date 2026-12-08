@@ -15,7 +15,6 @@ func register() domain.RegisterUser {
 		Issuer:       "https://issuer.example",
 		Subject:      "subject-1",
 		InvitationID: invitationID,
-		Role:         domain.RoleInstanceAdministrator,
 		DisplayName:  "Ana",
 	}
 }
@@ -29,7 +28,6 @@ func TestRegisteringAUser(t *testing.T) {
 			Issuer:       "https://issuer.example",
 			Subject:      "subject-1",
 			InvitationID: invitationID,
-			Role:         domain.RoleInstanceAdministrator,
 			DisplayName:  "Ana",
 		})
 }
@@ -71,22 +69,6 @@ func TestARegisteredUserCannotRegisterAgain(t *testing.T) {
 	past := []domain.UserEvent{domain.UserRegistered(register())}
 
 	decidertest.Given(t, domain.User, past...).When(register()).ThenError(domain.ErrUserAlreadyRegistered)
-}
-
-func TestTheInstanceAdministratorRoleMakesTheUserInstanceAdministrator(t *testing.T) {
-	t.Parallel()
-
-	admin := domain.UserRegistered(register())
-	plain := domain.UserRegistered(register())
-	plain.Role = domain.RoleUser
-
-	if !decidertest.Given(t, domain.User, domain.UserEvent(admin)).State().IsInstanceAdministrator {
-		t.Error("a User registered with the Instance administrator role is not Instance administrator")
-	}
-
-	if decidertest.Given(t, domain.User, domain.UserEvent(plain)).State().IsInstanceAdministrator {
-		t.Error("a User registered with the user role is Instance administrator")
-	}
 }
 
 func TestRenamingAUserRecordsTheTrimmedName(t *testing.T) {

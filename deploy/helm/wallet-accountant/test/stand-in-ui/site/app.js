@@ -1,8 +1,10 @@
 // The stand-in UI's one page. It reads /config.json (docs/architecture/ui-contract.md),
 // signs in through the `web` app with oidc-client-ts (authorization code with
-// PKCE, public client), and shows /api/me's answer. "Check session" asks
-// Zitadel for a sign-in with prompt=none, which shows whether the Zitadel
-// session is still alive.
+// PKCE, public client), and shows /api/me's answer. "Redeem" redeems an
+// Invitation code, naming its Realm when it is a bootstrap code (ADR-0030):
+// with POST /api/registrations, or POST /api/redemptions for an identity
+// that is already a User. "Check session" asks Zitadel for a sign-in with
+// prompt=none, which shows whether the Zitadel session is still alive.
 "use strict";
 
 const $ = (id) => document.querySelector(`[data-testid="${id}"]`);
@@ -51,11 +53,29 @@ async function main() {
 		return;
 	}
 	$("status").textContent = "signed in";
-	const response = await fetch(`${config.apiBaseUrl}/me`, {
-		headers: { Authorization: `Bearer ${user.access_token}` },
-	});
-	$("me-status").textContent = String(response.status);
-	$("me").textContent = await response.text();
+	const headers = { Authorization: `Bearer ${user.access_token}` };
+	const showMe = async () => {
+		const response = await fetch(`${config.apiBaseUrl}/me`, { headers });
+		$("me-status").textContent = String(response.status);
+		$("me").textContent = await response.text();
+	};
+	await showMe();
+
+	button("redeem").onclick = async () => {
+		const realmName = button("realm-name").value;
+		const post = (path, body) =>
+			fetch(`${config.apiBaseUrl}${path}`, {
+				method: "POST",
+				headers: { ...headers, "Content-Type": "application/json", "Idempotency-Key": crypto.randomUUID() },
+				body: JSON.stringify({ ...body, invitation_code: button("code").value, ...(realmName && { realm_name: realmName }) }),
+			});
+		let response = await post("/registrations", { display_name: button("display-name").value });
+		if (response.status === 409) response = await post("/redemptions", {});
+		$("redeemed-status").textContent = String(response.status);
+		$("redeemed").textContent = await response.text();
+		await showMe();
+	};
+	button("redeem").disabled = false;
 }
 
 main().catch((err) => {

@@ -65,6 +65,16 @@ func TestOperatorPodsRunBootstrapAndRebuildWithoutTheOwnerURL(t *testing.T) {
 	}
 }
 
+func TestTheBootstrapPodReissuesTheCodeOfTheRealmItNames(t *testing.T) {
+	t.Parallel()
+	const realm = "019b0000-0000-7000-8000-00000000a001"
+	pod := Object(overrides(t, combination{database: "external"}.files(),
+		"operatorPod.mode=bootstrap", "operatorPod.realm="+realm))
+	if got := containers(pod)[0].List("args"); !slices.Equal(got, []any{"bootstrap", "--realm", realm}) {
+		t.Errorf("args = %v, want [bootstrap --realm %s]", got, realm)
+	}
+}
+
 func TestNoOperatorPodIsInstalled(t *testing.T) {
 	t.Parallel()
 	for _, c := range combinations() {
