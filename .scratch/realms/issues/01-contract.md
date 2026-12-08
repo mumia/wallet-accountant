@@ -4,7 +4,7 @@
 
 **Blocked by:** —
 
-**Status:** claimed
+**Status:** resolved
 
 - [ ] Every `/households…` path moves under `/realms/{realm_id}`, with a `RealmID` path parameter and no other change to its shape
 - [ ] New operations:
@@ -41,3 +41,5 @@
   3. A User removed from every Realm is Unregistered (story 10), but they are still a User. The contract says `createRegistration` accepts any Unregistered caller, gives the existing User the display name sent, and answers 409 `already-registered` only to a caller admitted to a Realm. `createRedemption` answers 403 `registration-required` to an Unregistered caller. Ticket 02 or 07 should confirm this.
   4. The answer to `createRegistration` is now `{ realm, household? }`, so it no longer carries the User's `user_id` and `display_name`. The UI reads those with `getMe` after registering.
   5. Details the spec leaves open, now in the contract: `promoteOperator` on someone who is already an Operator answers 204 and records nothing; `demoteOperator` on someone who isn't an Operator answers 404; an Operator may demote themselves unless they are the last one.
+
+- Orchestrator: merged into the `realms` PR branch at 6cdb2ec. The annotated tag waits until PR #95 merges into `main`, because the release workflow only accepts tags on `main`. The release that tag cuts also carries ticket 02's database reset, so its upgrade notes must say the database is emptied.

@@ -10,7 +10,7 @@ Instance administrator disappears. Spec: `../spec.md`, "Schema and isolation", "
 
 **Blocked by:** 01
 
-**Status:** ready-for-agent
+**Status:** claimed
 
 - [ ] **Migration.** One new migration (existing ones untouched):
   - empties every table, event store included;
