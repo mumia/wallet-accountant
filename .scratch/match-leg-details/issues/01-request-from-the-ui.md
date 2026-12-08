@@ -7,7 +7,7 @@
 
 **Blocked by:** —
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 **Asked by:** wallet-accountant-ui, while grilling its standalone-match spec (`../wallet-accountant-ui/.scratch/standalone-match/spec.md`, "Contract"). The UI's tickets 04 (Matched badge), 05 (Unmatch) and 08 (smoke test) wait for the release that carries this. Decided by grilling on 2026-12-08.
 
@@ -47,3 +47,7 @@ Nothing the UI reads or sends today changes shape or meaning.
 6. **The single-Transaction responses** (`recordCashTransaction`, `changeTransaction`, `reverseTransaction`) compute it with `Transactions.inseparable` itself, so the SQL in the list is the rule's only copy, and the parity test guards it.
 7. **Glossary**: add **Inseparable** to `internal/ledger/CONTEXT.md` under Transfers, after **In transit**.
 8. **One PR, released as `v0.17.0`**: OpenAPI, ogen regeneration, Bruno examples (`getMatch`, `listAccountTransactions`), integration tests; then close this issue noting the release, which unblocks the UI's tickets 04, 05 and 08.
+
+## Comments
+
+2026-12-08, done: built in #93 and released as `v0.17.0`, tagged on `53eeca9` (the merge of #93). The UI's tickets 04, 05 and 08 can pin `v0.17.0`. Two departures from the decisions above: the single-Transaction seam is tested on `recordCashTransaction` (a cash ↔ cash Transfer answers its leg Matched), since `changeTransaction` refuses Transfer legs; and the Transactions on Occurrences carry `match_inseparable` too, from the list's SQL fragment, shared as `matchInseparableColumn` and `matchInseparableJoins`.
