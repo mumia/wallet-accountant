@@ -16,3 +16,25 @@
 - [ ] `make lint` and `make test-integration` pass
 
 ## Comments
+
+- **Done (agent).**
+  - **The shared Operator check (tickets 04–06: use this).** `realmAccess` in `internal/households/app/realm_access.go`:
+    - `inRealm(ctx, id, fn)` resolves the caller in instance scope, sets the transaction to the path's Realm and checks the Admission. Unregistered → `ErrRegistrationRequired`, not admitted → `ErrRealmNotFound`. `Households.inRealm` (createHousehold, listHouseholds) now delegates to it.
+    - `asOperator(ctx, id, fn)` is `inRealm` plus `RealmLookups.IsOperator`; a non-Operator gets `app.ErrOperatorRequired`. fn gets `(ctx, tx, realm, operator)`, with the Operator as the transaction's actor.
+    - Build one from any service with `realmAccess{store, users: Lookups, realms: RealmLookups}` (see `Realms.access()`).
+    - In the HTTP adapter, `internal/households/adapters/http/realms.go`: `realmNotVisible(err)` → 404 (`ErrRealmNotFound` or `ErrRegistrationRequired`: every operation under `/realms/{realm_id}` answers an Unregistered caller 404), and `operatorRequired()` builds the 403 `/problems/operator-required` (`OperatorRequiredType`). Check `realmNotVisible` before `ErrOperatorRequired`.
+  - **Service.** `app.Realms` gained `List`, `Get` and `Rename`, and `NewRealms` now takes `Lookups` and `RealmLookups`. `wiring.Contexts.Realms` is wired into `householdshttp.NewHandler(users, households, realms)`.
+  - **Lookups.** `RealmLookups` gained `IsOperator` and `AdmittedTo`: the Realm's name, `is_operator` and `granted_at`, in the transaction's Realm.
+  - **listRealms** lists the registry in instance scope, then calls `AdmittedTo` in each Realm's scope, as the exploration notes suggested; there is no cross-Realm index. It leaves out unnamed Realms and sorts by `granted_at`. A User with no Admission gets 403 `registration-required`, as the contract says.
+  - **getRealm** answers 404 to a caller with no Admission, an unknown Realm, and an Unregistered caller.
+  - **changeRealm** goes through `asOperator`.
+    - It records `realm.renamed` (`RealmRenamedType`, `domain.RenameRealm`/`RealmRenamed`) with the trimmed name and the Operator as actor.
+    - A blank name gets 422 `/problems/invalid-realm`, and the same name records nothing.
+    - The fold's `Save` also updates the registry's name, so the `realms` run mode (ticket 07) sees the rename.
+  - **Tests.**
+    - Decider tests in `domain/realm_test.go`.
+    - HTTP tests in `adapters/http/realms_integration_test.go`: listing order and is_operator, unnamed/other Realms left out, 403 Unregistered on list, 404 for another/unknown Realm and an Unregistered caller on get, an Operator of one Realm 404 on another, a non-Operator 403 with the name unchanged, trimming with the event's data and actor, blank 422, and the same name recording nothing.
+    - Its `foundRealm` helper creates a Realm and founds it as a given token, which makes that User an Operator.
+    - The three ticket-03 cases are gone from `realms_pending_integration_test.go`, and the stubs from `pending.go`.
+    - `getRealm` and `changeRealm` are off `pendingOperations` in `internal/wiring/realm_isolation_integration_test.go`, so they must now answer 404 under another or an unknown Realm. Tickets 04–06 remove their own operations from that list too.
+  - `docs/architecture/consistency.md`: new row "Rename Realm (`changeRealm`)", which also describes the two reads.

@@ -53,6 +53,49 @@ func TestARealmIsNamedOnce(t *testing.T) {
 		ThenError(domain.ErrRealmAlreadyNamed)
 }
 
+func TestRenamingARealmTrimsTheName(t *testing.T) {
+	t.Parallel()
+
+	givenRealm(t, domain.RealmCreated{}, domain.RealmNamed{Name: "The Silvas"}).
+		When(domain.RenameRealm{Name: "  The Costas \t"}).
+		Then(domain.RealmRenamed{Name: "The Costas"})
+}
+
+func TestRenamingARealmRefusesABlankName(t *testing.T) {
+	t.Parallel()
+
+	givenRealm(t, domain.RealmCreated{}, domain.RealmNamed{Name: "The Silvas"}).
+		When(domain.RenameRealm{Name: " \t "}).
+		ThenError(domain.ErrRealmNameRequired)
+}
+
+func TestRenamingARealmToItsNameRecordsNothing(t *testing.T) {
+	t.Parallel()
+
+	givenRealm(t, domain.RealmCreated{}, domain.RealmNamed{Name: "The Silvas"}).
+		When(domain.RenameRealm{Name: " The Silvas "}).
+		Then()
+}
+
+func TestARenamedRealmHasItsNewName(t *testing.T) {
+	t.Parallel()
+
+	s := givenRealm(t, domain.RealmCreated{}, domain.RealmNamed{Name: "The Silvas"},
+		domain.RealmRenamed{Name: "The Costas"}).State()
+
+	if s.Name != "The Costas" {
+		t.Errorf("name = %q, want The Costas", s.Name)
+	}
+}
+
+func TestARealmThatWasNeverCreatedCantBeRenamed(t *testing.T) {
+	t.Parallel()
+
+	givenRealm(t).
+		When(domain.RenameRealm{Name: "The Silvas"}).
+		ThenError(domain.ErrRealmNotCreated)
+}
+
 func TestARealmThatWasNeverCreatedCantBeNamed(t *testing.T) {
 	t.Parallel()
 

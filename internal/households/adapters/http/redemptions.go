@@ -54,9 +54,7 @@ func (h *Handler) CreateRedemption(ctx context.Context, req *oas.RedemptionCreat
 // joined, if it has an ID. A response holding a Household's data is stored
 // in that Household's scope for a replay.
 func redemptionResponse(ctx context.Context, redeemed app.Redeemed) *oas.Redemption {
-	out := &oas.Redemption{Realm: oas.Realm{
-		ID: redeemed.Realm.ID, Name: redeemed.Realm.Name, IsOperator: redeemed.Realm.IsOperator,
-	}}
+	out := &oas.Redemption{Realm: *realmResponse(redeemed.Realm)}
 
 	if joined := redeemed.Household; joined.ID != uuid.Nil {
 		httpapi.ResponseBelongsTo(ctx, joined.RealmID, joined.ID)

@@ -235,6 +235,48 @@ func (RealmLookups) IsAdmitted(ctx context.Context, tx *eventstore.Tx, user uuid
 	return admitted, nil
 }
 
+// IsOperator implements app.RealmLookups.
+func (RealmLookups) IsOperator(ctx context.Context, tx *eventstore.Tx, user uuid.UUID) (bool, error) {
+	var operator bool
+
+	err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM operators WHERE realm_id = $1 AND user_id = $2)`,
+		tx.RealmID(), user).Scan(&operator)
+	if err != nil {
+		return false, fmt.Errorf("check operator: %w", err)
+	}
+
+	return operator, nil
+}
+
+// AdmittedTo implements app.RealmLookups.
+func (RealmLookups) AdmittedTo(ctx context.Context, tx *eventstore.Tx, user uuid.UUID) (app.AdmittedRealm, bool, error) {
+	var (
+		got  app.AdmittedRealm
+		name *string
+	)
+
+	err := tx.QueryRow(ctx, `SELECT r.realm_id, r.name, a.granted_at,
+			EXISTS (SELECT 1 FROM operators o WHERE o.realm_id = a.realm_id AND o.user_id = a.user_id)
+		FROM admissions a JOIN realm_folds r ON r.realm_id = a.realm_id
+		WHERE a.realm_id = $1 AND a.user_id = $2`, tx.RealmID(), user).
+		Scan(&got.ID, &name, &got.AdmittedAt, &got.IsOperator)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return app.AdmittedRealm{}, false, nil
+	}
+
+	if err != nil {
+		return app.AdmittedRealm{}, false, fmt.Errorf("read admission: %w", err)
+	}
+
+	if name != nil {
+		got.Name = *name
+	}
+
+	got.AdmittedAt = got.AdmittedAt.UTC()
+
+	return got, true, nil
+}
+
 // optionalText stores an empty string as NULL.
 func optionalText(s string) *string {
 	if s == "" {

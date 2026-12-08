@@ -151,7 +151,7 @@ func runAPI(ctx context.Context, cfg config.Config, tel *telemetry.Telemetry, op
 	contexts := NewContexts(pool, now)
 
 	handler, err := httpapi.NewHandler(apiHandler{
-		Handler:             householdshttp.NewHandler(contexts.Users, contexts.Households),
+		Handler:             householdshttp.NewHandler(contexts.Users, contexts.Households, contexts.Realms),
 		NotificationHandler: householdshttp.NewNotificationHandler(contexts.Notifications),
 		InvitationHandler:   householdshttp.NewInvitationHandler(contexts.Invitations),
 		ledgerHandler:       ledgerhttp.NewHandler(contexts.Categories),

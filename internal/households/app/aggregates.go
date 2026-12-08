@@ -28,6 +28,7 @@ const (
 	RealmStreamType           = "households.realm"
 	RealmCreatedType          = "io.walletaccountant.households.realm.created.v1"
 	RealmNamedType            = "io.walletaccountant.households.realm.named.v1"
+	RealmRenamedType          = "io.walletaccountant.households.realm.renamed.v1"
 	RealmOperatorPromotedType = "io.walletaccountant.households.realm.operatorpromoted.v1"
 	AdmissionStreamType       = "households.admission"
 	AdmissionGrantedType      = "io.walletaccountant.households.admission.granted.v1"
@@ -73,6 +74,7 @@ func NewRealmAggregate(folds eventstore.FoldStore[domain.RealmState]) RealmAggre
 	codec := eventstore.NewCodec[domain.RealmEvent](Source)
 	eventstore.Register[domain.RealmEvent, domain.RealmCreated](codec, RealmCreatedType)
 	eventstore.Register[domain.RealmEvent, domain.RealmNamed](codec, RealmNamedType)
+	eventstore.Register[domain.RealmEvent, domain.RealmRenamed](codec, RealmRenamedType)
 	eventstore.Register[domain.RealmEvent, domain.RealmOperatorPromoted](codec, RealmOperatorPromotedType)
 
 	return RealmAggregate{

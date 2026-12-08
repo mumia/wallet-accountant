@@ -223,58 +223,12 @@ func (h *Households) InEachHousehold(ctx context.Context,
 	return errors.Join(errs...)
 }
 
-// inRealm runs fn as the caller in one database transaction, set to the
-// Realm the request names once the caller's Admission to it is checked
-// (ADR-0030). An Unregistered caller gets ErrRegistrationRequired, and one
-// not admitted to the Realm ErrRealmNotFound.
+// inRealm is realmAccess.inRealm: fn runs in the Realm the request names,
+// once the caller's Admission to it is checked.
 func (h *Households) inRealm(ctx context.Context, id authn.Identity,
 	fn func(ctx context.Context, tx *eventstore.Tx, realm, user uuid.UUID) error,
 ) error {
-	realm, err := realmFrom(ctx)
-	if err != nil {
-		return err
-	}
-
-	return h.store.InTx(ctx, eventstore.Scope{}, func(ctx context.Context, tx *eventstore.Tx) error { //nolint:wrapcheck // its callers wrap it
-		user, ok, err := h.users.UserByIdentity(ctx, tx, id)
-		if err != nil {
-			return err //nolint:wrapcheck // the adapter's error
-		}
-
-		if !ok {
-			return ErrRegistrationRequired
-		}
-
-		tx.SetActor(user.ID)
-
-		if err := tx.SetRealm(ctx, realm); err != nil {
-			return err //nolint:wrapcheck // already wrapped by the runtime
-		}
-
-		admitted, err := h.realms.IsAdmitted(ctx, tx, user.ID)
-		if err != nil {
-			return err //nolint:wrapcheck // the adapter's error
-		}
-
-		if !admitted {
-			if err := tx.SetRealm(ctx, uuid.Nil); err != nil {
-				return err //nolint:wrapcheck // already wrapped by the runtime
-			}
-
-			anywhere, err := admittedAnywhere(ctx, tx, h.realms, user.ID)
-			if err != nil {
-				return err
-			}
-
-			if !anywhere {
-				return ErrRegistrationRequired
-			}
-
-			return ErrRealmNotFound
-		}
-
-		return fn(ctx, tx, realm, user.ID)
-	})
+	return realmAccess{store: h.store, users: h.users, realms: h.realms}.inRealm(ctx, id, fn)
 }
 
 // Create creates a Household in the Realm the request names, with the
