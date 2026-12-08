@@ -29,7 +29,7 @@ func TestTheAccountTransferCategoryIsOnlyForTransfers(t *testing.T) {
 		"date": "2026-02-05", "amount": eur("-2.50"), "description": "Coffee",
 	}).AssertJSON(t, http.StatusCreated, &coffee)
 
-	app.Patch(t, "/api/households/"+household+"/transactions/"+coffee.TransactionID, token,
+	app.Patch(t, apitest.RealmPath+"/households/"+household+"/transactions/"+coffee.TransactionID, token,
 		map[string]any{"category_id": transfer.CategoryID}).
 		AssertProblem(t, http.StatusUnprocessableEntity, "/problems/internal-category")
 }
@@ -43,7 +43,7 @@ func TestNothingIsInTransitWithoutTransfers(t *testing.T) {
 	token := app.Register(t, "https://issuer.example", "alice")
 	household := newHousehold(t, app, token)
 	wallet := addWallet(t, app, token, household, "40.00")
-	base := "/api/households/" + household
+	base := apitest.RealmPath + "/households/" + household
 
 	recordCash(t, app, token, household, wallet.AccountID, map[string]any{
 		"date": "2026-01-05", "amount": eur("-2.50"), "description": "Coffee",

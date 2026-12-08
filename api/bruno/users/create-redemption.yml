@@ -1,0 +1,46 @@
+info:
+  name: Redeem an Invitation as a User
+  type: http
+  seq: 4
+http:
+  method: POST
+  url: '{{baseUrl}}/redemptions'
+  headers:
+    - name: Idempotency-Key
+      value: '{{$randomUUID}}'
+      description: A key the client chooses for one request, such as a UUID.
+  body:
+    type: json
+    data: |-
+      {
+        "invitation_code": "string",
+        "realm_name": "The Silvas"
+      }
+  auth: inherit
+docs: |-
+  Redeems an Invitation code of any kind as a User, admitting them to
+  the code's Realm unless they already are (ADR-0030):
+
+  - a bootstrap Invitation also makes them the Realm's first
+    Operator, and needs `realm_name`, which names the Realm. Without
+    it the answer is 422 `/problems/realm-name-required` and the code
+    stays unused;
+  - a recovery Invitation also makes them an Operator of the Realm;
+  - an Invitation to a Household also makes them a member of that
+    Household (ADR-0025);
+  - an Invitation to the Realm admits them only.
+
+  `realm_name` is ignored for every code but a bootstrap one. It
+  answers with the Realm and, for an Invitation to a Household, the
+  Household joined.
+
+  An unknown, expired, superseded, revoked or already used code gets
+  422 `/problems/invalid-invitation`, one generic problem, so codes
+  can't be probed. A User who is already a member of the Household
+  gets 409 `/problems/already-a-member`, and the code stays unused.
+  An Unregistered caller gets 403 `/problems/registration-required`,
+  and redeems the code with `createRegistration` instead.
+
+  It replaces `createMembership` (`POST /memberships`).
+
+  Operation `createRedemption`.

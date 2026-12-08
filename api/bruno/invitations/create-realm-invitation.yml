@@ -1,0 +1,28 @@
+info:
+  name: Invite someone to the Realm
+  type: http
+  seq: 1
+http:
+  method: POST
+  url: '{{baseUrl}}/realms/:realm_id/invitations'
+  params:
+    - name: realm_id
+      value: '{{realm_id}}'
+      type: path
+      description: The Realm's ID
+  headers:
+    - name: Idempotency-Key
+      value: '{{$randomUUID}}'
+      description: A key the client chooses for one request, such as a UUID.
+  auth: inherit
+docs: |-
+  Issues an Invitation to the Realm alone (ADR-0030). Whoever redeems
+  its code is admitted to the Realm, and can then create their own
+  Household or join others: someone Unregistered with
+  `createRegistration` and a User with `createRedemption`. The code
+  is single-use, expires 24 hours after it is issued, and is returned
+  only in this response, never in a list. A replay with the same
+  Idempotency-Key returns the same code. Operators only: any other
+  User admitted to the Realm gets 403 `/problems/operator-required`.
+
+  Operation `createRealmInvitation`.

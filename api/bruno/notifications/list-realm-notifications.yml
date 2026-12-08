@@ -1,0 +1,21 @@
+info:
+  name: The Realm's Notifications
+  type: http
+  seq: 1
+http:
+  method: GET
+  url: '{{baseUrl}}/realms/:realm_id/notifications'
+  params:
+    - name: realm_id
+      value: '{{realm_id}}'
+      type: path
+      description: The Realm's ID
+  auth: inherit
+docs: |-
+  Lists every Notification of the Realm, newest first, with whether
+  the caller has marked it read. They are about admission:
+  `OPERATOR_PROMOTED`, `OPERATOR_DEMOTED` and `ADMISSION_REVOKED`
+  (ADR-0030). Operators only: any other User admitted to the Realm
+  gets 403 `/problems/operator-required`.
+
+  Operation `listRealmNotifications`.

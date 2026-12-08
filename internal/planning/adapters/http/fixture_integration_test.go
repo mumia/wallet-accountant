@@ -146,7 +146,7 @@ func newFixture(t *testing.T, app *apitest.App, subject string) fixture {
 		HouseholdID string `json:"household_id"`
 	}
 
-	app.Post(t, "/api/households", token, map[string]string{"name": "Home", "base_currency": "EUR"}).
+	app.Post(t, apitest.RealmPath+"/households", token, map[string]string{"name": "Home", "base_currency": "EUR"}).
 		AssertJSON(t, http.StatusCreated, &household)
 
 	f := fixture{app: app, token: token, household: household.HouseholdID}
@@ -155,7 +155,7 @@ func newFixture(t *testing.T, app *apitest.App, subject string) fixture {
 	return f
 }
 
-func (f fixture) path(p string) string { return "/api/households/" + f.household + p }
+func (f fixture) path(p string) string { return apitest.RealmPath + "/households/" + f.household + p }
 
 func (f fixture) addWallet(t *testing.T, name, currency string) string {
 	t.Helper()

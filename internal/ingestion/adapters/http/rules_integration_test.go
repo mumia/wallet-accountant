@@ -41,7 +41,9 @@ func partyContains(value string) ruleConditions {
 	return ruleConditions{Party: &textCondition{Operator: "CONTAINS", Value: value}}
 }
 
-func (f acceptFixture) rulesPath() string { return "/api/households/" + f.household + "/rules" }
+func (f acceptFixture) rulesPath() string {
+	return apitest.RealmPath + "/households/" + f.household + "/rules"
+}
 
 func (f acceptFixture) rulePath(id string) string { return f.rulesPath() + "/" + id }
 

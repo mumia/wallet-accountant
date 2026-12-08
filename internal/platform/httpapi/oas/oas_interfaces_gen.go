@@ -29,6 +29,10 @@ type ChangeMeRes interface {
 	changeMeRes()
 }
 
+type ChangeRealmRes interface {
+	changeRealmRes()
+}
+
 type ChangeRuleRes interface {
 	changeRuleRes()
 }
@@ -69,8 +73,12 @@ type CreateInvitationRes interface {
 	createInvitationRes()
 }
 
-type CreateMembershipRes interface {
-	createMembershipRes()
+type CreateRealmInvitationRes interface {
+	createRealmInvitationRes()
+}
+
+type CreateRedemptionRes interface {
+	createRedemptionRes()
 }
 
 type CreateRegistrationRes interface {
@@ -91,6 +99,10 @@ type DeleteRuleRes interface {
 
 type DeleteScheduledTransactionRes interface {
 	deleteScheduledTransactionRes()
+}
+
+type DemoteOperatorRes interface {
+	demoteOperatorRes()
 }
 
 type DiscardImportedTransactionRes interface {
@@ -133,6 +145,10 @@ type GetMeRes interface {
 	getMeRes()
 }
 
+type GetRealmRes interface {
+	getRealmRes()
+}
+
 type GetRuleRes interface {
 	getRuleRes()
 }
@@ -155,6 +171,10 @@ type ListAccountTransactionsRes interface {
 
 type ListAccountsRes interface {
 	listAccountsRes()
+}
+
+type ListAdmissionsRes interface {
+	listAdmissionsRes()
 }
 
 type ListBudgetsRes interface {
@@ -197,6 +217,18 @@ type ListOccurrencesRes interface {
 	listOccurrencesRes()
 }
 
+type ListRealmInvitationsRes interface {
+	listRealmInvitationsRes()
+}
+
+type ListRealmNotificationsRes interface {
+	listRealmNotificationsRes()
+}
+
+type ListRealmsRes interface {
+	listRealmsRes()
+}
+
 type ListRuleApplicationItemsRes interface {
 	listRuleApplicationItemsRes()
 }
@@ -229,6 +261,10 @@ type MarkNotificationReadRes interface {
 	markNotificationReadRes()
 }
 
+type MarkRealmNotificationReadRes interface {
+	markRealmNotificationReadRes()
+}
+
 type MatchOccurrenceRes interface {
 	matchOccurrenceRes()
 }
@@ -243,6 +279,10 @@ type PreviewRuleRes interface {
 
 type PreviewStatementImportRes interface {
 	previewStatementImportRes()
+}
+
+type PromoteOperatorRes interface {
+	promoteOperatorRes()
 }
 
 type RecordCashTransactionRes interface {
@@ -265,8 +305,16 @@ type ReverseTransactionRes interface {
 	reverseTransactionRes()
 }
 
+type RevokeAdmissionRes interface {
+	revokeAdmissionRes()
+}
+
 type RevokeInvitationRes interface {
 	revokeInvitationRes()
+}
+
+type RevokeRealmInvitationRes interface {
+	revokeRealmInvitationRes()
 }
 
 type SaveCsvMappingRes interface {

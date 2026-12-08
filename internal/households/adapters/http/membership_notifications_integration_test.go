@@ -34,7 +34,7 @@ type notification struct {
 }
 
 func notificationsPath(household string) string {
-	return "/api/households/" + household + "/notifications"
+	return apitest.RealmPath + "/households/" + household + "/notifications"
 }
 
 func notificationsOf(t *testing.T, app *apitest.App, token, household string) []notification {
@@ -116,9 +116,11 @@ func TestRegisteringWithAHouseholdCodeNotifiesItsMembers(t *testing.T) {
 	home := createHousehold(t, app, alice, "Home")
 	bea := app.TokenFor("https://issuer.example", "bea")
 
-	var registered me
 	register(app, t, bea, issueInvitation(t, app, alice, home.HouseholdID).Code).
-		AssertJSON(t, http.StatusCreated, &registered)
+		AssertJSON(t, http.StatusCreated, &redemption{})
+
+	var registered me
+	app.Get(t, "/api/me", bea).AssertJSON(t, http.StatusOK, &registered)
 
 	app.Drain(t)
 

@@ -4,10 +4,16 @@ info:
   seq: 2
 http:
   method: GET
-  url: '{{baseUrl}}/households'
+  url: '{{baseUrl}}/realms/:realm_id/households'
+  params:
+    - name: realm_id
+      value: '{{realm_id}}'
+      type: path
+      description: The Realm's ID
   auth: inherit
 docs: |-
-  Lists the Households the caller is a member of. An unregistered
-  caller gets 403 with the problem type `/problems/registration-required`.
+  Lists the Households of the Realm the caller is a member of. An
+  Unregistered caller gets 403 with the problem type
+  `/problems/registration-required`.
 
   Operation `listHouseholds`.

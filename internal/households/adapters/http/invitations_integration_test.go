@@ -49,7 +49,7 @@ func (c *settableClock) Now() time.Time      { return *c.now.Load() }
 func (c *settableClock) add(d time.Duration) { c.set(c.Now().Add(d)) }
 
 func invitationsPath(household string) string {
-	return "/api/households/" + household + "/invitations"
+	return apitest.RealmPath + "/households/" + household + "/invitations"
 }
 
 func issueInvitation(t *testing.T, app *apitest.App, token, household string) issuedInvitation {
@@ -267,7 +267,7 @@ func TestAMemberCanRevokeAnotherMembersInvitation(t *testing.T) {
 	bob := app.Register(t, "https://issuer.example", "bob")
 	home := createHousehold(t, app, alice, "Home")
 	join(app, t, bob, issueInvitation(t, app, alice, home.HouseholdID).Code).
-		AssertJSON(t, http.StatusCreated, &household{})
+		AssertJSON(t, http.StatusCreated, &redemption{})
 
 	issued := issueInvitation(t, app, alice, home.HouseholdID)
 

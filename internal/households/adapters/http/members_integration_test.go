@@ -35,21 +35,21 @@ func registerAs(t *testing.T, app *apitest.App, subject, displayName string) (to
 
 	token = app.TokenFor("https://issuer.example", subject)
 
-	var me struct {
-		UserID string `json:"user_id"`
-	}
 	app.Post(t, "/api/registrations", token,
 		map[string]string{"invitation_code": app.SeedInvitation(t), "display_name": displayName}).
-		AssertJSON(t, http.StatusCreated, &me)
+		AssertStatus(t, http.StatusCreated)
 
-	return token, me.UserID
+	var registered me
+	app.Get(t, "/api/me", token).AssertJSON(t, http.StatusOK, &registered)
+
+	return token, registered.UserID
 }
 
 func listMembers(t *testing.T, app *apitest.App, token, householdID string) []member {
 	t.Helper()
 
 	var list memberList
-	app.Get(t, "/api/households/"+householdID+"/members", token).AssertJSON(t, http.StatusOK, &list)
+	app.Get(t, apitest.RealmPath+"/households/"+householdID+"/members", token).AssertJSON(t, http.StatusOK, &list)
 
 	return list.Items
 }
@@ -109,7 +109,7 @@ func TestMembersAreListedOldestFirstWithTheirNames(t *testing.T) {
 	bobJoined := creationTime.Add(26 * time.Hour)
 	clock.set(bobJoined)
 	join(app, t, bob, issueInvitation(t, app, alice, home.HouseholdID).Code).
-		AssertJSON(t, http.StatusCreated, &household{})
+		AssertJSON(t, http.StatusCreated, &redemption{})
 
 	want := []member{
 		{UserID: aliceID, DisplayName: named("Alice"), JoinedAt: creationTime},
@@ -140,7 +140,7 @@ func TestALegacyMemberHasNoDisplayName(t *testing.T) {
 	alice := app.RegisterWithoutDisplayName(t, "https://issuer.example", "alice")
 	home := createHousehold(t, app, alice, "Home")
 
-	res := app.Get(t, "/api/households/"+home.HouseholdID+"/members", alice)
+	res := app.Get(t, apitest.RealmPath+"/households/"+home.HouseholdID+"/members", alice)
 
 	var raw struct {
 		Items []map[string]any `json:"items"`
@@ -164,8 +164,8 @@ func TestAnotherHouseholdsMembersAre404(t *testing.T) {
 	alices := createHousehold(t, app, alice, "Alice's")
 	createHousehold(t, app, bob, "Bob's")
 
-	app.Get(t, "/api/households/"+alices.HouseholdID+"/members", bob).
+	app.Get(t, apitest.RealmPath+"/households/"+alices.HouseholdID+"/members", bob).
 		AssertProblem(t, http.StatusNotFound, "about:blank")
-	app.Get(t, "/api/households/019a8b2c-0000-7000-8000-00000000ffff/members", bob).
+	app.Get(t, apitest.RealmPath+"/households/019a8b2c-0000-7000-8000-00000000ffff/members", bob).
 		AssertProblem(t, http.StatusNotFound, "about:blank")
 }

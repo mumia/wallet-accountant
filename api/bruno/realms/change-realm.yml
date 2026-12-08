@@ -1,0 +1,26 @@
+info:
+  name: Rename the Realm
+  type: http
+  seq: 3
+http:
+  method: PATCH
+  url: '{{baseUrl}}/realms/:realm_id'
+  params:
+    - name: realm_id
+      value: '{{realm_id}}'
+      type: path
+      description: The Realm's ID
+  body:
+    type: json
+    data: |-
+      {
+        "name": "The Silvas"
+      }
+  auth: inherit
+docs: |-
+  Renames the Realm. Operators only: any other User admitted to it
+  gets 403 `/problems/operator-required`. A name of only spaces gets
+  422 `/problems/invalid-realm`, and an empty or too long one 400.
+  The same name again records nothing.
+
+  Operation `changeRealm`.

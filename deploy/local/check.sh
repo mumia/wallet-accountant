@@ -377,13 +377,13 @@ api() { # api <base> <method> <path> [json] -> the HTTP status; the body in $api
 if [ -n "$token" ] && [ -n "$code" ]; then
 	redeemed=$(api "$wallet" POST /api/registrations "{\"invitation_code\":\"$code\",\"display_name\":\"Local check\"}") || redeemed=
 	me=$(api "$wallet" GET /api/me) || me=
-	if { [ "$redeemed" = 201 ] || [ "$redeemed" = 409 ]; } && [ "$me" = 200 ] && jq -e '.is_instance_administrator == true' "$api_out" >/dev/null 2>&1; then
-		pass "a Zitadel identity redeems the bootstrap code and is the Instance administrator on /api/me"
+	if { [ "$redeemed" = 201 ] || [ "$redeemed" = 409 ]; } && [ "$me" = 200 ] && jq -e '.user_id' "$api_out" >/dev/null 2>&1; then
+		pass "a Zitadel identity redeems the bootstrap code and is a User on /api/me"
 	else
-		fail "a Zitadel identity redeems the bootstrap code and is the Instance administrator on /api/me (redeem $redeemed, me $me: $(head -c 200 "$api_out"))"
+		fail "a Zitadel identity redeems the bootstrap code and is a User on /api/me (redeem $redeemed, me $me: $(head -c 200 "$api_out"))"
 	fi
 else
-	fail "a Zitadel identity redeems the bootstrap code and is the Instance administrator on /api/me (no token or no code)"
+	fail "a Zitadel identity redeems the bootstrap code and is a User on /api/me (no token or no code)"
 fi
 
 # Debug mode: `make run` on this Mac, with its defaults, against apps-db, the

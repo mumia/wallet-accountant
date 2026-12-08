@@ -1,9 +1,9 @@
 info:
   name: Invitations
   type: folder
-  seq: 3
+  seq: 4
 request:
   auth: inherit
 docs:
-  content: Invitations to a Household, which admit their redeemer to it (ADR-0025)
+  content: Invitations to a Realm or to one of its Households, which admit their redeemer (ADR-0025, ADR-0030)
   type: text/markdown
