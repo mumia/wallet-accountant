@@ -47,7 +47,7 @@ var (
 	// realm_id and the realm_isolation policy.
 	realmIsolated = []string{
 		"realm_folds", "operators", "admissions", "invitations", "user_households", "realm_notifications",
-		"realm_notification_reads",
+		"realm_notification_reads", "realm_idempotency_responses",
 	}
 	// instanceScopeOnly tables belong to no Realm (ADR-0030):
 	// users, the identity lookup, the code lookup and the Realm registry,

@@ -35,9 +35,12 @@ func (*LastMemberError) Unwrap() error { return ErrLastMember }
 // one of its Operators, and removes them from every Household of theirs in
 // it, in one transaction (consistency map: Revoke Admission; ADR-0030):
 //
-//  1. It refuses an Operator's Admission (ErrOperatorAdmission), then
+//  1. It locks the Admission (LockAdmission), so a concurrent promotion
+//     or redemption of a Household code by the User waits for it, or it
+//     for them. It refuses an Operator's Admission (ErrOperatorAdmission), then
 //     checks every Household of theirs before changing anything, and
-//     refuses if they are the last member of one (a *LastMemberError).
+//     refuses if they are the last member of one (a *LastMemberError),
+//     as it does if one becomes so meanwhile, by another member leaving.
 //  2. It records admission.revoked in Realm scope.
 //  3. It removes the member from each Household in that Household's scope,
 //     with the Operator as actor, so each raises the usual MEMBER_REMOVED
@@ -47,6 +50,13 @@ func (*LastMemberError) Unwrap() error { return ErrLastMember }
 // A User with no Admission to the Realm gets ErrNotAdmitted.
 func (r *Realms) Revoke(ctx context.Context, id authn.Identity, user uuid.UUID) error {
 	err := r.access().asOperator(ctx, id, func(ctx context.Context, tx *eventstore.Tx, realm, operator uuid.UUID) error {
+		// Serialized with a promotion, which checks the Admission, and with
+		// a redemption joining a Household, so every check below reads
+		// what they committed.
+		if err := r.lookups.LockAdmission(ctx, tx, user, LockExclusive); err != nil {
+			return err //nolint:wrapcheck // the adapter's error
+		}
+
 		admission, _, err := r.admissions.Folds.Load(ctx, tx, AdmissionID(realm, user))
 		if err != nil {
 			return err //nolint:wrapcheck // the adapter's error
@@ -80,7 +90,13 @@ func (r *Realms) Revoke(ctx context.Context, id authn.Identity, user uuid.UUID) 
 				return err //nolint:wrapcheck // already wrapped by the runtime
 			}
 
-			if _, err := r.households.Execute(ctx, tx, household, domain.RemoveMember{UserID: user}); err != nil {
+			_, err := r.households.Execute(ctx, tx, household, domain.RemoveMember{UserID: user})
+			if errors.Is(err, domain.ErrLastMember) {
+				// Another member left after the check: nothing is revoked.
+				return r.lastMember(ctx, tx, household)
+			}
+
+			if err != nil {
 				return fmt.Errorf("remove from household %s: %w", household, err)
 			}
 		}
@@ -117,6 +133,17 @@ func (r *Realms) checkNotLastMember(ctx context.Context, tx *eventstore.Tx, hous
 	}
 
 	return tx.SetHousehold(ctx, uuid.Nil) //nolint:wrapcheck // already wrapped by the runtime
+}
+
+// lastMember is the *LastMemberError for the Household the transaction is
+// set to, naming it.
+func (r *Realms) lastMember(ctx context.Context, tx *eventstore.Tx, household uuid.UUID) error {
+	fold, _, err := r.households.Folds.Load(ctx, tx, household)
+	if err != nil {
+		return err //nolint:wrapcheck // the adapter's error
+	}
+
+	return &LastMemberError{HouseholdID: household, Name: fold.State.Name}
 }
 
 func asRevokeRefusal(err error) error {

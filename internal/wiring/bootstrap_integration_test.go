@@ -324,7 +324,7 @@ func TestBootstrapRefusesAnUnknownRealm(t *testing.T) {
 		t.Errorf("bootstrap --realm with an unknown ID: err = %v, want ErrUnknownRealm", err)
 	}
 
-	for _, args := range [][]string{{"--realm", "not-a-uuid"}, {"--realm"}, {"extra"}, {"--other", "x"}} {
+	for _, args := range [][]string{{"--realm", "not-a-uuid"}, {"--realm"}, {"--realm", ""}, {"--realm="}, {"extra"}, {"--other", "x"}} {
 		if _, err := app.RunBootstrap(t, args...); !errors.Is(err, wiring.ErrInvalidRealmArgument) {
 			t.Errorf("bootstrap %v: err = %v, want ErrInvalidRealmArgument", args, err)
 		}

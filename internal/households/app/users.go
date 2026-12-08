@@ -370,6 +370,12 @@ func (u *Users) redeem(ctx context.Context, tx *eventstore.Tx, user uuid.UUID, h
 func (u *Users) admit(ctx context.Context, tx *eventstore.Tx, realm, user uuid.UUID) (bool, error) {
 	id := AdmissionID(realm, user)
 
+	// Held until the redemption commits, so a revocation waits for it and
+	// then removes the User from the Household joined too.
+	if err := u.realms.LockAdmission(ctx, tx, user, LockShared); err != nil {
+		return false, err //nolint:wrapcheck // the adapter's error
+	}
+
 	admission, _, err := u.aggs.Admissions.Folds.Load(ctx, tx, id)
 	if err != nil {
 		return false, err //nolint:wrapcheck // the adapter's error

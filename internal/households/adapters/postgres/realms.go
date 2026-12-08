@@ -283,6 +283,21 @@ func (RealmLookups) IsOperator(ctx context.Context, tx *eventstore.Tx, user uuid
 	return operator, nil
 }
 
+// LockAdmission implements app.RealmLookups. It locks the Admission's row,
+// which a revoked Admission keeps; a User never admitted has none to lock.
+func (RealmLookups) LockAdmission(ctx context.Context, tx *eventstore.Tx, user uuid.UUID, mode app.LockMode) error {
+	q := `SELECT 1 FROM admissions WHERE realm_id = $1 AND user_id = $2 FOR SHARE`
+	if mode == app.LockExclusive {
+		q = `SELECT 1 FROM admissions WHERE realm_id = $1 AND user_id = $2 FOR UPDATE`
+	}
+
+	if _, err := tx.Exec(ctx, q, tx.RealmID(), user); err != nil {
+		return fmt.Errorf("lock admission: %w", err)
+	}
+
+	return nil
+}
+
 // AdmittedTo implements app.RealmLookups.
 func (RealmLookups) AdmittedTo(ctx context.Context, tx *eventstore.Tx, user uuid.UUID) (app.AdmittedRealm, bool, error) {
 	var (
