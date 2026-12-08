@@ -50,6 +50,13 @@ LOCAL_MKCERT_CA     ?= $(shell mkcert -CAROOT 2>/dev/null)/rootCA.pem
 # k3d mounts files from the env repo, and needs an absolute path for that.
 LOCAL_ENV_REPO_DIR   = $(abspath $(ENV_REPO))
 LOCAL_ARTIFACT      := oci://localhost:$(LOCAL_REGISTRY_PORT)/wallet-accountant-deploy:local
+# Every target reads and writes this kubeconfig, whatever the shell exports:
+# with KUBECONFIG=~/.kube/shire.yaml left over from the env repo's prod steps,
+# `k3d cluster create` merged the local cluster into the prod kubeconfig and
+# made it the current context there. The prod-* targets pass PROD_KUBECONFIG
+# themselves.
+LOCAL_KUBECONFIG    ?= $(HOME)/.kube/config
+export KUBECONFIG   := $(LOCAL_KUBECONFIG)
 LOCAL_KUBECTL       := kubectl --context k3d-$(LOCAL_CLUSTER)
 LOCAL_FLUX          := flux --context k3d-$(LOCAL_CLUSTER)
 # The last build `make local-deploy` pushed (image tag and chart version), and
