@@ -14,8 +14,8 @@ It builds on the Realms work (`.scratch/realms/`): Realm-scoped Invitations, `cr
    - The backend checks the email isn't already a login name in the users org.
    - It records `invitation.claimed` with an app-chosen Zitadel user ID.
    - It creates the Zitadel user with that ID, creates a Zitadel invite code, and returns the credential setup URL.
-4. The person sets a password with TOTP, or a passkey, in Zitadel's hosted login. MFA is forced by the users org.
-5. The UI signs them in through OIDC and redeems the code. Only the claiming subject can redeem it.
+4. The person sets a password on Zitadel's v1 invite page. Zitadel then redirects to the users org's default redirect, the UI's `/invite/done`.
+5. The UI signs them in through OIDC. At this first sign-in Zitadel makes them enroll TOTP or a security key, with no skip. Then the UI redeems the code. Only the claiming subject can redeem it.
 
 ## Out of scope
 

@@ -16,7 +16,8 @@ Creating an account **claims** the Invitation for the new identity, before anyth
 
 1. The app looks up the code in instance scope, then sets the Invitation's Realm and, if it has one, its Household, as Join Household does (ADR-0025).
 2. It chooses the Zitadel user ID itself, because Zitadel's `AddHumanUser` accepts one and Zitadel's `sub` is that ID. In one database transaction it records `invitation.claimed` with the OIDC issuer and that subject, and commits.
-3. Only then does it call `AddHumanUser` with that ID and `CreateInviteCode` with `returnCode`, and send the browser to Zitadel's credential setup page. Both calls are idempotent: on a retry, "already exists" counts as success. If Zitadel is down, the claim stands and the page offers a retry.
+3. Only then does it call `AddHumanUser` with that ID, with the email's `returnCode` set so that Zitadel sends no email. Then it calls `CreateInviteCode` with `returnCode`, and sends the browser to Zitadel's invite page, where the person sets a password. `AddHumanUser` is idempotent for us: if a retry finds a user with that ID, that counts as success. If Zitadel is down, the claim stands and the page offers a retry.
+4. After the password is set, Zitadel redirects to the users org's default redirect, which is the UI. The UI starts an ordinary sign-in. Zitadel makes the person enroll a second factor there, and then they redeem the Invitation.
 
 The database decides a race between two people who hold the same code, so the loser never creates a Zitadel user. After a claim:
 
@@ -25,7 +26,7 @@ The database decides a race between two people who hold the same code, so the lo
 - the claim doesn't extend the expiry, and the Invitation can still be revoked;
 - redemption is unchanged: it happens after signing in, in one database transaction (ADR-0017, ADR-0025).
 
-**Resume.** Someone who claims a code and leaves before setting a credential can come back to the invite page with the same code. The app issues a new Zitadel invite code only while the claimed Zitadel user **has no authentication method**, which the adapter checks. Once a credential exists, the page offers only "sign in". Until then, whoever holds the bearer code could set the credential, which is the risk ADR-0025 already accepts for a leaked code.
+**Resume.** Someone who claims a code and leaves before setting a credential can come back to the invite page with the same code. The app issues a new Zitadel invite code only while the claimed Zitadel user **has no authentication method**, which the adapter checks. A new code invalidates the previous link, and Zitadel itself refuses one once the user has a password. Once a credential exists, the page offers only "sign in". Until then, whoever holds the bearer code could set the credential, which is the risk ADR-0025 already accepts for a leaked code.
 
 **Email and login name.** The person types their email and display name. The email is their Zitadel login name. It is **unverified**, and the app never trusts it (ADR-0017). Before claiming, the adapter checks whether the login name already exists in the users org. If it does, the page says to sign in instead and nothing is claimed. If two creations race past that check, Zitadel's conflict releases the claim with `invitation.claimreleased`. This reveals which emails exist in the app's own users org, but only to someone holding a valid code.
 
@@ -45,9 +46,14 @@ The app needs write access to an IdP that also guards the homelab's infrastructu
 
 - **A dedicated users org.** App users are created in their own Zitadel organisation, not the platform org that signs operators in to Grafana and Headlamp. The Wallet Accountant project is granted to that org.
 - **A provisioner machine user** with `ORG_USER_MANAGER` on the users org only. A compromised app pod can create users that reach nothing but this app.
-- **MFA is required** by the users org's login policy: password with TOTP, password with a passkey, or a passkey alone. Self-registration and external IdPs stay off. The app trusts the IdP for this and doesn't check the token's `amr` claim, which isn't portable between providers and isn't reliably in Zitadel's access tokens.
+- **MFA is required** by the users org's login policy:
+  - Everyone first sets a password on Zitadel's invite page, which is the only credential the platform's v1 login offers there.
+  - At their first sign-in they must enroll TOTP or a security key or passkey as a second factor, and can't skip it.
+  - Signing in with a passkey alone can be added later, but not when the account is created.
+  - Self-registration and external IdPs stay off.
+  - The app trusts the IdP for this and doesn't check the token's `amr` claim, which isn't portable between providers and isn't in Zitadel's access tokens.
 
-The deploy repo creates the users org, its login policy and the machine user, because they need instance-level rights in Zitadel. The app chart's setup Job (ADR-0020) adds the project grant to that org, whose ID it gets as a value.
+The deploy repo creates the users org, its login policy and the machine user, because they need instance-level rights in Zitadel. The policy's default redirect points at the UI, so someone who has just set a password comes back to the app. The project needs no grant to the users org: it has no project check, so users of any org can sign in, and only an Admission lets them into a Realm (ADR-0017). A grant becomes necessary only if that check is ever turned on.
 
 ## Configuration
 
@@ -56,9 +62,11 @@ Provisioning is off unless all of these are set:
 | Setting | What it is |
 |---|---|
 | Provisioner token | The machine user's personal access token, from a Kubernetes Secret the chart references |
-| Users org ID | The org `AddHumanUser` creates people in, and the setup Job grants the project to |
+| Users org ID | The org `AddHumanUser` creates people in |
 | Zitadel API URL | Base URL for the API calls. Defaults to the OIDC issuer |
-| Credential setup URL | Where the browser goes to set a credential. It depends on which Zitadel hosted login the platform runs |
+| Credential setup URL | Where the browser goes to set a password. For the v1 login it is `{issuer}/ui/login/user/invite?userID={userId}&loginname={loginName}&code={code}&orgID={orgId}`, the default |
+
+The Zitadel invite code is short: 6 characters, valid for 72 hours. It works only together with the user ID, which is random and only the claimant sees, so the app never shows a claimed user's ID anywhere else.
 
 ## API
 

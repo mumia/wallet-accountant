@@ -2,7 +2,7 @@
 
 **What to build:** in `wallet-accountant-ui`, once ticket 01's tag exists: an invite page that offers both ways in. ADR-0031, "API". The UI repo writes its own spec from this.
 
-**Blocked by:** 01, 03
+**Blocked by:** 01
 
 **Status:** ready-for-human
 
@@ -15,7 +15,8 @@
 - [ ] Create an account:
   - collect the email and display name, call `createInvitationAccount`, and send the browser to `credential_setup_url`;
   - handle `login-name-taken` with "sign in instead", and `identity-provider-unavailable` with retry.
-- [ ] Once the person returns, as the spike decided: OIDC sign-in, then redeem the code kept for this flow. The register screen fills in the display name from the ID token's `name`
+- [ ] Keep the code in `sessionStorage` before sending the browser to Zitadel. A new route `/invite/done`, which is the users org's default redirect, starts the OIDC sign-in. Zitadel makes the person enroll TOTP or a security key there. After the callback, redeem the stored code
+- [ ] The register screen fills in the display name from userinfo's `name` (`profile` scope), because the ID token doesn't carry it
 - [ ] For a bootstrap code, the Realm name field stays on the register screen
 
 ## Comments
