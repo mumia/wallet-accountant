@@ -38,16 +38,21 @@ func NewUsers(pool *pgxpool.Pool, now func() time.Time) *householdsapp.Users {
 
 // NewRealms builds the Households Realms service, which the bootstrap run
 // mode creates Realms with and the API lists, reads and renames them, and
-// manages their Admissions list and Operators with,
+// manages their Admissions and Operators with,
 // on pool, which connects as wa_app. now is the clock bootstrap codes
 // expire by.
 func NewRealms(pool *pgxpool.Pool, now func() time.Time) *householdsapp.Realms {
 	return householdsapp.NewRealms(eventstore.NewStore(pool, eventstore.WithClock(now)),
 		householdsapp.NewRealmAggregate(householdspg.RealmFolds{}),
-		householdsapp.NewInvitationAggregate(householdspg.InvitationFolds{}),
-		householdsapp.NewNotificationAggregate(householdspg.NotificationFolds{}),
+		householdsapp.RealmAggregates{
+			Invitations:   householdsapp.NewInvitationAggregate(householdspg.InvitationFolds{}),
+			Notifications: householdsapp.NewNotificationAggregate(householdspg.NotificationFolds{}),
+			Admissions:    householdsapp.NewAdmissionAggregate(householdspg.AdmissionFolds{}),
+			Households:    householdsapp.NewHouseholdAggregate(householdspg.HouseholdFolds{}),
+		},
 		householdspg.Lookups{},
 		householdspg.RealmLookups{},
+		householdspg.HouseholdLookups{},
 		now,
 	)
 }

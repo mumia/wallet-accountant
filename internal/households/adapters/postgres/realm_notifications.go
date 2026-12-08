@@ -21,7 +21,7 @@ func realmLevel(tx *eventstore.Tx) bool {
 }
 
 // realmNotificationColumns are the columns realmNotificationRow scans.
-const realmNotificationColumns = `n.kind, n.member_id, n.promoted_by, n.demoted_by, n.raised_at`
+const realmNotificationColumns = `n.kind, n.member_id, n.promoted_by, n.demoted_by, n.revoked_by, n.raised_at`
 
 // realmNotificationRow scans a realm_notifications row, whose columns of
 // other kinds are NULL.
@@ -29,11 +29,12 @@ type realmNotificationRow struct {
 	kind                  domain.NotificationKind
 	member                uuid.UUID
 	promotedBy, demotedBy *uuid.UUID
+	revokedBy             *uuid.UUID
 	raisedAt              time.Time
 }
 
 func (r *realmNotificationRow) targets() []any {
-	return []any{&r.kind, &r.member, &r.promotedBy, &r.demotedBy, &r.raisedAt}
+	return []any{&r.kind, &r.member, &r.promotedBy, &r.demotedBy, &r.revokedBy, &r.raisedAt}
 }
 
 func (r *realmNotificationRow) state() domain.NotificationState {
@@ -43,6 +44,7 @@ func (r *realmNotificationRow) state() domain.NotificationState {
 		MemberID:   r.member,
 		PromotedBy: derefID(r.promotedBy),
 		DemotedBy:  derefID(r.demotedBy),
+		RevokedBy:  derefID(r.revokedBy),
 		RaisedAt:   r.raisedAt.UTC(),
 	}
 }
@@ -88,19 +90,19 @@ func saveRealmNotification(ctx context.Context, tx *eventstore.Tx, id uuid.UUID,
 	realm := tx.RealmID()
 
 	args := []any{
-		realm, id, string(s.Kind), s.MemberID, nullID(s.PromotedBy), nullID(s.DemotedBy), s.RaisedAt, f.Version,
-		f.SchemaVersion,
+		realm, id, string(s.Kind), s.MemberID, nullID(s.PromotedBy), nullID(s.DemotedBy), nullID(s.RevokedBy),
+		s.RaisedAt, f.Version, f.SchemaVersion,
 	}
 	q := `INSERT INTO realm_notifications (realm_id, notification_id, kind, member_id, promoted_by, demoted_by,
-	          raised_at, version, schema_version)
-	      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+	          revoked_by, raised_at, version, schema_version)
+	      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
 	      ON CONFLICT (notification_id) DO NOTHING`
 
 	if expected != 0 {
 		args = append(args, expected)
 		q = `UPDATE realm_notifications SET kind = $3, member_id = $4, promoted_by = $5, demoted_by = $6,
-		         raised_at = $7, version = $8, schema_version = $9
-		     WHERE realm_id = $1 AND notification_id = $2 AND version = $10`
+		         revoked_by = $7, raised_at = $8, version = $9, schema_version = $10
+		     WHERE realm_id = $1 AND notification_id = $2 AND version = $11`
 	}
 
 	tag, err := tx.Exec(ctx, q, args...)
@@ -161,6 +163,7 @@ func realmNotifications(ctx context.Context, tx *eventstore.Tx, user uuid.UUID, 
 			Member:     app.UserRef{ID: s.MemberID},
 			PromotedBy: app.UserRef{ID: s.PromotedBy},
 			DemotedBy:  app.UserRef{ID: s.DemotedBy},
+			RevokedBy:  app.UserRef{ID: s.RevokedBy},
 			RaisedAt:   s.RaisedAt,
 			Read:       read,
 		}, nil

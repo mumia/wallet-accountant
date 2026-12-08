@@ -33,6 +33,7 @@ const (
 	RealmOperatorDemotedType  = "io.walletaccountant.households.realm.operatordemoted.v1"
 	AdmissionStreamType       = "households.admission"
 	AdmissionGrantedType      = "io.walletaccountant.households.admission.granted.v1"
+	AdmissionRevokedType      = "io.walletaccountant.households.admission.revoked.v1"
 
 	NotificationStreamType = "households.notification"
 	NotificationRaisedType = "io.walletaccountant.households.notification.raised.v1"
@@ -92,6 +93,7 @@ func NewRealmAggregate(folds eventstore.FoldStore[domain.RealmState]) RealmAggre
 func NewAdmissionAggregate(folds eventstore.FoldStore[domain.AdmissionState]) AdmissionAggregate {
 	codec := eventstore.NewCodec[domain.AdmissionEvent](Source)
 	eventstore.Register[domain.AdmissionEvent, domain.AdmissionGranted](codec, AdmissionGrantedType)
+	eventstore.Register[domain.AdmissionEvent, domain.AdmissionRevoked](codec, AdmissionRevokedType)
 
 	return AdmissionAggregate{
 		StreamType:        AdmissionStreamType,

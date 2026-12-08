@@ -280,10 +280,10 @@ func notifications(ctx context.Context, tx *eventstore.Tx, user uuid.UUID, tail 
 }
 
 // nameUsers fills in the display names of the Users the Notifications
-// name: members, and who removed, promoted or demoted them.
+// name: members, and who removed, promoted, demoted or revoked them.
 func nameUsers(ctx context.Context, tx *eventstore.Tx, list []app.Notification) error {
 	refs := func(n *app.Notification) []*app.UserRef {
-		return []*app.UserRef{&n.Member, &n.RemovedBy, &n.PromotedBy, &n.DemotedBy}
+		return []*app.UserRef{&n.Member, &n.RemovedBy, &n.PromotedBy, &n.DemotedBy, &n.RevokedBy}
 	}
 
 	var users []uuid.UUID

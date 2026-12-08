@@ -32,10 +32,12 @@ type Notification struct {
 	// them, with their current display names.
 	Member    UserRef
 	RemovedBy UserRef
-	// PromotedBy and DemotedBy are the Operators who promoted or demoted
-	// the member, in a Realm Notification.
+	// PromotedBy, DemotedBy and RevokedBy are the Operators who promoted
+	// or demoted the member, or revoked their Admission, in a Realm
+	// Notification.
 	PromotedBy UserRef
 	DemotedBy  UserRef
+	RevokedBy  UserRef
 	// Missing is the Overdue Occurrence of a "missing payment" one.
 	Missing  *domain.MissingOccurrence
 	RaisedAt time.Time

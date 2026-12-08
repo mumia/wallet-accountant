@@ -218,6 +218,7 @@ type realmNotification struct {
 	PromotedBy     *userRef `json:"promoted_by"`
 	DemotedBy      *userRef `json:"demoted_by"`
 	RemovedBy      *userRef `json:"removed_by"`
+	RevokedBy      *userRef `json:"revoked_by"`
 	Read           bool     `json:"read"`
 }
 

@@ -212,6 +212,14 @@ func TestAPromotionRaisesAnOperatorPromotedNotificationNamingThePromoter(t *test
 		Then(domain.NotificationRaised{Kind: domain.OperatorPromoted, MemberID: member, PromotedBy: creator})
 }
 
+func TestARevocationRaisesAnAdmissionRevokedNotificationNamingTheRevoker(t *testing.T) {
+	t.Parallel()
+
+	decidertest.Given(t, domain.Notification).
+		When(domain.RaiseAdmissionRevoked{MemberID: member, RevokedBy: creator}).
+		Then(domain.NotificationRaised{Kind: domain.RevokedAdmission, MemberID: member, RevokedBy: creator})
+}
+
 func TestADemotionRaisesAnOperatorDemotedNotificationNamingTheDemoter(t *testing.T) {
 	t.Parallel()
 
@@ -239,6 +247,15 @@ func TestAnOperatorNotificationKeepsWhoItIsAboutAndWhoDidIt(t *testing.T) {
 	s = decidertest.Given(t, domain.Notification, demoted).State()
 	if !s.Raised || s.Kind != domain.OperatorDemoted || s.MemberID != member || s.DemotedBy != creator {
 		t.Errorf("state = %+v, want %s demoted by %s", s, member, creator)
+	}
+
+	var revoked domain.NotificationEvent = domain.NotificationRaised{
+		Kind: domain.RevokedAdmission, MemberID: member, RevokedBy: creator,
+	}
+
+	s = decidertest.Given(t, domain.Notification, revoked).State()
+	if !s.Raised || s.Kind != domain.RevokedAdmission || s.MemberID != member || s.RevokedBy != creator {
+		t.Errorf("state = %+v, want %s's Admission revoked by %s", s, member, creator)
 	}
 }
 

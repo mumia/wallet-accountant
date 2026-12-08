@@ -158,6 +158,10 @@ func notificationResponse(n app.Notification) (*oas.Notification, error) {
 		res.DemotedBy = oas.NewOptUserRef(userRefResponse(n.DemotedBy))
 	}
 
+	if n.RevokedBy.ID != uuid.Nil {
+		res.RevokedBy = oas.NewOptUserRef(userRefResponse(n.RevokedBy))
+	}
+
 	if m := n.Missing; m != nil {
 		expected, err := amount.Of(m.ExpectedAmount, m.Currency)
 		if err != nil {
