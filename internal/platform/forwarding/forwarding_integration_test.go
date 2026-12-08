@@ -46,20 +46,24 @@ func setup(t *testing.T) *env {
 		spans:   tracetest.NewInMemoryExporter(),
 	}
 
-	// Effects handlers record, Household-scoped like any projection.
+	// Effects handlers record, Realm- and Household-scoped like any
+	// projection.
 	_, err := e.owner.Exec(t.Context(), `
 		CREATE TABLE test_effects (
 			consumer_group text NOT NULL,
 			event_id       uuid NOT NULL,
+			realm_id       uuid DEFAULT NULLIF(current_setting('app.realm_id', true), '')::uuid,
 			household_id   uuid
 		);
 		ALTER TABLE test_effects ENABLE ROW LEVEL SECURITY;
 		ALTER TABLE test_effects FORCE ROW LEVEL SECURITY;
-		CREATE POLICY household_or_instance ON test_effects
-			USING ((household_id IS NULL AND NULLIF(current_setting('app.household_id', true), '') IS NULL)
-				OR household_id = NULLIF(current_setting('app.household_id', true), '')::uuid)
-			WITH CHECK ((household_id IS NULL AND NULLIF(current_setting('app.household_id', true), '') IS NULL)
-				OR household_id = NULLIF(current_setting('app.household_id', true), '')::uuid);
+		CREATE POLICY realm_household_or_instance ON test_effects
+			USING ((realm_id IS NULL AND household_id IS NULL AND NULLIF(current_setting('app.realm_id', true), '') IS NULL)
+				OR (realm_id = NULLIF(current_setting('app.realm_id', true), '')::uuid
+					AND household_id IS NOT DISTINCT FROM NULLIF(current_setting('app.household_id', true), '')::uuid))
+			WITH CHECK ((realm_id IS NULL AND household_id IS NULL AND NULLIF(current_setting('app.realm_id', true), '') IS NULL)
+				OR (realm_id = NULLIF(current_setting('app.realm_id', true), '')::uuid
+					AND household_id IS NOT DISTINCT FROM NULLIF(current_setting('app.household_id', true), '')::uuid));
 		GRANT SELECT, INSERT ON test_effects TO wa_app;`)
 	if err != nil {
 		t.Fatal(err)
@@ -81,13 +85,18 @@ func pool(t *testing.T, url string) *pgxpool.Pool {
 	return p
 }
 
-// add records one counter event and returns its ID.
+// realmOf is the Realm of the test's Households, which is the Household's
+// ID itself: every Household of these tests is in a Realm of its own.
+func realmOf(household uuid.UUID) uuid.UUID { return household }
+
+// add records one counter event in the Household, in its Realm, or in
+// instance scope for uuid.Nil, and returns its ID.
 func (e *env) add(t *testing.T, ctx context.Context, household uuid.UUID) uuid.UUID {
 	t.Helper()
 
 	var id uuid.UUID
 
-	err := e.store.InTx(ctx, eventstore.Scope{HouseholdID: household}, func(ctx context.Context, tx *eventstore.Tx) error {
+	err := e.store.InTx(ctx, eventstore.Scope{RealmID: realmOf(household), HouseholdID: household}, func(ctx context.Context, tx *eventstore.Tx) error {
 		res, err := e.counter.Execute(ctx, tx, uuid.Must(uuid.NewV7()), eventstoretest.Add{N: 1})
 		if err == nil {
 			id = res.Events[0].ID
@@ -322,7 +331,7 @@ func TestAnEventCommittedAfterASlowerTransactionWaitsForIt(t *testing.T) {
 	slow := make(chan error, 1)
 
 	go func() {
-		slow <- e.store.InTx(context.Background(), eventstore.Scope{HouseholdID: h}, func(ctx context.Context, tx *eventstore.Tx) error {
+		slow <- e.store.InTx(context.Background(), eventstore.Scope{RealmID: realmOf(h), HouseholdID: h}, func(ctx context.Context, tx *eventstore.Tx) error {
 			res, err := e.counter.Execute(ctx, tx, uuid.Must(uuid.NewV7()), eventstoretest.Add{N: 1})
 			if err != nil {
 				close(appended)
@@ -583,15 +592,15 @@ func TestAnEventRedeliveredAfterItsWritesWereCommittedUnackedChangesNothing(t *t
 	}
 }
 
-func TestAHandlerActsOnlyWithinTheEventsHousehold(t *testing.T) {
+func TestAHandlerActsOnlyWithinTheEventsRealmAndHousehold(t *testing.T) {
 	t.Parallel()
 	e := setup(t)
 	h1, h2 := uuid.New(), uuid.New()
 
 	type seen struct {
-		user       string
-		households int
-		crossErr   error
+		user, realm string
+		households  int
+		crossErr    error
 	}
 
 	var (
@@ -602,8 +611,9 @@ func TestAHandlerActsOnlyWithinTheEventsHousehold(t *testing.T) {
 	e.start(t, forwarding.Handler{Name: "nosy", Handle: func(ctx context.Context, tx pgx.Tx, ev eventstore.CloudEvent) error {
 		var s seen
 
-		if err := tx.QueryRow(ctx, `SELECT current_user, (SELECT count(DISTINCT coalesce(household_id::text, 'instance')) FROM test_effects)`).
-			Scan(&s.user, &s.households); err != nil {
+		if err := tx.QueryRow(ctx, `SELECT current_user, current_setting('app.realm_id', true),
+			(SELECT count(DISTINCT coalesce(household_id::text, 'instance')) FROM test_effects)`).
+			Scan(&s.user, &s.realm, &s.households); err != nil {
 			return err
 		}
 
@@ -647,6 +657,10 @@ func TestAHandlerActsOnlyWithinTheEventsHousehold(t *testing.T) {
 		s := obs[id]
 		if s.user != "wa_app" {
 			t.Errorf("%s: handler ran as %q, want wa_app", name, s.user)
+		}
+
+		if want := map[uuid.UUID]string{inH1: realmOf(h1).String(), instance: ""}[id]; s.realm != want {
+			t.Errorf("%s: handler ran in Realm %q, want %q", name, s.realm, want)
 		}
 
 		if s.households != 1 {

@@ -17,9 +17,9 @@ type RebuildTarget struct {
 
 // Rebuild rebuilds every fold of the targets from the event store, as the
 // rebuild run mode does after a fold schema change (ADR-0011). It reads
-// streams through reader (wa_event_store_reader, which sees every
+// streams through reader (wa_event_store_reader, which sees every Realm and
 // Household) and writes each fold through store as wa_app, scoped to the
-// stream's Household (ADR-0014).
+// stream's Realm and Household (ADR-0014, ADR-0030).
 func Rebuild(ctx context.Context, reader Querier, store *Store, targets ...RebuildTarget) error {
 	for _, target := range targets {
 		streams, err := listStreams(ctx, reader, target.StreamType)
@@ -28,7 +28,7 @@ func Rebuild(ctx context.Context, reader Querier, store *Store, targets ...Rebui
 		}
 
 		for _, s := range streams {
-			err := store.InTx(ctx, Scope{HouseholdID: s.household}, func(ctx context.Context, tx *Tx) error {
+			err := store.InTx(ctx, Scope{RealmID: s.realm, HouseholdID: s.household}, func(ctx context.Context, tx *Tx) error {
 				events, err := ReadStream(ctx, reader, s.id)
 				if err != nil {
 					return err
@@ -45,25 +45,25 @@ func Rebuild(ctx context.Context, reader Querier, store *Store, targets ...Rebui
 	return nil
 }
 
-type stream struct{ id, household uuid.UUID }
+type stream struct{ id, realm, household uuid.UUID }
 
 func listStreams(ctx context.Context, reader Querier, streamType string) ([]stream, error) {
-	rows, err := reader.Query(ctx, `SELECT DISTINCT subject, householdid FROM event_store WHERE streamtype = $1`, streamType)
+	rows, err := reader.Query(ctx, `SELECT DISTINCT subject, realmid, householdid FROM event_store WHERE streamtype = $1`, streamType)
 	if err != nil {
 		return nil, fmt.Errorf("list %s streams: %w", streamType, err)
 	}
 
 	streams, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (stream, error) {
 		var (
-			s         stream
-			household *uuid.UUID
+			s                stream
+			realm, household *uuid.UUID
 		)
 
-		if err := r.Scan(&s.id, &household); err != nil {
+		if err := r.Scan(&s.id, &realm, &household); err != nil {
 			return stream{}, fmt.Errorf("scan stream: %w", err)
 		}
 
-		s.household = derefID(household)
+		s.realm, s.household = derefID(realm), derefID(household)
 
 		return s, nil
 	})

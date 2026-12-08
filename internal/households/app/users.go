@@ -15,26 +15,30 @@ import (
 )
 
 var (
-	// ErrRegistrationRequired is returned for a verified identity that has
-	// not redeemed an Invitation, so it is not a User (ADR-0017).
+	// ErrRegistrationRequired is returned for a verified identity that is
+	// Unregistered: it is no User, or its User has no Admission to any
+	// Realm (ADR-0030).
 	ErrRegistrationRequired = errors.New("registration required")
 	// ErrInvalidInvitation is returned for an Invitation code that is
 	// unknown, expired, superseded or already redeemed. The cases are not
 	// told apart, so codes can't be probed.
 	ErrInvalidInvitation = errors.New("invalid invitation code")
-	// ErrAlreadyRegistered is returned for redeeming an Invitation as an
-	// identity that is already a User. Fold stores return it when the
-	// identity lookup row's unique constraint rejects a second User.
+	// ErrAlreadyRegistered is returned for registering an identity that is
+	// a User admitted to a Realm. Fold stores return it when the identity
+	// lookup row's unique constraint rejects a second User.
 	ErrAlreadyRegistered = errors.New("identity already registered")
-	// ErrBootstrapRefused is returned for issuing the bootstrap Invitation
-	// once it was redeemed: the instance has its Instance administrator.
-	ErrBootstrapRefused = errors.New("the bootstrap Invitation was already redeemed: the instance has an Instance administrator")
+	// ErrRealmNameRequired is returned for redeeming a bootstrap
+	// Invitation without naming its Realm. Nothing is recorded, so the code
+	// stays unused.
+	ErrRealmNameRequired = errors.New("redeeming a bootstrap invitation names the realm")
+	// ErrInvalidRealm is returned for a Realm name the domain refuses: one
+	// of only spaces.
+	ErrInvalidRealm = errors.New("invalid realm")
 )
 
 // User is a registered User as the API sees it.
 type User struct {
-	ID                      uuid.UUID
-	IsInstanceAdministrator bool
+	ID uuid.UUID
 	// DisplayName is empty for a User who registered before display names
 	// existed and hasn't set one.
 	DisplayName string
@@ -44,57 +48,66 @@ type User struct {
 // in instance scope.
 type Lookups interface {
 	// InvitationByCode returns the Invitation whose current code has hash,
-	// with the Household it admits to.
+	// with the Realm and Household it admits to.
 	InvitationByCode(ctx context.Context, tx *eventstore.Tx, hash domain.CodeHash) (InvitationCode, bool, error)
 	// UserByIdentity returns the User the OIDC identity registered as.
 	UserByIdentity(ctx context.Context, tx *eventstore.Tx, id authn.Identity) (User, bool, error)
 }
 
-// InvitationCode is an Invitation code's lookup row: the Invitation, and the
-// Household it admits to, uuid.Nil for an instance-level Invitation such as
-// the bootstrap one.
+// InvitationCode is an Invitation code's lookup row: the Invitation, the
+// Realm it admits to, and the Household, uuid.Nil for a Realm-level
+// Invitation such as the bootstrap one.
 type InvitationCode struct {
 	InvitationID uuid.UUID
+	RealmID      uuid.UUID
 	HouseholdID  uuid.UUID
 }
 
-// Users admits identities as Users by Invitation, joins Users to Households
-// by Invitation, and resolves identities to Users.
+// Redeemed is what redeeming an Invitation admitted the User to: the Realm
+// and, for an Invitation to a Household, the Household, which has no ID for
+// any other.
+type Redeemed struct {
+	Realm     Realm
+	Household Household
+}
+
+// UserAggregates are the aggregates the Users service decides with.
+type UserAggregates struct {
+	Invitations InvitationAggregate
+	Users       UserAggregate
+	Households  HouseholdAggregate
+	Realms      RealmAggregate
+	Admissions  AdmissionAggregate
+}
+
+// Users admits identities as Users by Invitation, admits Users to Realms and
+// joins them to Households by Invitation, and resolves identities to Users.
 type Users struct {
-	store       *eventstore.Store
-	invitations InvitationAggregate
-	users       UserAggregate
-	households  HouseholdAggregate
-	lookups     Lookups
-	now         func() time.Time
+	store   *eventstore.Store
+	aggs    UserAggregates
+	lookups Lookups
+	realms  RealmLookups
+	now     func() time.Time
 }
 
 // NewUsers returns the Users service. now is the clock commands are
 // timestamped with, which judges Invitation expiry; the store's clock
 // should be the same.
-func NewUsers(store *eventstore.Store, invitations InvitationAggregate, users UserAggregate, households HouseholdAggregate,
-	lookups Lookups, now func() time.Time,
+func NewUsers(store *eventstore.Store, aggs UserAggregates, lookups Lookups, realms RealmLookups, now func() time.Time,
 ) *Users {
-	return &Users{store: store, invitations: invitations, users: users, households: households, lookups: lookups, now: now}
+	return &Users{store: store, aggs: aggs, lookups: lookups, realms: realms, now: now}
 }
 
-// Me returns the User the identity belongs to.
+// Me returns the User the identity belongs to. An Unregistered identity
+// gets ErrRegistrationRequired.
 func (u *Users) Me(ctx context.Context, id authn.Identity) (User, error) {
 	var user User
 
 	err := u.store.InTx(ctx, eventstore.Scope{}, func(ctx context.Context, tx *eventstore.Tx) error {
-		found, ok, err := u.lookups.UserByIdentity(ctx, tx, id)
-		if err != nil {
-			return err //nolint:wrapcheck // the adapter's error
-		}
+		var err error
+		user, err = u.registered(ctx, tx, id)
 
-		if !ok {
-			return ErrRegistrationRequired
-		}
-
-		user = found
-
-		return nil
+		return err
 	})
 	if err != nil {
 		return User{}, fmt.Errorf("me: %w", err)
@@ -109,18 +122,14 @@ func (u *Users) Rename(ctx context.Context, id authn.Identity, displayName strin
 	var user User
 
 	err := u.store.InTx(ctx, eventstore.Scope{}, func(ctx context.Context, tx *eventstore.Tx) error {
-		found, ok, err := u.lookups.UserByIdentity(ctx, tx, id)
+		found, err := u.registered(ctx, tx, id)
 		if err != nil {
-			return err //nolint:wrapcheck // the adapter's error
-		}
-
-		if !ok {
-			return ErrRegistrationRequired
+			return err
 		}
 
 		tx.SetActor(found.ID)
 
-		renamed, err := u.users.Execute(ctx, tx, found.ID, domain.RenameUser{DisplayName: displayName})
+		renamed, err := u.aggs.Users.Execute(ctx, tx, found.ID, domain.RenameUser{DisplayName: displayName})
 		if err != nil {
 			return err //nolint:wrapcheck // the domain's or the runtime's error
 		}
@@ -137,35 +146,38 @@ func (u *Users) Rename(ctx context.Context, id authn.Identity, displayName strin
 	return user, nil
 }
 
-// Register redeems the Invitation code for the identity and registers it as
-// a User with the Invitation's role and the display name it chose. The Invitation and the User are decided
-// in one database transaction, each under its own version check, so two
-// concurrent redemptions of one code can't both succeed: the loser retries
-// and finds the Invitation redeemed (ADR-0017).
-//
-// A code to a Household registers the User with role user, then joins the
-// Household in the same transaction: the instance-level User events come
-// first, then the Household's, and any refusal rolls the registration back.
-// It returns the User and the Household joined, which has no ID for any
-// other code.
-func (u *Users) Register(ctx context.Context, id authn.Identity, code, displayName string) (User, Household, error) {
+// Register redeems the Invitation code for an Unregistered identity with
+// the display name it chose: it registers the identity as a User, or gives
+// that name to the User of one removed from every Realm, then redeems the
+// code as Redeem does. Everything happens in one database transaction, in
+// scope order (instance, Realm, Household), and any refusal rolls it all
+// back, so two concurrent redemptions of one code can't both succeed: the
+// loser retries and finds the Invitation redeemed (ADR-0017, ADR-0030). An
+// identity whose User is admitted to a Realm gets ErrAlreadyRegistered.
+// realmName names the Realm of a bootstrap Invitation; "" is none.
+func (u *Users) Register(ctx context.Context, id authn.Identity, code, displayName, realmName string,
+) (Redeemed, error) {
 	userID, err := uuid.NewV7()
 	if err != nil {
-		return User{}, Household{}, fmt.Errorf("user id: %w", err)
+		return Redeemed{}, fmt.Errorf("user id: %w", err)
 	}
 
 	hash := domain.HashCode(code)
 
-	var (
-		user   User
-		joined Household
-	)
+	var redeemed Redeemed
 
-	err = u.store.InTx(ctx, eventstore.Scope{ActorID: userID}, func(ctx context.Context, tx *eventstore.Tx) error {
-		if _, registered, err := u.lookups.UserByIdentity(ctx, tx, id); err != nil {
+	err = u.store.InTx(ctx, eventstore.Scope{}, func(ctx context.Context, tx *eventstore.Tx) error {
+		existing, exists, err := u.lookups.UserByIdentity(ctx, tx, id)
+		if err != nil {
 			return err //nolint:wrapcheck // the adapter's error
-		} else if registered {
-			return ErrAlreadyRegistered
+		}
+
+		if exists {
+			if admitted, err := u.admittedAnywhere(ctx, tx, existing.ID); err != nil {
+				return err
+			} else if admitted {
+				return ErrAlreadyRegistered
+			}
 		}
 
 		found, ok, err := u.lookups.InvitationByCode(ctx, tx, hash)
@@ -177,83 +189,274 @@ func (u *Users) Register(ctx context.Context, id authn.Identity, code, displayNa
 			return ErrInvalidInvitation
 		}
 
-		joining := found.HouseholdID != uuid.Nil
-		role := domain.RoleUser
+		if exists {
+			// Removed from every Realm: the User stays, with the name given.
+			userID = existing.ID
+			tx.SetActor(userID)
 
-		if !joining {
-			redeemed, err := u.invitations.Execute(ctx, tx, found.InvitationID,
-				domain.RedeemInvitation{CodeHash: hash, UserID: userID, At: u.now()})
-			if err != nil {
-				return asInvalidInvitation(err)
+			if _, err := u.aggs.Users.Execute(ctx, tx, userID, domain.RenameUser{DisplayName: displayName}); err != nil {
+				return err //nolint:wrapcheck // the domain's or the runtime's error
 			}
+		} else {
+			tx.SetActor(userID)
 
-			role = redeemed.State.Role
-		}
-
-		registered, err := u.users.Execute(ctx, tx, userID, domain.RegisterUser{
-			Issuer:       id.Issuer,
-			Subject:      id.Subject,
-			InvitationID: found.InvitationID,
-			Role:         role,
-			DisplayName:  displayName,
-		})
-		if err != nil {
-			return err //nolint:wrapcheck // already wrapped by the runtime
-		}
-
-		if joining {
-			if joined, err = u.join(ctx, tx, userID, hash, found); err != nil {
-				return err
+			if _, err := u.aggs.Users.Execute(ctx, tx, userID, domain.RegisterUser{
+				Issuer:       id.Issuer,
+				Subject:      id.Subject,
+				InvitationID: found.InvitationID,
+				DisplayName:  displayName,
+			}); err != nil {
+				return err //nolint:wrapcheck // already wrapped by the runtime
 			}
 		}
 
-		user = User{
-			ID:                      userID,
-			IsInstanceAdministrator: registered.State.IsInstanceAdministrator,
-			DisplayName:             registered.State.DisplayName,
-		}
+		redeemed, err = u.redeem(ctx, tx, userID, hash, found, realmName)
 
-		return nil
+		return err
 	})
 	if err != nil {
-		return User{}, Household{}, fmt.Errorf("register: %w", err)
+		return Redeemed{}, fmt.Errorf("register: %w", err)
 	}
 
-	return user, joined, nil
+	return redeemed, nil
 }
 
-// IssueBootstrapInvitation issues the bootstrap Invitation, which grants
-// Instance administrator, or reissues it with a new code while it is
-// unredeemed. It returns the code, which only its caller ever sees.
-func (u *Users) IssueBootstrapInvitation(ctx context.Context) (string, time.Time, error) {
-	code, expiresAt, err := u.issue(ctx, domain.BootstrapInvitationID, domain.RoleInstanceAdministrator, u.now().Add(domain.CodeLifetime))
-	if errors.Is(err, domain.ErrInvitationAlreadyRedeemed) {
-		return "", time.Time{}, ErrBootstrapRefused
+// Redeem redeems an Invitation code of any kind for the User the identity
+// belongs to, in one database transaction: the caller and the code are
+// resolved in instance scope, then the transaction is set to the code's
+// Realm and, for an Invitation to a Household, to that Household (ADR-0030).
+// An Unregistered identity gets ErrRegistrationRequired; any code that
+// can't be redeemed gets ErrInvalidInvitation. realmName names the Realm of
+// a bootstrap Invitation; "" is none.
+func (u *Users) Redeem(ctx context.Context, id authn.Identity, code, realmName string) (Redeemed, error) {
+	hash := domain.HashCode(code)
+
+	var redeemed Redeemed
+
+	err := u.store.InTx(ctx, eventstore.Scope{}, func(ctx context.Context, tx *eventstore.Tx) error {
+		user, err := u.registered(ctx, tx, id)
+		if err != nil {
+			return err
+		}
+
+		found, ok, err := u.lookups.InvitationByCode(ctx, tx, hash)
+		if err != nil {
+			return err //nolint:wrapcheck // the adapter's error
+		}
+
+		if !ok {
+			return ErrInvalidInvitation
+		}
+
+		tx.SetActor(user.ID)
+
+		redeemed, err = u.redeem(ctx, tx, user.ID, hash, found, realmName)
+
+		return err
+	})
+	if err != nil {
+		return Redeemed{}, fmt.Errorf("redeem invitation: %w", err)
 	}
 
-	return code, expiresAt, err
+	return redeemed, nil
 }
 
-// IssueInvitation issues a new Invitation granting role and expiring at
-// expiresAt, as the operator. Invitations issued from inside the app come
-// later (ADR-0017); tests use this to admit several identities.
-func (u *Users) IssueInvitation(ctx context.Context, role domain.Role, expiresAt time.Time) (string, error) {
+// redeem redeems the code for the User, the transaction's actor, in scope
+// order. The transaction must be in instance scope, with the User's
+// instance-level events recorded. In the code's Realm it checks that a
+// Realm-level code can be redeemed before recording anything, grants the
+// Admission if the User has none, names the Realm and promotes the redeemer
+// for a bootstrap code, and marks the Invitation redeemed. An Invitation to
+// a Household is then redeemed in that Household's scope (ADR-0025).
+func (u *Users) redeem(ctx context.Context, tx *eventstore.Tx, user uuid.UUID, hash domain.CodeHash, code InvitationCode,
+	realmName string,
+) (Redeemed, error) {
+	if code.RealmID == uuid.Nil {
+		return Redeemed{}, ErrInvalidInvitation
+	}
+
+	if err := tx.SetRealm(ctx, code.RealmID); err != nil {
+		return Redeemed{}, err //nolint:wrapcheck // already wrapped by the runtime
+	}
+
+	kind := domain.KindHousehold
+
+	if code.HouseholdID == uuid.Nil {
+		fold, found, err := u.aggs.Invitations.Folds.Load(ctx, tx, code.InvitationID)
+		if err != nil {
+			return Redeemed{}, err //nolint:wrapcheck // the adapter's error
+		}
+
+		if !found {
+			return Redeemed{}, ErrInvalidInvitation
+		}
+
+		// Only a code that can be redeemed may tell its redeemer anything
+		// else, such as that its Realm needs a name.
+		if _, err := domain.Invitation.Decide(fold.State,
+			domain.RedeemInvitation{CodeHash: hash, UserID: user, At: u.now()}); err != nil {
+			return Redeemed{}, asInvalidInvitation(err)
+		}
+
+		kind = fold.State.Kind
+	}
+
+	if err := u.admit(ctx, tx, code.RealmID, user); err != nil {
+		return Redeemed{}, err
+	}
+
+	var redeemed Redeemed
+
+	switch kind {
+	case domain.KindBootstrap:
+		if err := u.found(ctx, tx, code.RealmID, user, realmName); err != nil {
+			return Redeemed{}, err
+		}
+	case domain.KindRealm:
+	case domain.KindHousehold:
+		joined, err := u.join(ctx, tx, user, hash, code)
+		if err != nil {
+			return Redeemed{}, err
+		}
+
+		redeemed.Household = joined
+	default:
+		// Recovery Invitations come with ticket 07 of .scratch/realms.
+		return Redeemed{}, ErrInvalidInvitation
+	}
+
+	if kind != domain.KindHousehold {
+		if _, err := u.aggs.Invitations.Execute(ctx, tx, code.InvitationID,
+			domain.RedeemInvitation{CodeHash: hash, UserID: user, At: u.now()}); err != nil {
+			return Redeemed{}, asInvalidInvitation(err)
+		}
+	}
+
+	realm, _, err := u.aggs.Realms.Folds.Load(ctx, tx, code.RealmID)
+	if err != nil {
+		return Redeemed{}, fmt.Errorf("load realm: %w", err)
+	}
+
+	redeemed.Realm = Realm{ID: code.RealmID, Name: realm.State.Name, IsOperator: realm.State.IsOperator(user)}
+
+	return redeemed, nil
+}
+
+// admit grants the User an Admission to the Realm the transaction is set
+// to, unless they have one.
+func (u *Users) admit(ctx context.Context, tx *eventstore.Tx, realm, user uuid.UUID) error {
+	id := AdmissionID(realm, user)
+
+	admission, _, err := u.aggs.Admissions.Folds.Load(ctx, tx, id)
+	if err != nil {
+		return err //nolint:wrapcheck // the adapter's error
+	}
+
+	if admission.State.Granted {
+		return nil
+	}
+
+	_, err = u.aggs.Admissions.Execute(ctx, tx, id, domain.GrantAdmission{UserID: user})
+
+	return err //nolint:wrapcheck // already wrapped by the runtime
+}
+
+// found names the Realm the transaction is set to and makes the User, who
+// redeems its bootstrap Invitation, its first Operator.
+func (u *Users) found(ctx context.Context, tx *eventstore.Tx, realm, user uuid.UUID, name string) error {
+	if name == "" {
+		return ErrRealmNameRequired
+	}
+
+	_, err := u.aggs.Realms.Execute(ctx, tx, realm, domain.NameRealm{Name: name})
+	if errors.Is(err, domain.ErrRealmNameRequired) {
+		return fmt.Errorf("%w: %w", ErrInvalidRealm, err)
+	}
+
+	if err != nil {
+		return err //nolint:wrapcheck // the domain's or the runtime's error
+	}
+
+	_, err = u.aggs.Realms.Execute(ctx, tx, realm, domain.PromoteOperator{UserID: user, Admitted: true})
+
+	return err //nolint:wrapcheck // the domain's or the runtime's error
+}
+
+// registered resolves the identity to its User, who must be admitted to a
+// Realm. The transaction must be in instance scope, and is left there.
+func (u *Users) registered(ctx context.Context, tx *eventstore.Tx, id authn.Identity) (User, error) {
+	user, ok, err := u.lookups.UserByIdentity(ctx, tx, id)
+	if err != nil {
+		return User{}, err //nolint:wrapcheck // the adapter's error
+	}
+
+	if !ok {
+		return User{}, ErrRegistrationRequired
+	}
+
+	admitted, err := u.admittedAnywhere(ctx, tx, user.ID)
+	if err != nil {
+		return User{}, err
+	}
+
+	if !admitted {
+		return User{}, ErrRegistrationRequired
+	}
+
+	return user, nil
+}
+
+func (u *Users) admittedAnywhere(ctx context.Context, tx *eventstore.Tx, user uuid.UUID) (bool, error) {
+	return admittedAnywhere(ctx, tx, u.realms, user)
+}
+
+// admittedAnywhere reports whether the User has an Admission to any Realm:
+// it lists the Realms in instance scope, then checks each in its own scope
+// (ADR-0030). The transaction must be in instance scope, and is set back to
+// it.
+func admittedAnywhere(ctx context.Context, tx *eventstore.Tx, lookups RealmLookups, user uuid.UUID) (bool, error) {
+	realms, err := lookups.AllRealms(ctx, tx)
+	if err != nil {
+		return false, err //nolint:wrapcheck // the adapter's error
+	}
+
+	admitted := false
+
+	for _, realm := range realms {
+		if err := tx.SetRealm(ctx, realm); err != nil {
+			return false, err //nolint:wrapcheck // already wrapped by the runtime
+		}
+
+		if admitted, err = lookups.IsAdmitted(ctx, tx, user); err != nil {
+			return false, err //nolint:wrapcheck // the adapter's error
+		}
+
+		if admitted {
+			break
+		}
+	}
+
+	if err := tx.SetRealm(ctx, uuid.Nil); err != nil {
+		return false, err //nolint:wrapcheck // already wrapped by the runtime
+	}
+
+	return admitted, nil
+}
+
+// IssueInvitation issues a new Invitation to the Realm alone, expiring at
+// expiresAt, as the operator. Operators issue them through the API with
+// ticket 05 of .scratch/realms; tests use this to admit several identities.
+func (u *Users) IssueInvitation(ctx context.Context, realm uuid.UUID, expiresAt time.Time) (string, error) {
 	id, err := uuid.NewV7()
 	if err != nil {
 		return "", fmt.Errorf("invitation id: %w", err)
 	}
 
-	code, _, err := u.issue(ctx, id, role, expiresAt)
-
-	return code, err
-}
-
-func (u *Users) issue(ctx context.Context, id uuid.UUID, role domain.Role, expiresAt time.Time) (string, time.Time, error) {
 	code := domain.NewInvitationCode()
 
-	err := u.store.InTx(ctx, eventstore.Scope{}, func(ctx context.Context, tx *eventstore.Tx) error {
-		_, err := u.invitations.Execute(ctx, tx, id, domain.IssueInvitation{
-			Role:      role,
+	err = u.store.InTx(ctx, eventstore.Scope{RealmID: realm}, func(ctx context.Context, tx *eventstore.Tx) error {
+		_, err := u.aggs.Invitations.Execute(ctx, tx, id, domain.IssueInvitation{
+			Kind:      domain.KindRealm,
 			CodeHash:  domain.HashCode(code),
 			ExpiresAt: expiresAt,
 			IssuedBy:  domain.IssuedByOperator,
@@ -262,10 +465,10 @@ func (u *Users) issue(ctx context.Context, id uuid.UUID, role domain.Role, expir
 		return err //nolint:wrapcheck // wrapped below
 	})
 	if err != nil {
-		return "", time.Time{}, fmt.Errorf("issue invitation: %w", err)
+		return "", fmt.Errorf("issue invitation: %w", err)
 	}
 
-	return code, expiresAt, nil
+	return code, nil
 }
 
 func asInvalidInvitation(err error) error {

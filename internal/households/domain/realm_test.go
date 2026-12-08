@@ -1,0 +1,131 @@
+package domain_test
+
+import (
+	"testing"
+
+	"github.com/mumia/wallet-accountant/internal/households/domain"
+	"github.com/mumia/wallet-accountant/internal/sharedkernel"
+	"github.com/mumia/wallet-accountant/internal/sharedkernel/decider/decidertest"
+)
+
+var (
+	ana = sharedkernel.MustParseID("019a8b2c-0000-7000-8000-0000000000a1")
+	bea = sharedkernel.MustParseID("019a8b2c-0000-7000-8000-0000000000b1")
+)
+
+func TestCreatingARealm(t *testing.T) {
+	t.Parallel()
+
+	givenRealm(t).When(domain.CreateRealm{}).Then(domain.RealmCreated{})
+}
+
+func TestARealmIsCreatedOnce(t *testing.T) {
+	t.Parallel()
+
+	givenRealm(t, domain.RealmCreated{}).
+		When(domain.CreateRealm{}).
+		ThenError(domain.ErrRealmAlreadyCreated)
+}
+
+func TestNamingARealmTrimsTheName(t *testing.T) {
+	t.Parallel()
+
+	givenRealm(t, domain.RealmCreated{}).
+		When(domain.NameRealm{Name: "  The Silvas \t"}).
+		Then(domain.RealmNamed{Name: "The Silvas"})
+}
+
+func TestARealmNeedsANameThatIsNotBlank(t *testing.T) {
+	t.Parallel()
+
+	givenRealm(t, domain.RealmCreated{}).
+		When(domain.NameRealm{Name: " \t "}).
+		ThenError(domain.ErrRealmNameRequired)
+}
+
+func TestARealmIsNamedOnce(t *testing.T) {
+	t.Parallel()
+
+	// Renaming is its own command (ticket 03); naming is the bootstrap
+	// redemption's, once.
+	givenRealm(t, domain.RealmCreated{}, domain.RealmNamed{Name: "The Silvas"}).
+		When(domain.NameRealm{Name: "The Costas"}).
+		ThenError(domain.ErrRealmAlreadyNamed)
+}
+
+func TestARealmThatWasNeverCreatedCantBeNamed(t *testing.T) {
+	t.Parallel()
+
+	givenRealm(t).
+		When(domain.NameRealm{Name: "The Silvas"}).
+		ThenError(domain.ErrRealmNotCreated)
+}
+
+func TestPromotingAnAdmittedUserToOperator(t *testing.T) {
+	t.Parallel()
+
+	givenRealm(t, domain.RealmCreated{}).
+		When(domain.PromoteOperator{UserID: ana, Admitted: true}).
+		Then(domain.RealmOperatorPromoted{UserID: ana})
+}
+
+func TestPromotingNeedsAnAdmission(t *testing.T) {
+	t.Parallel()
+
+	givenRealm(t, domain.RealmCreated{}).
+		When(domain.PromoteOperator{UserID: ana}).
+		ThenError(domain.ErrNotAdmitted)
+}
+
+func TestPromotingAnOperatorAgainRecordsNothing(t *testing.T) {
+	t.Parallel()
+
+	givenRealm(t, domain.RealmCreated{}, domain.RealmOperatorPromoted{UserID: ana}).
+		When(domain.PromoteOperator{UserID: ana, Admitted: true}).
+		Then()
+}
+
+func TestTheRealmHoldsItsOperators(t *testing.T) {
+	t.Parallel()
+
+	s := givenRealm(t, domain.RealmCreated{}, domain.RealmNamed{Name: "The Silvas"},
+		domain.RealmOperatorPromoted{UserID: ana}, domain.RealmOperatorPromoted{UserID: bea}).State()
+
+	if !s.Created || s.Name != "The Silvas" || !s.IsOperator(ana) || !s.IsOperator(bea) || len(s.Operators) != 2 {
+		t.Errorf("state = %+v, want the named Realm with Ana and Bea as Operators", s)
+	}
+
+	if s.IsOperator(sharedkernel.MustParseID("019a8b2c-0000-7000-8000-0000000000c1")) {
+		t.Error("someone never promoted is an Operator")
+	}
+}
+
+func TestAdmittingAUser(t *testing.T) {
+	t.Parallel()
+
+	givenAdmission(t).
+		When(domain.GrantAdmission{UserID: ana}).
+		Then(domain.AdmissionGranted{UserID: ana})
+}
+
+func TestGrantingAnAdmissionTwiceIsRefused(t *testing.T) {
+	t.Parallel()
+
+	givenAdmission(t, domain.AdmissionGranted{UserID: ana}).
+		When(domain.GrantAdmission{UserID: ana}).
+		ThenError(domain.ErrAlreadyAdmitted)
+}
+
+func givenRealm(t *testing.T, past ...domain.RealmEvent,
+) *decidertest.Scenario[domain.RealmState, domain.RealmCommand, domain.RealmEvent] {
+	t.Helper()
+
+	return decidertest.Given(t, domain.Realm, past...)
+}
+
+func givenAdmission(t *testing.T, past ...domain.AdmissionEvent,
+) *decidertest.Scenario[domain.AdmissionState, domain.AdmissionCommand, domain.AdmissionEvent] {
+	t.Helper()
+
+	return decidertest.Given(t, domain.Admission, past...)
+}

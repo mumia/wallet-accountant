@@ -132,6 +132,7 @@ func march10() time.Time { return time.Date(2026, time.March, 10, 9, 0, 0, 0, ti
 // 2026-01-01.
 type fixture struct {
 	app       *apitest.App
+	realm     apitest.Realm
 	token     string
 	household string
 	wallet    string
@@ -140,22 +141,29 @@ type fixture struct {
 func newFixture(t *testing.T, app *apitest.App, subject string) fixture {
 	t.Helper()
 
-	token := app.Register(t, "https://issuer.example", subject)
+	return newFixtureIn(t, app, app.DefaultRealm(), subject)
+}
+
+// newFixtureIn is newFixture in the Realm.
+func newFixtureIn(t *testing.T, app *apitest.App, realm apitest.Realm, subject string) fixture {
+	t.Helper()
+
+	token := app.RegisterIn(t, realm, "https://issuer.example", subject)
 
 	var household struct {
 		HouseholdID string `json:"household_id"`
 	}
 
-	app.Post(t, apitest.RealmPath+"/households", token, map[string]string{"name": "Home", "base_currency": "EUR"}).
+	app.Post(t, realm.Path+"/households", token, map[string]string{"name": "Home", "base_currency": "EUR"}).
 		AssertJSON(t, http.StatusCreated, &household)
 
-	f := fixture{app: app, token: token, household: household.HouseholdID}
+	f := fixture{app: app, realm: realm, token: token, household: household.HouseholdID}
 	f.wallet = f.addWallet(t, "Wallet", "EUR")
 
 	return f
 }
 
-func (f fixture) path(p string) string { return apitest.RealmPath + "/households/" + f.household + p }
+func (f fixture) path(p string) string { return f.realm.Path + "/households/" + f.household + p }
 
 func (f fixture) addWallet(t *testing.T, name, currency string) string {
 	t.Helper()

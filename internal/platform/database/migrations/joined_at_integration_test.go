@@ -64,7 +64,8 @@ func TestJoinedAtIsBackfilledFromEachMembersMemberAddedEvent(t *testing.T) {
 		}
 	}
 
-	databasetest.Migrate(t, func() error { return migrations.Up(ctx, urls.Owner, urls.App, urls.Reader) })
+	// Up to the Realms migration, which empties every table.
+	databasetest.Migrate(t, func() error { return migrations.UpTo(urls.Owner, beforeRealms) })
 
 	for _, want := range []struct {
 		household, user uuid.UUID

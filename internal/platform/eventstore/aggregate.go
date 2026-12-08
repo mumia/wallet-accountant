@@ -86,6 +86,7 @@ func (a Aggregate[S, C, E]) Execute(ctx context.Context, tx *Tx, streamID uuid.U
 			ID:            id,
 			Subject:       streamID,
 			Time:          tx.now().UTC(),
+			RealmID:       tx.scope.RealmID,
 			HouseholdID:   tx.scope.HouseholdID,
 			StreamType:    a.StreamType,
 			StreamVersion: res.Version,

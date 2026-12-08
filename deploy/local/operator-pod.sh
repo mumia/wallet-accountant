@@ -6,7 +6,9 @@
 # terminal, and the pod is deleted with its log, also when this script fails
 # or is interrupted.
 #
-# Usage: operator-pod.sh bootstrap|rebuild. Needs HELM, and either
+# Usage: operator-pod.sh bootstrap|rebuild. bootstrap creates a Realm; with
+# REALM set to a Realm's ID it reissues that Realm's code instead (ADR-0030).
+# Needs HELM, and either
 # - LOCAL_CLUSTER and LOCAL_REGISTRY_PORT: the local cluster, whose chart is
 #   in its own registry (make local-bootstrap, make local-rebuild); or
 # - KUBE_CONTEXT and CHART_REPO: another cluster, such as production, and
@@ -15,7 +17,12 @@
 set -eu
 
 mode=${1:?usage: operator-pod.sh bootstrap|rebuild}
+realm=${REALM:-}
 : "${HELM:?}"
+if [ -n "$realm" ] && [ "$mode" != bootstrap ]; then
+	echo "REALM is for bootstrap only, not $mode" >&2
+	exit 1
+fi
 if [ -n "${KUBE_CONTEXT:-}" ]; then
 	: "${CHART_REPO:?KUBE_CONTEXT needs CHART_REPO}"
 	ctx=$KUBE_CONTEXT
@@ -44,7 +51,8 @@ version=${version%%+*}
 # shellcheck disable=SC2086 # $plain_http is one flag or nothing
 overrides=$("$HELM" template $release "$chart_repo" \
 	--version "$version" $plain_http -n $ns --values "$values" \
-	--set operatorPod.mode="$mode" --show-only templates/operator-pod.yaml 2>"$errors") ||
+	--set operatorPod.mode="$mode" ${realm:+--set operatorPod.realm="$realm"} \
+	--show-only templates/operator-pod.yaml 2>"$errors") ||
 	{ cat "$errors" >&2; exit 1; }
 overrides=$(echo "$overrides" | grep -v -e '^---$' -e '^# Source:')
 image=$(echo "$overrides" | jq -r '.spec.containers[0].image')

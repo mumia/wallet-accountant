@@ -22,10 +22,26 @@ import (
 // expiry, time.Now outside tests.
 func NewUsers(pool *pgxpool.Pool, now func() time.Time) *householdsapp.Users {
 	return householdsapp.NewUsers(eventstore.NewStore(pool, eventstore.WithClock(now)),
-		householdsapp.NewInvitationAggregate(householdspg.InvitationFolds{}),
-		householdsapp.NewUserAggregate(householdspg.UserFolds{}),
-		householdsapp.NewHouseholdAggregate(householdspg.HouseholdFolds{}),
+		householdsapp.UserAggregates{
+			Invitations: householdsapp.NewInvitationAggregate(householdspg.InvitationFolds{}),
+			Users:       householdsapp.NewUserAggregate(householdspg.UserFolds{}),
+			Households:  householdsapp.NewHouseholdAggregate(householdspg.HouseholdFolds{}),
+			Realms:      householdsapp.NewRealmAggregate(householdspg.RealmFolds{}),
+			Admissions:  householdsapp.NewAdmissionAggregate(householdspg.AdmissionFolds{}),
+		},
 		householdspg.Lookups{},
+		householdspg.RealmLookups{},
+		now,
+	)
+}
+
+// NewRealms builds the Households Realms service, which the bootstrap run
+// mode creates Realms with, on pool, which connects as wa_app. now is the
+// clock bootstrap codes expire by.
+func NewRealms(pool *pgxpool.Pool, now func() time.Time) *householdsapp.Realms {
+	return householdsapp.NewRealms(eventstore.NewStore(pool, eventstore.WithClock(now)),
+		householdsapp.NewRealmAggregate(householdspg.RealmFolds{}),
+		householdsapp.NewInvitationAggregate(householdspg.InvitationFolds{}),
 		now,
 	)
 }
@@ -87,6 +103,7 @@ func NewContexts(pool *pgxpool.Pool, now func() time.Time) Contexts {
 	households := householdsapp.NewHouseholds(store,
 		householdsapp.NewHouseholdAggregate(householdspg.HouseholdFolds{}),
 		householdspg.Lookups{},
+		householdspg.RealmLookups{},
 		householdspg.HouseholdLookups{},
 		categories,
 	)
@@ -170,9 +187,14 @@ func handlers() []forwarding.Handler {
 // rebuilds. Each bounded context adds its aggregates here.
 func rebuildTargets() []eventstore.RebuildTarget {
 	return []eventstore.RebuildTarget{
+		// The Realm first: the registry row it writes is what every other
+		// row of the Realm refers to; then the Household, which every
+		// Household row refers to.
+		householdsapp.NewRealmAggregate(householdspg.RealmFolds{}).RebuildTarget(),
+		householdsapp.NewAdmissionAggregate(householdspg.AdmissionFolds{}).RebuildTarget(),
+		householdsapp.NewHouseholdAggregate(householdspg.HouseholdFolds{}).RebuildTarget(),
 		householdsapp.NewInvitationAggregate(householdspg.InvitationFolds{}).RebuildTarget(),
 		householdsapp.NewUserAggregate(householdspg.UserFolds{}).RebuildTarget(),
-		householdsapp.NewHouseholdAggregate(householdspg.HouseholdFolds{}).RebuildTarget(),
 		ledgerapp.NewCategoryAggregate(ledgerpg.CategoryFolds{}).RebuildTarget(),
 		ledgerapp.NewAccountAggregate(ledgerpg.AccountFolds{}).RebuildTarget(),
 		ingestionapp.NewConnectionAggregate(ingestionpg.ConnectionFolds{}).RebuildTarget(),

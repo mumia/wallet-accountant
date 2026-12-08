@@ -34,7 +34,8 @@ func TestAnAccountFoldLoadsAsSaved(t *testing.T) {
 	t.Cleanup(pool.Close)
 
 	store := eventstore.NewStore(pool)
-	scope := eventstore.Scope{HouseholdID: uuid.Must(uuid.NewV7())}
+	realm, household := databasetest.NewHousehold(t, urls)
+	scope := eventstore.Scope{RealmID: realm, HouseholdID: household}
 	account := uuid.Must(uuid.NewV7())
 	closedBy := uuid.Must(uuid.NewV7())
 	closedAt := time.Date(2026, time.February, 3, 10, 0, 0, 123000, time.UTC)

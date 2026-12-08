@@ -24,7 +24,9 @@ import (
 func TestTheLatestImportIsTheLastOneRecorded(t *testing.T) {
 	t.Parallel()
 
-	pool, err := pgxpool.New(t.Context(), databasetest.New(t).App)
+	urls := databasetest.New(t)
+
+	pool, err := pgxpool.New(t.Context(), urls.App)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -32,7 +34,8 @@ func TestTheLatestImportIsTheLastOneRecorded(t *testing.T) {
 	t.Cleanup(pool.Close)
 
 	store := eventstore.NewStore(pool)
-	scope := eventstore.Scope{HouseholdID: uuid.Must(uuid.NewV7())}
+	realm, household := databasetest.NewHousehold(t, urls)
+	scope := eventstore.Scope{RealmID: realm, HouseholdID: household}
 	account, connection := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 	smaller, greater := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 	recorded := time.Date(2026, time.March, 1, 10, 0, 0, 0, time.UTC)

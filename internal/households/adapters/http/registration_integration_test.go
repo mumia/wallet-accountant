@@ -12,7 +12,6 @@ import (
 	"time"
 
 	"github.com/mumia/wallet-accountant/internal/apitest"
-	"github.com/mumia/wallet-accountant/internal/households/domain"
 )
 
 type me struct {
@@ -44,10 +43,8 @@ func TestRedeemingASeededInvitationRegistersTheCaller(t *testing.T) {
 	var registered redemption
 	res.AssertJSON(t, http.StatusCreated, &registered)
 
-	// Until codes have a Realm (ticket 02), every redemption answers with
-	// the placeholder Realm.
-	if registered.Realm.ID != apitest.RealmID || registered.Household != nil {
-		t.Errorf("registered = %+v, want the placeholder Realm and no Household", registered)
+	if want := (realm{ID: apitest.RealmID, Name: "Realm"}); registered.Realm != want || registered.Household != nil {
+		t.Errorf("registered = %+v, want admission to %+v only", registered, want)
 	}
 
 	var got me
@@ -62,7 +59,7 @@ func TestEveryInvalidCodeGetsTheSameGenericError(t *testing.T) {
 	t.Parallel()
 	app := apitest.Start(t)
 
-	expired := app.SeedInvitationWith(t, domain.RoleUser, time.Now().Add(-time.Minute))
+	expired := app.SeedInvitationWith(t, time.Now().Add(-time.Minute))
 
 	used := app.SeedInvitation(t)
 	app.Post(t, "/api/registrations", app.TokenFor("https://issuer.example", "first"),
@@ -73,7 +70,7 @@ func TestEveryInvalidCodeGetsTheSameGenericError(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if _, err := app.RunBootstrap(t); err != nil {
+	if _, err := app.RunBootstrap(t, "--realm", superseded.RealmID); err != nil {
 		t.Fatal(err)
 	}
 
@@ -82,7 +79,7 @@ func TestEveryInvalidCodeGetsTheSameGenericError(t *testing.T) {
 	for name, code := range map[string]string{
 		"unknown":    "not-a-code-anyone-issued",
 		"expired":    expired,
-		"superseded": superseded,
+		"superseded": superseded.Code,
 		"used":       used,
 	} {
 		token := app.TokenFor("https://issuer.example", "caller-with-"+name+"-code")
@@ -297,8 +294,9 @@ func TestRegisteringWithAHouseholdCodeJoinsTheHousehold(t *testing.T) {
 	var registered redemption
 	register(app, t, bea, issued.Code).AssertJSON(t, http.StatusCreated, &registered)
 
-	if registered.Realm.ID != apitest.RealmID || registered.Household == nil || *registered.Household != home {
-		t.Errorf("registered = %+v, want the placeholder Realm and %+v", registered, home)
+	if registered.Realm != (realm{ID: apitest.RealmID, Name: "Realm"}) || registered.Household == nil ||
+		*registered.Household != home {
+		t.Errorf("registered = %+v, want the Realm and %+v", registered, home)
 	}
 
 	var got me
@@ -425,5 +423,82 @@ func TestConcurrentRegistrationsWithOneHouseholdCodeAdmitOneMember(t *testing.T)
 
 	if members := listMembers(t, app, alice, home.HouseholdID); len(members) != 2 {
 		t.Errorf("members = %+v, want alice and one racer", members)
+	}
+}
+
+// Unregistered is having no Admission to any Realm (ADR-0030): a User
+// removed from every Realm is asked to register again, keeps their User,
+// and registering gives it the display name they send.
+func TestAUserWithNoAdmissionIsUnregisteredAndCanRegisterAgain(t *testing.T) {
+	t.Parallel()
+	app := apitest.Start(t)
+	ana := app.Register(t, "https://issuer.example", "ana")
+
+	var before me
+	app.Get(t, "/api/me", ana).AssertJSON(t, http.StatusOK, &before)
+
+	app.RemoveFromEveryRealm(t, "https://issuer.example", "ana")
+
+	app.Get(t, "/api/me", ana).AssertProblem(t, http.StatusForbidden, "/problems/registration-required")
+	app.Get(t, apitest.RealmPath+"/households", ana).AssertProblem(t, http.StatusForbidden, "/problems/registration-required")
+	app.Post(t, apitest.RealmPath+"/households", ana, map[string]string{"name": "Home", "base_currency": "EUR"}).
+		AssertProblem(t, http.StatusForbidden, "/problems/registration-required")
+	app.Post(t, "/api/redemptions", ana, map[string]string{"invitation_code": app.SeedInvitation(t)}).
+		AssertProblem(t, http.StatusForbidden, "/problems/registration-required")
+
+	app.Post(t, "/api/registrations", ana,
+		map[string]string{"invitation_code": app.SeedInvitation(t), "display_name": "Ana Lopes"}).
+		AssertJSON(t, http.StatusCreated, &redemption{})
+
+	var after me
+	app.Get(t, "/api/me", ana).AssertJSON(t, http.StatusOK, &after)
+
+	if after.UserID != before.UserID || after.DisplayName != "Ana Lopes" {
+		t.Errorf("GET /me after registering again = %+v, want the same User %s, named Ana Lopes", after, before.UserID)
+	}
+}
+
+func TestABootstrapCodeNeedsTheRealmsNameAndStaysUnusedWithoutIt(t *testing.T) {
+	t.Parallel()
+	app := apitest.Start(t)
+	silvas := app.NewRealm(t)
+	code := app.BootstrapCode(t, silvas)
+	ana := app.TokenFor("https://issuer.example", "ana")
+
+	before := app.EventCount(t)
+
+	app.Post(t, "/api/registrations", ana, map[string]string{"invitation_code": code, "display_name": "Ana"}).
+		AssertProblem(t, http.StatusUnprocessableEntity, "/problems/realm-name-required")
+	app.Post(t, "/api/registrations", ana,
+		map[string]string{"invitation_code": code, "display_name": "Ana", "realm_name": "   "}).
+		AssertProblem(t, http.StatusUnprocessableEntity, "/problems/invalid-realm")
+
+	if after := app.EventCount(t); after != before {
+		t.Errorf("the refused redemptions recorded %d events, want none", after-before)
+	}
+
+	app.Get(t, "/api/me", ana).AssertProblem(t, http.StatusForbidden, "/problems/registration-required")
+
+	var registered redemption
+	app.Post(t, "/api/registrations", ana,
+		map[string]string{"invitation_code": code, "display_name": "Ana", "realm_name": "The Silvas"}).
+		AssertJSON(t, http.StatusCreated, &registered)
+
+	if want := (realm{ID: silvas.ID.String(), Name: "The Silvas", IsOperator: true}); registered.Realm != want {
+		t.Errorf("registered = %+v, want %+v", registered.Realm, want)
+	}
+}
+
+func TestRealmNameIsIgnoredForAnyCodeButABootstrapOne(t *testing.T) {
+	t.Parallel()
+	app := apitest.Start(t)
+
+	var registered redemption
+	app.Post(t, "/api/registrations", app.TokenFor("https://issuer.example", "ana"),
+		map[string]string{"invitation_code": app.SeedInvitation(t), "display_name": "Ana", "realm_name": "Mine now"}).
+		AssertJSON(t, http.StatusCreated, &registered)
+
+	if want := (realm{ID: apitest.RealmID, Name: "Realm"}); registered.Realm != want {
+		t.Errorf("registered = %+v, want %+v unchanged", registered.Realm, want)
 	}
 }

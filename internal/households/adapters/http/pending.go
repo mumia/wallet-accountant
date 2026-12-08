@@ -3,22 +3,12 @@ package http
 import (
 	"context"
 
-	"github.com/google/uuid"
-
 	"github.com/mumia/wallet-accountant/internal/platform/httpapi"
 	"github.com/mumia/wallet-accountant/internal/platform/httpapi/oas"
 )
 
-// The operations and fields below are in the contract but not implemented
-// yet: each answers 501 until its ticket in .scratch/realms lands. Naming a
-// Realm (realm_name) on createRegistration and createRedemption waits for
-// ticket 02 too.
-
-// placeholderRealm is the Realm every redemption answers with until codes
-// have a Realm (ticket 02).
-func placeholderRealm() oas.Realm {
-	return oas.Realm{ID: uuid.MustParse(httpapi.PlaceholderRealmID), Name: "Realm"}
-}
+// The operations below are in the contract but not implemented yet: each
+// answers 501 until its ticket in .scratch/realms lands.
 
 // ListRealms implements listRealms (ticket 03).
 func (h *Handler) ListRealms(context.Context) (oas.ListRealmsRes, error) {

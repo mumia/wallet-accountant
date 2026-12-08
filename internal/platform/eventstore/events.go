@@ -16,7 +16,7 @@ type Querier interface {
 }
 
 // Columns are the event store's columns in the order ScanEvent reads them.
-const Columns = `id, source, type, subject, time, datacontenttype, dataschema, householdid, streamtype,
+const Columns = `id, source, type, subject, time, datacontenttype, dataschema, realmid, householdid, streamtype,
 	streamversion, actorid, correlationid, causationid, traceparent, tracestate, data`
 
 // appendEvents inserts recorded events. A stream version taken by another
@@ -24,9 +24,9 @@ const Columns = `id, source, type, subject, time, datacontenttype, dataschema, h
 func appendEvents(ctx context.Context, tx pgx.Tx, events []CloudEvent) error {
 	for _, e := range events {
 		_, err := tx.Exec(ctx, `INSERT INTO event_store (`+Columns+`)
-			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)`,
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)`,
 			e.ID, e.Source, e.Type, e.Subject, e.Time, e.DataContentType, nullText(e.DataSchema),
-			nullID(e.HouseholdID), e.StreamType, e.StreamVersion, nullID(e.ActorID), nullID(e.CorrelationID),
+			nullID(e.RealmID), nullID(e.HouseholdID), e.StreamType, e.StreamVersion, nullID(e.ActorID), nullID(e.CorrelationID),
 			nullID(e.CausationID), nullText(e.TraceParent), nullText(e.TraceState), []byte(e.Data))
 		if err != nil {
 			return fmt.Errorf("append %s to stream %s: %w", e.Type, e.Subject, err)
@@ -57,14 +57,14 @@ func ReadStream(ctx context.Context, q Querier, streamID uuid.UUID) ([]CloudEven
 // columns passed as extra.
 func ScanEvent(row pgx.Row, extra ...any) (CloudEvent, error) {
 	var (
-		e                                  CloudEvent
-		schema, traceParent, traceState    *string
-		household, actor, correl, causedBy *uuid.UUID
-		data                               []byte
+		e                                         CloudEvent
+		schema, traceParent, traceState           *string
+		realm, household, actor, correl, causedBy *uuid.UUID
+		data                                      []byte
 	)
 
 	dest := append([]any{
-		&e.ID, &e.Source, &e.Type, &e.Subject, &e.Time, &e.DataContentType, &schema, &household,
+		&e.ID, &e.Source, &e.Type, &e.Subject, &e.Time, &e.DataContentType, &schema, &realm, &household,
 		&e.StreamType, &e.StreamVersion, &actor, &correl, &causedBy, &traceParent, &traceState, &data,
 	}, extra...)
 
@@ -73,6 +73,7 @@ func ScanEvent(row pgx.Row, extra ...any) (CloudEvent, error) {
 	}
 
 	e.DataSchema, e.TraceParent, e.TraceState = deref(schema), deref(traceParent), deref(traceState)
+	e.RealmID = derefID(realm)
 	e.HouseholdID, e.ActorID, e.CorrelationID, e.CausationID = derefID(household), derefID(actor), derefID(correl), derefID(causedBy)
 	e.Data = data
 

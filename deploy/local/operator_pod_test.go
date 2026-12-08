@@ -83,7 +83,8 @@ func runOperatorPod(t *testing.T, mode string, env ...string) result {
 	cmd.Stderr = &errOut
 	runErr := cmd.Run()
 	data, err := os.ReadFile(calls) //nolint:gosec // G304: the test's own file
-	if err != nil {
+	// A script refused at once calls nothing.
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
 		t.Fatal(err)
 	}
 	return result{
@@ -142,6 +143,26 @@ func TestProductionUsesItsContextAndTheReleasedChart(t *testing.T) {
 }
 
 var local = []string{"LOCAL_CLUSTER=wallet-accountant", "LOCAL_REGISTRY_PORT=5050"}
+
+// REALM names the Realm whose bootstrap code to reissue (ADR-0030): the pod
+// runs bootstrap --realm <id>. Without it, bootstrap creates a Realm.
+func TestBootstrapForARealmRendersItsID(t *testing.T) {
+	const realm = "019b0000-0000-7000-8000-00000000a001"
+
+	template := call(t, operatorPod(t, "bootstrap", append(local, "REALM="+realm)...), "helm template ")
+	if !strings.Contains(template, "--set operatorPod.realm="+realm) {
+		t.Errorf("template call does not name the Realm: %s", template)
+	}
+
+	template = call(t, operatorPod(t, "bootstrap", local...), "helm template ")
+	if strings.Contains(template, "operatorPod.realm") {
+		t.Errorf("a bootstrap without REALM names a Realm: %s", template)
+	}
+
+	if res := runOperatorPod(t, "rebuild", append(local, "REALM="+realm)...); res.err == nil {
+		t.Error("rebuild with REALM succeeded, want it refused")
+	}
+}
 
 // The pod runs detached and its log is read once it has finished: attaching
 // (`kubectl run -i`) can lose a quick pod's output and still exit 0.

@@ -42,7 +42,7 @@ func newThingCodec() *eventstore.Codec[thingEvent] {
 	return c
 }
 
-func TestCodecRoundTripsAnEventAsACloudEventCarryingHouseholdAndTrace(t *testing.T) {
+func TestCodecRoundTripsAnEventAsACloudEventCarryingRealmHouseholdAndTrace(t *testing.T) {
 	t.Parallel()
 	c := newThingCodec()
 
@@ -50,6 +50,7 @@ func TestCodecRoundTripsAnEventAsACloudEventCarryingHouseholdAndTrace(t *testing
 		ID:            uuid.Must(uuid.NewV7()),
 		Subject:       uuid.Must(uuid.NewV7()),
 		Time:          time.Date(2026, 11, 16, 10, 0, 0, 0, time.UTC),
+		RealmID:       uuid.New(),
 		HouseholdID:   uuid.New(),
 		StreamType:    "test.thing",
 		StreamVersion: 3,
@@ -82,6 +83,7 @@ func TestCodecRoundTripsAnEventAsACloudEventCarryingHouseholdAndTrace(t *testing
 		"subject":         attrs.Subject.String(),
 		"time":            "2026-11-16T10:00:00Z",
 		"datacontenttype": "application/json",
+		"realmid":         attrs.RealmID.String(),
 		"householdid":     attrs.HouseholdID.String(),
 		"streamtype":      "test.thing",
 		"streamversion":   "3",
@@ -103,7 +105,7 @@ func TestCodecRoundTripsAnEventAsACloudEventCarryingHouseholdAndTrace(t *testing
 		t.Fatalf("unmarshal: %v", err)
 	}
 
-	if back.TraceParent != traceParent || back.HouseholdID != attrs.HouseholdID || back.CorrelationID != attrs.CorrelationID {
+	if back.TraceParent != traceParent || back.RealmID != attrs.RealmID || back.HouseholdID != attrs.HouseholdID || back.CorrelationID != attrs.CorrelationID {
 		t.Errorf("attributes lost in the round trip: %+v", back)
 	}
 
@@ -117,6 +119,7 @@ func TestCodecRoundTripsAnEventAsACloudEventCarryingHouseholdAndTrace(t *testing
 		StreamID:      attrs.Subject,
 		StreamVersion: 3,
 		Time:          attrs.Time,
+		RealmID:       attrs.RealmID,
 		HouseholdID:   attrs.HouseholdID,
 		ActorID:       attrs.ActorID,
 		Event:         thingHappened{Amount: "100.10"},
@@ -131,7 +134,7 @@ func TestCodecRoundTripsAnEventAsACloudEventCarryingHouseholdAndTrace(t *testing
 	}
 }
 
-func TestInstanceLevelEventsOmitTheHousehold(t *testing.T) {
+func TestInstanceLevelEventsOmitTheRealmAndHousehold(t *testing.T) {
 	t.Parallel()
 	c := newThingCodec()
 
@@ -145,7 +148,7 @@ func TestInstanceLevelEventsOmitTheHousehold(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	for _, attr := range []string{`"householdid"`, `"actorid"`} {
+	for _, attr := range []string{`"realmid"`, `"householdid"`, `"actorid"`} {
 		if strings.Contains(string(raw), attr) {
 			t.Errorf("instance-level event carries %s: %s", attr, raw)
 		}

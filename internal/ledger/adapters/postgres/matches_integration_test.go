@@ -33,7 +33,8 @@ func foldRoundTrip[S any](t *testing.T, folds eventstore.FoldStore[S], id uuid.U
 	t.Cleanup(pool.Close)
 
 	store := eventstore.NewStore(pool)
-	scope := eventstore.Scope{HouseholdID: uuid.Must(uuid.NewV7())}
+	realm, household := databasetest.NewHousehold(t, urls)
+	scope := eventstore.Scope{RealmID: realm, HouseholdID: household}
 
 	for version, state := range states {
 		err := store.InTx(t.Context(), scope, func(ctx context.Context, tx *eventstore.Tx) error {

@@ -13,15 +13,22 @@ import (
 	"github.com/mumia/wallet-accountant/internal/sharedkernel/decider"
 )
 
-// Role is what redeeming an Invitation makes its User (ADR-0017).
-type Role string
+// Kind is what an Invitation admits to, and what redeeming it makes its
+// User (ADR-0030).
+type Kind string
 
-// The roles an Invitation can grant.
+// The kinds of Invitation.
 const (
-	// RoleUser grants no instance-level role.
-	RoleUser Role = "user"
-	// RoleInstanceAdministrator makes the User an Instance administrator.
-	RoleInstanceAdministrator Role = "instance_administrator"
+	// KindBootstrap admits to a new Realm and makes the first Operator, who
+	// names the Realm.
+	KindBootstrap Kind = "bootstrap"
+	// KindRecovery admits to the Realm if needed and promotes to Operator.
+	KindRecovery Kind = "recovery"
+	// KindRealm admits to the Realm only.
+	KindRealm Kind = "realm"
+	// KindHousehold admits to the Realm and makes the redeemer a member of
+	// the Household (ADR-0025).
+	KindHousehold Kind = "household"
 )
 
 // IssuedByOperator records that an operator run mode issued an Invitation,
@@ -30,10 +37,6 @@ const IssuedByOperator = "operator"
 
 // CodeLifetime is how long an Invitation code is valid after it is issued.
 const CodeLifetime = 24 * time.Hour
-
-// BootstrapInvitationID is the fixed, well-known ID of the bootstrap
-// Invitation's stream, so only one bootstrap code is ever valid (ADR-0017).
-var BootstrapInvitationID = sharedkernel.MustParseID("00000000-0000-7000-8000-000000000001")
 
 var (
 	// ErrInvitationAlreadyRedeemed is returned for issuing or redeeming an
@@ -81,15 +84,18 @@ func HashCode(code string) CodeHash {
 // InvitationState is an Invitation's fold.
 type InvitationState struct {
 	Issued     bool
-	Role       Role
+	Kind       Kind
 	CodeHash   CodeHash
 	ExpiresAt  time.Time
 	RedeemedBy sharedkernel.ID
 	RedeemedAt time.Time
 	RevokedAt  time.Time
 
+	// RealmID is the Realm the Invitation admits to, from its issue's
+	// envelope.
+	RealmID sharedkernel.ID
 	// HouseholdID is the Household an Invitation to a Household admits to,
-	// from its issue's envelope; sharedkernel.NilID for an instance-level
+	// from its issue's envelope; sharedkernel.NilID for a Realm-level
 	// Invitation such as the bootstrap one.
 	HouseholdID sharedkernel.ID
 	// IssuedBy and IssuedAt are the member who issued an Invitation to a
@@ -109,10 +115,11 @@ type (
 	// InvitationCommand is a command to an Invitation.
 	InvitationCommand interface{ isInvitationCommand() }
 
-	// IssueInvitation issues the Invitation, or reissues it with a new code
-	// and expiry while it is unredeemed.
+	// IssueInvitation issues a Realm-level Invitation to the Realm of the
+	// command's transaction, or reissues it with a new code and expiry while
+	// it is unredeemed.
 	IssueInvitation struct {
-		Role      Role
+		Kind      Kind
 		CodeHash  CodeHash
 		ExpiresAt time.Time
 		IssuedBy  string
@@ -120,8 +127,9 @@ type (
 )
 
 // IssueHouseholdInvitation issues an Invitation to the Household of the
-// command's transaction, as the member who is its actor. Its role is always
-// user and its code expires CodeLifetime after At, the command's timestamp.
+// command's transaction, as the member who is its actor. Its kind is
+// household and its code expires CodeLifetime after At, the command's
+// timestamp.
 type IssueHouseholdInvitation struct {
 	CodeHash CodeHash
 	At       time.Time
@@ -151,7 +159,7 @@ type (
 
 	// InvitationIssued is recorded when an Invitation is first issued.
 	InvitationIssued struct {
-		Role      Role      `json:"role"`
+		Kind      Kind      `json:"kind"`
 		CodeHash  CodeHash  `json:"codehash"`
 		ExpiresAt time.Time `json:"expiresat"`
 		IssuedBy  string    `json:"issuedby,omitempty"`
@@ -180,8 +188,9 @@ func (InvitationReissued) isInvitationEvent() {}
 func (InvitationRedeemed) isInvitationEvent() {}
 func (InvitationRevoked) isInvitationEvent()  {}
 
-// Invitation is the Invitation Decider: the bootstrap Invitation in instance
-// scope (ADR-0017), and Invitations to a Household in that Household's scope.
+// Invitation is the Invitation Decider: the bootstrap Invitation of a Realm
+// in that Realm's scope (ADR-0030), and Invitations to a Household in that
+// Household's scope.
 var Invitation = decider.Decider[InvitationState, InvitationCommand, InvitationEvent]{
 	Decide: decideInvitation,
 	Evolve: evolveInvitation,
@@ -204,7 +213,7 @@ func decideInvitation(s InvitationState, c InvitationCommand) ([]InvitationEvent
 			return nil, ErrInvitationAlreadyIssued
 		}
 
-		return []InvitationEvent{InvitationIssued{Role: RoleUser, CodeHash: c.CodeHash, ExpiresAt: c.At.Add(CodeLifetime)}}, nil
+		return []InvitationEvent{InvitationIssued{Kind: KindHousehold, CodeHash: c.CodeHash, ExpiresAt: c.At.Add(CodeLifetime)}}, nil
 	case RedeemInvitation:
 		switch {
 		case !s.Issued:
@@ -239,7 +248,9 @@ func decideInvitation(s InvitationState, c InvitationCommand) ([]InvitationEvent
 func evolveInvitation(s InvitationState, e decider.Envelope[InvitationEvent]) InvitationState {
 	switch ev := e.Event.(type) {
 	case InvitationIssued:
-		s.Issued, s.Role, s.CodeHash, s.ExpiresAt = true, ev.Role, ev.CodeHash, ev.ExpiresAt
+		s.Issued, s.Kind, s.CodeHash, s.ExpiresAt = true, ev.Kind, ev.CodeHash, ev.ExpiresAt
+		s.RealmID = e.RealmID
+
 		if e.HouseholdID != sharedkernel.NilID {
 			s.HouseholdID, s.IssuedBy, s.IssuedAt = e.HouseholdID, e.ActorID, e.Time
 		}

@@ -133,6 +133,7 @@ The other images the chart runs (the collector's, `collector.image.*`, and the Z
 | `ui.configPath` | `/srv/config.json` | Where the image reads its runtime `config.json` |
 | `ui.replicas`, `ui.resources` | `1`, `{}` | The UI's pod settings |
 | `operatorPod.mode` | `""` | Renders a `bootstrap` or `rebuild` pod for `kubectl run` (below). Never set it in an install's values |
+| `operatorPod.realm` | `""` | With `bootstrap`: the Realm whose bootstrap code to reissue (`bootstrap --realm <id>`, ADR-0030). Empty creates a Realm |
 | `podSecurityContext`, `securityContext` | non-root, `RuntimeDefault` seccomp, read-only root filesystem, no capabilities | Applied to every workload |
 
 ## The OIDC ConfigMap
@@ -163,7 +164,7 @@ These objects must exist before `migrate`, which is a pre-install hook, so they 
 
 ## Operator commands
 
-`bootstrap` and `rebuild` (ADR-0017, ADR-0019) run as one-off pods from the chart's pod spec, with the values of the installed release. The pod must be called `wallet-accountant-<mode>`, because kubectl merges the rendered container into its own by name. `bootstrap` prints the Invitation code only to this terminal, and `--rm` deletes the pod and its log.
+`bootstrap` and `rebuild` (ADR-0017, ADR-0019) run as one-off pods from the chart's pod spec, with the values of the installed release. The pod must be called `wallet-accountant-<mode>`, because kubectl merges the rendered container into its own by name. `bootstrap` creates a Realm and prints its ID and bootstrap Invitation code only to this terminal (ADR-0030); with `--set operatorPod.realm=<id>` it reissues that Realm's code while unredeemed. `--rm` deletes the pod and its log.
 
 ```sh
 mode=bootstrap

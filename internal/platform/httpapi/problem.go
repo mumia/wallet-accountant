@@ -27,11 +27,6 @@ const NotImplementedType = "/problems/not-implemented"
 // already has but the server doesn't implement yet. It leaves as 501.
 var ErrNotImplemented = errors.New("not implemented yet")
 
-// PlaceholderRealmID stands in for a Realm until Realms exist (ticket 02 of
-// .scratch/realms): every redemption answers with it, and every operation
-// under /realms/{realm_id} ignores the Realm in its path.
-const PlaceholderRealmID = "00000000-0000-7000-8000-000000000001"
-
 // ErrNotFound is returned by a handler for a resource the caller may not
 // know exists, when its operation has no 404 response of its own: it
 // leaves through the default response as NotFoundProblem.

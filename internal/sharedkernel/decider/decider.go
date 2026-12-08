@@ -29,8 +29,11 @@ type Envelope[E any] struct {
 	StreamVersion int64
 	// Time is when the event occurred.
 	Time time.Time
+	// RealmID is the Realm the event belongs to; uuid.Nil for an
+	// instance-level event (ADR-0030).
+	RealmID uuid.UUID
 	// HouseholdID is the Household the event belongs to; uuid.Nil for an
-	// instance-level event (ADR-0017).
+	// instance-level or Realm-level event (ADR-0017, ADR-0030).
 	HouseholdID uuid.UUID
 	// ActorID is the User who caused the event; uuid.Nil for an operator
 	// run mode.
