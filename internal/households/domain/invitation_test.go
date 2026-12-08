@@ -179,6 +179,31 @@ func TestAnInvitationToAHouseholdExpiresAtExactly24Hours(t *testing.T) {
 		ThenError(domain.ErrInvitationExpired)
 }
 
+func TestIssuingAnInvitationToTheRealm(t *testing.T) {
+	t.Parallel()
+
+	// An Operator's Invitation to the Realm alone expires CodeLifetime after
+	// the command's timestamp. The Realm and the Operator come from the
+	// envelope, so the event names neither.
+	decidertest.Given(t, domain.Invitation).
+		When(domain.IssueRealmInvitation{CodeHash: firstHash, At: issuedAt}).
+		Then(domain.InvitationIssued{
+			Kind:      domain.KindRealm,
+			CodeHash:  firstHash,
+			ExpiresAt: time.Date(2026, 11, 17, 9, 0, 0, 0, time.UTC),
+		})
+}
+
+func TestAnInvitationToTheRealmIsNeverReissued(t *testing.T) {
+	t.Parallel()
+
+	var past domain.InvitationEvent = domain.InvitationIssued{Kind: domain.KindRealm, CodeHash: firstHash, ExpiresAt: expiresAt}
+
+	decidertest.Given(t, domain.Invitation, past).
+		When(domain.IssueRealmInvitation{CodeHash: domain.HashCode("second-code"), At: issuedAt}).
+		ThenError(domain.ErrInvitationAlreadyIssued)
+}
+
 func householdIssued() domain.InvitationEvent {
 	return domain.InvitationIssued{Kind: domain.KindHousehold, CodeHash: firstHash, ExpiresAt: expiresAt}
 }

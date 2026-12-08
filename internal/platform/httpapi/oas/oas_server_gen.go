@@ -307,9 +307,10 @@ type Handler interface {
 	//
 	// An unknown, expired, superseded, revoked or already used code gets 422
 	// `/problems/invalid-invitation`, one generic problem, so codes can't be probed. A User who is already
-	// a member of the Household gets 409 `/problems/already-a-member`, and the code stays unused. An
-	// Unregistered caller gets 403 `/problems/registration-required`, and redeems the code with
-	// `createRegistration` instead.
+	// a member of the Household gets 409 `/problems/already-a-member`, and the code stays unused. A User
+	// already admitted to the Realm of an Invitation to the Realm alone gets 409
+	// `/problems/already-admitted`, and the code stays unused too. An Unregistered caller gets 403
+	// `/problems/registration-required`, and redeems the code with `createRegistration` instead.
 	//
 	// It replaces `createMembership` (`POST /memberships`).
 	//

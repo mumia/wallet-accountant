@@ -24,7 +24,8 @@ import (
 
 // InvitationFolds stores Invitation folds and their code lookup rows. The
 // transaction's scope says which: in Realm scope, a Realm-level Invitation,
-// such as the Realm's bootstrap Invitation, in invitations; set to a
+// such as the Realm's bootstrap Invitation or an Operator's Invitation to
+// the Realm alone, in invitations; set to a
 // Household, an Invitation to that Household in household_invitations.
 // Either way its code lookup row is in instance scope.
 type InvitationFolds struct{}
@@ -41,11 +42,16 @@ func (InvitationFolds) Load(ctx context.Context, tx *eventstore.Tx, id uuid.UUID
 		f          eventstore.Fold[domain.InvitationState]
 		redeemedBy *uuid.UUID
 		redeemedAt *time.Time
+		issuedBy   *uuid.UUID
+		issuedAt   *time.Time
+		revokedAt  *time.Time
 	)
 
-	err := tx.QueryRow(ctx, `SELECT kind, code_hash, expires_at, redeemed_by, redeemed_at, version, schema_version
+	err := tx.QueryRow(ctx, `SELECT kind, code_hash, expires_at, redeemed_by, redeemed_at, issued_by, issued_at,
+		revoked_at, version, schema_version
 		FROM invitations WHERE realm_id = $1 AND id = $2`, tx.RealmID(), id).
-		Scan(&f.State.Kind, &f.State.CodeHash, &f.State.ExpiresAt, &redeemedBy, &redeemedAt, &f.Version, &f.SchemaVersion)
+		Scan(&f.State.Kind, &f.State.CodeHash, &f.State.ExpiresAt, &redeemedBy, &redeemedAt, &issuedBy, &issuedAt,
+			&revokedAt, &f.Version, &f.SchemaVersion)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return eventstore.Fold[domain.InvitationState]{}, false, nil
 	}
@@ -62,6 +68,18 @@ func (InvitationFolds) Load(ctx context.Context, tx *eventstore.Tx, id uuid.UUID
 
 	if redeemedAt != nil {
 		f.State.RedeemedAt = *redeemedAt
+	}
+
+	if issuedBy != nil {
+		f.State.IssuedBy = *issuedBy
+	}
+
+	if issuedAt != nil {
+		f.State.IssuedAt = *issuedAt
+	}
+
+	if revokedAt != nil {
+		f.State.RevokedAt = *revokedAt
 	}
 
 	return f, true, nil
@@ -91,15 +109,34 @@ func (InvitationFolds) Save(ctx context.Context, tx *eventstore.Tx, id uuid.UUID
 		redeemedAt = &s.RedeemedAt
 	}
 
-	args := []any{id, s.Kind, s.CodeHash, s.ExpiresAt, redeemedBy, redeemedAt, f.Version, f.SchemaVersion, realm}
+	var issuedBy *uuid.UUID
+	if s.IssuedBy != uuid.Nil {
+		issuedBy = &s.IssuedBy
+	}
+
+	var issuedAt *time.Time
+	if !s.IssuedAt.IsZero() {
+		issuedAt = &s.IssuedAt
+	}
+
+	var revokedAt *time.Time
+	if s.Revoked() {
+		revokedAt = &s.RevokedAt
+	}
+
+	args := []any{
+		id, s.Kind, s.CodeHash, s.ExpiresAt, redeemedBy, redeemedAt, f.Version, f.SchemaVersion, realm,
+		issuedBy, issuedAt, revokedAt,
+	}
 	q := `INSERT INTO invitations (id, kind, code_hash, expires_at, redeemed_by, redeemed_at, version, schema_version,
-	      realm_id)
-	      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) ON CONFLICT (id) DO NOTHING`
+	      realm_id, issued_by, issued_at, revoked_at)
+	      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12) ON CONFLICT (id) DO NOTHING`
 
 	if expected != 0 {
 		args = append(args, expected)
 		q = `UPDATE invitations SET kind = $2, code_hash = $3, expires_at = $4, redeemed_by = $5, redeemed_at = $6,
-		     version = $7, schema_version = $8 WHERE id = $1 AND realm_id = $9 AND version = $10`
+		     version = $7, schema_version = $8, issued_by = $10, issued_at = $11, revoked_at = $12
+		     WHERE id = $1 AND realm_id = $9 AND version = $13`
 	}
 
 	tag, err := tx.Exec(ctx, q, args...)
