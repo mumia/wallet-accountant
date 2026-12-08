@@ -4,7 +4,7 @@
 
 **Blocked by:** 02
 
-**Status:** ready-for-agent
+**Status:** claimed
 
 - [ ] `listRealms`: the caller's Admissions, each with the Realm's name and `is_operator`. Unnamed Realms never appear
 - [ ] `getRealm`: 404 when the caller has no Admission
