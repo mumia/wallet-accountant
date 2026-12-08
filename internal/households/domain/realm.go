@@ -24,6 +24,12 @@ var (
 	// ErrNotAdmitted is returned for promoting a User who has no Admission
 	// to the Realm.
 	ErrNotAdmitted = errors.New("user not admitted to the realm")
+	// ErrNotAnOperator is returned for demoting a User who isn't an
+	// Operator of the Realm.
+	ErrNotAnOperator = errors.New("user is not an operator of the realm")
+	// ErrLastOperator is returned for demoting the Realm's last Operator: a
+	// Realm always has one (ADR-0030).
+	ErrLastOperator = errors.New("the realm's last operator can't be demoted")
 )
 
 // RealmState is a Realm's fold (ADR-0030): its name, when it was created,
@@ -73,12 +79,20 @@ type (
 		UserID   sharedkernel.ID
 		Admitted bool
 	}
+
+	// DemoteOperator makes an Operator of the Realm an admitted User only.
+	// Any Operator may demote any Operator, themselves included, but never
+	// the last one.
+	DemoteOperator struct {
+		UserID sharedkernel.ID
+	}
 )
 
 func (CreateRealm) isRealmCommand()     {}
 func (NameRealm) isRealmCommand()       {}
 func (RenameRealm) isRealmCommand()     {}
 func (PromoteOperator) isRealmCommand() {}
+func (DemoteOperator) isRealmCommand()  {}
 
 type (
 	// RealmEvent is a Realm's event.
@@ -104,12 +118,19 @@ type (
 	RealmOperatorPromoted struct {
 		UserID sharedkernel.ID `json:"userid"`
 	}
+
+	// RealmOperatorDemoted is recorded when an Operator is demoted. The
+	// Operator who demoted them is the event's actor.
+	RealmOperatorDemoted struct {
+		UserID sharedkernel.ID `json:"userid"`
+	}
 )
 
 func (RealmCreated) isRealmEvent()          {}
 func (RealmNamed) isRealmEvent()            {}
 func (RealmRenamed) isRealmEvent()          {}
 func (RealmOperatorPromoted) isRealmEvent() {}
+func (RealmOperatorDemoted) isRealmEvent()  {}
 
 // Realm is the Realm Decider, in its Realm's scope (ADR-0030).
 var Realm = decider.Decider[RealmState, RealmCommand, RealmEvent]{
@@ -162,6 +183,15 @@ func decideRealm(s RealmState, c RealmCommand) ([]RealmEvent, error) {
 		}
 
 		return []RealmEvent{RealmOperatorPromoted{UserID: c.UserID}}, nil
+	case DemoteOperator:
+		switch {
+		case !s.IsOperator(c.UserID):
+			return nil, ErrNotAnOperator
+		case len(s.Operators) == 1:
+			return nil, ErrLastOperator
+		}
+
+		return []RealmEvent{RealmOperatorDemoted(c)}, nil
 	default:
 		return nil, nil
 	}
@@ -184,6 +214,18 @@ func evolveRealm(s RealmState, e decider.Envelope[RealmEvent]) RealmState {
 		}
 
 		promoted[ev.UserID] = e.Time
+		s.PromotedAt = promoted
+	case RealmOperatorDemoted:
+		s.Operators = slices.DeleteFunc(slices.Clone(s.Operators),
+			func(user sharedkernel.ID) bool { return user == ev.UserID })
+
+		promoted := make(map[sharedkernel.ID]time.Time, len(s.PromotedAt))
+		for user, at := range s.PromotedAt {
+			if user != ev.UserID {
+				promoted[user] = at
+			}
+		}
+
 		s.PromotedAt = promoted
 	}
 

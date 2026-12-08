@@ -277,6 +277,54 @@ func (RealmLookups) AdmittedTo(ctx context.Context, tx *eventstore.Tx, user uuid
 	return got, true, nil
 }
 
+// Admissions implements app.RealmLookups. Display names are read in
+// instance scope, where the users are.
+func (RealmLookups) Admissions(ctx context.Context, tx *eventstore.Tx) ([]app.Admission, error) {
+	rows, err := tx.Query(ctx, `SELECT a.user_id, a.granted_at,
+			EXISTS (SELECT 1 FROM operators o WHERE o.realm_id = a.realm_id AND o.user_id = a.user_id)
+		FROM admissions a WHERE a.realm_id = $1 ORDER BY a.granted_at, a.user_id`, tx.RealmID())
+	if err != nil {
+		return nil, fmt.Errorf("list admissions: %w", err)
+	}
+
+	list, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (app.Admission, error) {
+		var a app.Admission
+		err := r.Scan(&a.User.ID, &a.AdmittedAt, &a.IsOperator)
+		a.AdmittedAt = a.AdmittedAt.UTC()
+
+		return a, err //nolint:wrapcheck // wrapped below
+	})
+	if err != nil {
+		return nil, fmt.Errorf("list admissions: %w", err)
+	}
+
+	if len(list) == 0 {
+		return list, nil
+	}
+
+	users := make([]uuid.UUID, len(list))
+	for i, a := range list {
+		users[i] = a.User.ID
+	}
+
+	var names map[uuid.UUID]string
+
+	err = inInstanceScope(ctx, tx, func() error {
+		names, err = displayNames(ctx, tx, users)
+
+		return err
+	})
+	if err != nil {
+		return nil, err
+	}
+
+	for i := range list {
+		list[i].User.DisplayName = names[list[i].User.ID]
+	}
+
+	return list, nil
+}
+
 // optionalText stores an empty string as NULL.
 func optionalText(s string) *string {
 	if s == "" {

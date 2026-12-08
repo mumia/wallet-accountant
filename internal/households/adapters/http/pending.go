@@ -10,33 +10,6 @@ import (
 // The operations below are in the contract but not implemented yet: each
 // answers 501 until its ticket in .scratch/realms lands.
 
-// ListAdmissions implements listAdmissions (ticket 04).
-func (h *Handler) ListAdmissions(context.Context, oas.ListAdmissionsParams) (oas.ListAdmissionsRes, error) {
-	return nil, httpapi.ErrNotImplemented
-}
-
-// PromoteOperator implements promoteOperator (ticket 04).
-func (h *Handler) PromoteOperator(context.Context, oas.PromoteOperatorParams) (oas.PromoteOperatorRes, error) {
-	return nil, httpapi.ErrNotImplemented
-}
-
-// DemoteOperator implements demoteOperator (ticket 04).
-func (h *Handler) DemoteOperator(context.Context, oas.DemoteOperatorParams) (oas.DemoteOperatorRes, error) {
-	return nil, httpapi.ErrNotImplemented
-}
-
-// ListRealmNotifications implements listRealmNotifications (ticket 04).
-func (h *NotificationHandler) ListRealmNotifications(context.Context, oas.ListRealmNotificationsParams,
-) (oas.ListRealmNotificationsRes, error) {
-	return nil, httpapi.ErrNotImplemented
-}
-
-// MarkRealmNotificationRead implements markRealmNotificationRead (ticket 04).
-func (h *NotificationHandler) MarkRealmNotificationRead(context.Context, oas.MarkRealmNotificationReadParams,
-) (oas.MarkRealmNotificationReadRes, error) {
-	return nil, httpapi.ErrNotImplemented
-}
-
 // CreateRealmInvitation implements createRealmInvitation (ticket 05).
 func (h *InvitationHandler) CreateRealmInvitation(context.Context, oas.CreateRealmInvitationParams,
 ) (oas.CreateRealmInvitationRes, error) {

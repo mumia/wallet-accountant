@@ -152,7 +152,8 @@ func TestARealmsBootstrapInvitationIsStoredInItsScopeWithItsLookupRowInInstanceS
 	urls := databasetest.New(t)
 	store := eventstore.NewStore(newPool(t, urls.App))
 	realms := app.NewRealms(store, app.NewRealmAggregate(postgres.RealmFolds{}),
-		app.NewInvitationAggregate(postgres.InvitationFolds{}), postgres.Lookups{}, postgres.RealmLookups{}, time.Now)
+		app.NewInvitationAggregate(postgres.InvitationFolds{}),
+		app.NewNotificationAggregate(postgres.NotificationFolds{}), postgres.Lookups{}, postgres.RealmLookups{}, time.Now)
 	invitations := app.NewInvitationAggregate(postgres.InvitationFolds{})
 
 	created, err := realms.Create(ctx)

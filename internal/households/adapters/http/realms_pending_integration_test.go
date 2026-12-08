@@ -22,18 +22,6 @@ func TestRealmOperationsAnswerNotImplementedYet(t *testing.T) {
 	anID := uuid.NewString()
 
 	for name, send := range map[string]func() *apitest.Response{
-		"promoteOperator (04)": func() *apitest.Response {
-			return app.Put(t, base+"/operators/"+anID, token, nil)
-		},
-		"demoteOperator (04)": func() *apitest.Response {
-			return app.Do(t, http.MethodDelete, base+"/operators/"+anID, token, nil)
-		},
-		"listRealmNotifications (04)": func() *apitest.Response {
-			return app.Get(t, base+"/notifications", token)
-		},
-		"markRealmNotificationRead (04)": func() *apitest.Response {
-			return app.Post(t, base+"/notifications/"+anID+"/read", token, nil)
-		},
 		"createRealmInvitation (05)": func() *apitest.Response {
 			return app.Post(t, base+"/invitations", token, nil)
 		},
@@ -42,9 +30,6 @@ func TestRealmOperationsAnswerNotImplementedYet(t *testing.T) {
 		},
 		"revokeRealmInvitation (05)": func() *apitest.Response {
 			return app.Do(t, http.MethodDelete, base+"/invitations/"+anID, token, nil)
-		},
-		"listAdmissions (04)": func() *apitest.Response {
-			return app.Get(t, base+"/admissions", token)
 		},
 		"revokeAdmission (06)": func() *apitest.Response {
 			return app.Do(t, http.MethodDelete, base+"/admissions/"+anID, token, nil)
