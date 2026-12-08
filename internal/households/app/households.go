@@ -11,6 +11,7 @@ import (
 	"github.com/mumia/wallet-accountant/internal/households/domain"
 	"github.com/mumia/wallet-accountant/internal/platform/authn"
 	"github.com/mumia/wallet-accountant/internal/platform/eventstore"
+	"github.com/mumia/wallet-accountant/internal/platform/tenancy"
 	"github.com/mumia/wallet-accountant/internal/sharedkernel"
 )
 
@@ -35,18 +36,21 @@ var (
 
 // Household is a Household as the API sees it.
 type Household struct {
-	ID           uuid.UUID
+	ID uuid.UUID
+	// RealmID is the Realm the Household belongs to for life.
+	RealmID      uuid.UUID
 	Name         string
 	BaseCurrency string
 }
 
 // HouseholdLookups reads the Household fold's lookup rows.
 type HouseholdLookups interface {
-	// HouseholdsOf returns the Households the User is a member of, oldest
-	// first. It runs in instance scope.
+	// HouseholdsOf returns the Households of the Realm the transaction is
+	// set to that the User is a member of, oldest first. It runs in Realm
+	// scope.
 	HouseholdsOf(ctx context.Context, tx *eventstore.Tx, user uuid.UUID) ([]uuid.UUID, error)
-	// AllHouseholds returns every Household with a member, oldest first. It
-	// runs in instance scope.
+	// AllHouseholds returns every Household with a member of the Realm the
+	// transaction is set to, oldest first. It runs in Realm scope.
 	AllHouseholds(ctx context.Context, tx *eventstore.Tx) ([]uuid.UUID, error)
 	// IsMember reports whether the User is a member of the Household the
 	// transaction is set to.
@@ -80,29 +84,40 @@ type Households struct {
 	store      *eventstore.Store
 	households HouseholdAggregate
 	users      Lookups
+	realms     RealmLookups
 	lookups    HouseholdLookups
 	categories InternalCategories
 }
 
 // NewHouseholds returns the Households service.
-func NewHouseholds(store *eventstore.Store, households HouseholdAggregate, users Lookups, lookups HouseholdLookups,
-	categories InternalCategories,
+func NewHouseholds(store *eventstore.Store, households HouseholdAggregate, users Lookups, realms RealmLookups,
+	lookups HouseholdLookups, categories InternalCategories,
 ) *Households {
-	return &Households{store: store, households: households, users: users, lookups: lookups, categories: categories}
+	return &Households{
+		store: store, households: households, users: users, realms: realms, lookups: lookups, categories: categories,
+	}
 }
 
 // InHousehold runs fn as the caller of ctx in one database transaction as
-// wa_app, scoped to the Household (ADR-0014): it resolves the caller's User
-// in instance scope, then sets app.household_id to household before any
-// Household-scoped query, and checks that the User is a member. An
-// unregistered caller or a non-member gets ErrHouseholdNotFound. fn gets the
-// User's ID, which the transaction's events are recorded for.
+// wa_app, scoped to the Household in the Realm the request names
+// (ADR-0014, ADR-0030): it resolves the caller's User in instance scope,
+// then sets app.realm_id and checks the User's Admission, then sets
+// app.household_id to household before any Household-scoped query, and
+// checks that the User is a member. An unregistered caller, a caller not
+// admitted to the Realm, a non-member and a Household of another Realm all
+// get ErrHouseholdNotFound. fn gets the User's ID, which the transaction's
+// events are recorded for.
 func (h *Households) InHousehold(ctx context.Context, household uuid.UUID,
 	fn func(ctx context.Context, tx *eventstore.Tx, user uuid.UUID) error,
 ) error {
 	id, ok := authn.IdentityFrom(ctx)
 	if !ok {
 		return errNoIdentity
+	}
+
+	realm, ok := tenancy.RealmFrom(ctx)
+	if !ok {
+		return fmt.Errorf("in household %s: %w", household, ErrHouseholdNotFound)
 	}
 
 	err := h.store.InTx(ctx, eventstore.Scope{}, func(ctx context.Context, tx *eventstore.Tx) error {
@@ -116,6 +131,19 @@ func (h *Households) InHousehold(ctx context.Context, household uuid.UUID,
 		}
 
 		tx.SetActor(user.ID)
+
+		if err := tx.SetRealm(ctx, realm); err != nil {
+			return err //nolint:wrapcheck // already wrapped by the runtime
+		}
+
+		admitted, err := h.realms.IsAdmitted(ctx, tx, user.ID)
+		if err != nil {
+			return err //nolint:wrapcheck // the adapter's error
+		}
+
+		if !admitted {
+			return ErrHouseholdNotFound
+		}
 
 		if err := tx.SetHousehold(ctx, household); err != nil {
 			return err //nolint:wrapcheck // already wrapped by the runtime
@@ -140,45 +168,77 @@ func (h *Households) InHousehold(ctx context.Context, household uuid.UUID,
 }
 
 // InEachHousehold runs fn once for every Household with a member, each in
-// its own database transaction as wa_app, scoped to that Household
-// (ADR-0014), with no actor: no User asked for it. It is for time-driven
-// work, which has no request to scope (ADR-0029). A Household whose fn fails
-// is rolled back and its error joined to the result, and the others still
-// run.
+// its own database transaction as wa_app, scoped to that Household and its
+// Realm (ADR-0014), with no actor: no User asked for it. It is for
+// time-driven work, which has no request to scope (ADR-0029): it lists the
+// Realms in instance scope, then each Realm's Households in Realm scope
+// (ADR-0030). A Realm or Household that fails is rolled back and its error
+// joined to the result, and the others still run.
 func (h *Households) InEachHousehold(ctx context.Context,
 	fn func(ctx context.Context, tx *eventstore.Tx) error,
 ) error {
-	var households []uuid.UUID
+	var realms []uuid.UUID
 
 	err := h.store.InTx(ctx, eventstore.Scope{}, func(ctx context.Context, tx *eventstore.Tx) error {
 		var err error
 
-		households, err = h.lookups.AllHouseholds(ctx, tx)
+		realms, err = h.realms.AllRealms(ctx, tx)
 
 		return err //nolint:wrapcheck // the adapter's error
 	})
 	if err != nil {
-		return fmt.Errorf("list households: %w", err)
+		return fmt.Errorf("list realms: %w", err)
 	}
 
 	var errs []error
 
-	for _, household := range households {
-		if ctx.Err() != nil {
-			return errors.Join(append(errs, ctx.Err())...)
+	for _, realm := range realms {
+		var households []uuid.UUID
+
+		err := h.store.InTx(ctx, eventstore.Scope{RealmID: realm}, func(ctx context.Context, tx *eventstore.Tx) error {
+			var err error
+
+			households, err = h.lookups.AllHouseholds(ctx, tx)
+
+			return err //nolint:wrapcheck // the adapter's error
+		})
+		if err != nil {
+			errs = append(errs, fmt.Errorf("list households of realm %s: %w", realm, err))
+
+			continue
 		}
 
-		err := h.store.InTx(ctx, eventstore.Scope{HouseholdID: household}, fn)
-		if err != nil {
-			errs = append(errs, fmt.Errorf("in household %s: %w", household, err))
+		for _, household := range households {
+			if ctx.Err() != nil {
+				return errors.Join(append(errs, ctx.Err())...)
+			}
+
+			err := h.store.InTx(ctx, eventstore.Scope{RealmID: realm, HouseholdID: household}, fn)
+			if err != nil {
+				errs = append(errs, fmt.Errorf("in household %s: %w", household, err))
+			}
 		}
 	}
 
 	return errors.Join(errs...)
 }
 
-// Create creates a Household with the caller as its first member, and seeds
-// its Internal Categories in the same transaction.
+// inRealm is realmAccess.inRealm: fn runs in the Realm the request names,
+// once the caller's Admission to it is checked.
+func (h *Households) inRealm(ctx context.Context, id authn.Identity,
+	fn func(ctx context.Context, tx *eventstore.Tx, realm, user uuid.UUID) error,
+) error {
+	return h.access().inRealm(ctx, id, fn)
+}
+
+func (h *Households) access() realmAccess {
+	return realmAccess{store: h.store, users: h.users, realms: h.realms}
+}
+
+// Create creates a Household in the Realm the request names, with the
+// caller, who must be admitted to it, as its first member, and seeds its
+// Internal Categories in the same transaction (consistency map: Create
+// Household).
 func (h *Households) Create(ctx context.Context, id authn.Identity, name, baseCurrency string) (Household, error) {
 	householdID, err := sharedkernel.NewID()
 	if err != nil {
@@ -187,20 +247,13 @@ func (h *Households) Create(ctx context.Context, id authn.Identity, name, baseCu
 
 	var created Household
 
-	err = h.store.InTx(ctx, eventstore.Scope{}, func(ctx context.Context, tx *eventstore.Tx) error {
-		user, err := h.resolve(ctx, tx, id)
-		if err != nil {
-			return err
-		}
-
-		tx.SetActor(user.ID)
-
+	err = h.inRealm(ctx, id, func(ctx context.Context, tx *eventstore.Tx, realm, user uuid.UUID) error {
 		if err := tx.SetHousehold(ctx, householdID); err != nil {
 			return err //nolint:wrapcheck // already wrapped by the runtime
 		}
 
 		res, err := h.households.Execute(ctx, tx, householdID,
-			domain.CreateHousehold{Name: name, BaseCurrency: baseCurrency, CreatedBy: user.ID})
+			domain.CreateHousehold{Name: name, BaseCurrency: baseCurrency, CreatedBy: user})
 		if err != nil {
 			return asInvalidHousehold(err)
 		}
@@ -209,7 +262,7 @@ func (h *Households) Create(ctx context.Context, id authn.Identity, name, baseCu
 			return fmt.Errorf("seed internal categories: %w", err)
 		}
 
-		created = Household{ID: householdID, Name: res.State.Name, BaseCurrency: res.State.BaseCurrency}
+		created = Household{ID: householdID, RealmID: realm, Name: res.State.Name, BaseCurrency: res.State.BaseCurrency}
 
 		return nil
 	})
@@ -220,19 +273,15 @@ func (h *Households) Create(ctx context.Context, id authn.Identity, name, baseCu
 	return created, nil
 }
 
-// List returns the Households the caller is a member of, oldest first.
+// List returns the Households of the Realm the request names that the
+// caller is a member of, oldest first.
 func (h *Households) List(ctx context.Context, id authn.Identity) ([]Household, error) {
 	var list []Household
 
-	err := h.store.InTx(ctx, eventstore.Scope{}, func(ctx context.Context, tx *eventstore.Tx) error {
+	err := h.inRealm(ctx, id, func(ctx context.Context, tx *eventstore.Tx, _, user uuid.UUID) error {
 		list = nil
 
-		user, err := h.resolve(ctx, tx, id)
-		if err != nil {
-			return err
-		}
-
-		ids, err := h.lookups.HouseholdsOf(ctx, tx, user.ID)
+		ids, err := h.lookups.HouseholdsOf(ctx, tx, user)
 		if err != nil {
 			return err //nolint:wrapcheck // the adapter's error
 		}
@@ -324,19 +373,6 @@ func (h *Households) BaseCurrency(ctx context.Context, tx *eventstore.Tx) (share
 	return c, nil
 }
 
-func (h *Households) resolve(ctx context.Context, tx *eventstore.Tx, id authn.Identity) (User, error) {
-	user, ok, err := h.users.UserByIdentity(ctx, tx, id)
-	if err != nil {
-		return User{}, err //nolint:wrapcheck // the adapter's error
-	}
-
-	if !ok {
-		return User{}, ErrRegistrationRequired
-	}
-
-	return user, nil
-}
-
 func (h *Households) load(ctx context.Context, tx *eventstore.Tx, household uuid.UUID) (Household, error) {
 	fold, found, err := h.households.Folds.Load(ctx, tx, household)
 	if err != nil {
@@ -347,7 +383,7 @@ func (h *Households) load(ctx context.Context, tx *eventstore.Tx, household uuid
 		return Household{}, ErrHouseholdNotFound
 	}
 
-	return Household{ID: household, Name: fold.State.Name, BaseCurrency: fold.State.BaseCurrency}, nil
+	return Household{ID: household, RealmID: tx.RealmID(), Name: fold.State.Name, BaseCurrency: fold.State.BaseCurrency}, nil
 }
 
 func asInvalidHousehold(err error) error {

@@ -1,5 +1,5 @@
 info:
-  name: Redeem an Invitation
+  name: Redeem an Invitation to register
   type: http
   seq: 3
 http:
@@ -14,19 +14,38 @@ http:
     data: |-
       {
         "invitation_code": "string",
-        "display_name": "Ana"
+        "display_name": "Ana",
+        "realm_name": "The Silvas"
       }
   auth: inherit
 docs: |-
-  Redeems an Invitation code, making the signed-in identity a User with
-  the role the Invitation grants and the display name it gives
-  (ADR-0017). An Invitation to a Household also makes the new User a
-  member of that Household, in the same step (ADR-0025). An unknown,
-  expired, superseded, revoked or already used code gets 422 with one
-  generic problem, so codes can't be probed. A display name of only
-  spaces gets 422 `/problems/invalid-user`. An identity that is already
-  a User gets 409 `/problems/already-registered`, and redeems an
-  Invitation to a Household with `createMembership` instead.
+  Redeems an Invitation code of any kind for an Unregistered caller,
+  making the signed-in identity a User with the display name it
+  gives (ADR-0017), or giving that name to the User of one removed
+  from every Realm, and admitting them to the code's Realm
+  (ADR-0030):
+
+  - a bootstrap Invitation also makes them the Realm's first
+    Operator, and needs `realm_name`, which names the Realm. Without
+    it the answer is 422 `/problems/realm-name-required` and the code
+    stays unused;
+  - a recovery Invitation also makes them an Operator of the Realm,
+    demoting nobody, and tells every Operator (`OPERATOR_PROMOTED`
+    with no `promoted_by`);
+  - an Invitation to a Household also makes them a member of that
+    Household, in the same step (ADR-0025);
+  - an Invitation to the Realm admits them only.
+
+  `realm_name` is ignored for every code but a bootstrap one. It
+  answers with the Realm and, for an Invitation to a Household, the
+  Household joined.
+
+  An unknown, expired, superseded, revoked or already used code gets
+  422 `/problems/invalid-invitation`, one generic problem, so codes
+  can't be probed. A display name of only spaces gets 422
+  `/problems/invalid-user`. A caller admitted to any Realm gets 409
+  `/problems/already-registered`, and redeems the code with
+  `createRedemption` instead.
 
   `display_name` is required since `v0.4.0`.
 

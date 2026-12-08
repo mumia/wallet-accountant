@@ -1,11 +1,15 @@
 info:
   name: Mark a Notification read
   type: http
-  seq: 2
+  seq: 4
 http:
   method: POST
-  url: '{{baseUrl}}/households/:household_id/notifications/:notification_id/read'
+  url: '{{baseUrl}}/realms/:realm_id/households/:household_id/notifications/:notification_id/read'
   params:
+    - name: realm_id
+      value: '{{realm_id}}'
+      type: path
+      description: The Realm's ID
     - name: household_id
       value: '{{household_id}}'
       type: path

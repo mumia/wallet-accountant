@@ -751,6 +751,77 @@ type AddAccountUnprocessableEntity Problem
 
 func (*AddAccountUnprocessableEntity) addAccountRes() {}
 
+// A User admitted to a Realm.
+// Ref: #/components/schemas/Admission
+type Admission struct {
+	// The admitted User's ID.
+	UserID      uuid.UUID         `json:"user_id"`
+	DisplayName OptDisplayNameOut `json:"display_name"`
+	// When they were admitted, by redeeming an Invitation.
+	AdmittedAt time.Time `json:"admitted_at"`
+	// Whether they are an Operator of the Realm.
+	IsOperator bool `json:"is_operator"`
+}
+
+// GetUserID returns the value of UserID.
+func (s *Admission) GetUserID() uuid.UUID {
+	return s.UserID
+}
+
+// GetDisplayName returns the value of DisplayName.
+func (s *Admission) GetDisplayName() OptDisplayNameOut {
+	return s.DisplayName
+}
+
+// GetAdmittedAt returns the value of AdmittedAt.
+func (s *Admission) GetAdmittedAt() time.Time {
+	return s.AdmittedAt
+}
+
+// GetIsOperator returns the value of IsOperator.
+func (s *Admission) GetIsOperator() bool {
+	return s.IsOperator
+}
+
+// SetUserID sets the value of UserID.
+func (s *Admission) SetUserID(val uuid.UUID) {
+	s.UserID = val
+}
+
+// SetDisplayName sets the value of DisplayName.
+func (s *Admission) SetDisplayName(val OptDisplayNameOut) {
+	s.DisplayName = val
+}
+
+// SetAdmittedAt sets the value of AdmittedAt.
+func (s *Admission) SetAdmittedAt(val time.Time) {
+	s.AdmittedAt = val
+}
+
+// SetIsOperator sets the value of IsOperator.
+func (s *Admission) SetIsOperator(val bool) {
+	s.IsOperator = val
+}
+
+// A Realm's Admissions.
+// Ref: #/components/schemas/AdmissionList
+type AdmissionList struct {
+	// The Admissions, oldest first.
+	Items []Admission `json:"items"`
+}
+
+// GetItems returns the value of Items.
+func (s *AdmissionList) GetItems() []Admission {
+	return s.Items
+}
+
+// SetItems sets the value of Items.
+func (s *AdmissionList) SetItems(val []Admission) {
+	s.Items = val
+}
+
+func (*AdmissionList) listAdmissionsRes() {}
+
 // The names exactly as the bank's file gave them, trimmed; each is absent when the file has no such
 // column or the cell is blank, and the whole object is absent when all three are.
 // Ref: #/components/schemas/BankNames
@@ -1892,6 +1963,22 @@ type ChangeMeUnprocessableEntity Problem
 
 func (*ChangeMeUnprocessableEntity) changeMeRes() {}
 
+type ChangeRealmForbidden Problem
+
+func (*ChangeRealmForbidden) changeRealmRes() {}
+
+type ChangeRealmNotFound Problem
+
+func (*ChangeRealmNotFound) changeRealmRes() {}
+
+type ChangeRealmUnauthorized Problem
+
+func (*ChangeRealmUnauthorized) changeRealmRes() {}
+
+type ChangeRealmUnprocessableEntity Problem
+
+func (*ChangeRealmUnprocessableEntity) changeRealmRes() {}
+
 type ChangeRuleBadRequest Problem
 
 func (*ChangeRuleBadRequest) changeRuleRes() {}
@@ -2157,6 +2244,10 @@ type CreateHouseholdForbidden Problem
 
 func (*CreateHouseholdForbidden) createHouseholdRes() {}
 
+type CreateHouseholdNotFound Problem
+
+func (*CreateHouseholdNotFound) createHouseholdRes() {}
+
 type CreateHouseholdUnauthorized Problem
 
 func (*CreateHouseholdUnauthorized) createHouseholdRes() {}
@@ -2173,21 +2264,33 @@ type CreateInvitationUnauthorized Problem
 
 func (*CreateInvitationUnauthorized) createInvitationRes() {}
 
-type CreateMembershipConflict Problem
+type CreateRealmInvitationForbidden Problem
 
-func (*CreateMembershipConflict) createMembershipRes() {}
+func (*CreateRealmInvitationForbidden) createRealmInvitationRes() {}
 
-type CreateMembershipForbidden Problem
+type CreateRealmInvitationNotFound Problem
 
-func (*CreateMembershipForbidden) createMembershipRes() {}
+func (*CreateRealmInvitationNotFound) createRealmInvitationRes() {}
 
-type CreateMembershipUnauthorized Problem
+type CreateRealmInvitationUnauthorized Problem
 
-func (*CreateMembershipUnauthorized) createMembershipRes() {}
+func (*CreateRealmInvitationUnauthorized) createRealmInvitationRes() {}
 
-type CreateMembershipUnprocessableEntity Problem
+type CreateRedemptionConflict Problem
 
-func (*CreateMembershipUnprocessableEntity) createMembershipRes() {}
+func (*CreateRedemptionConflict) createRedemptionRes() {}
+
+type CreateRedemptionForbidden Problem
+
+func (*CreateRedemptionForbidden) createRedemptionRes() {}
+
+type CreateRedemptionUnauthorized Problem
+
+func (*CreateRedemptionUnauthorized) createRedemptionRes() {}
+
+type CreateRedemptionUnprocessableEntity Problem
+
+func (*CreateRedemptionUnprocessableEntity) createRedemptionRes() {}
 
 type CreateRegistrationConflict Problem
 
@@ -2736,6 +2839,27 @@ type DeleteScheduledTransactionUnauthorized Problem
 
 func (*DeleteScheduledTransactionUnauthorized) deleteScheduledTransactionRes() {}
 
+type DemoteOperatorConflict Problem
+
+func (*DemoteOperatorConflict) demoteOperatorRes() {}
+
+type DemoteOperatorForbidden Problem
+
+func (*DemoteOperatorForbidden) demoteOperatorRes() {}
+
+// DemoteOperatorNoContent is response for DemoteOperator operation.
+type DemoteOperatorNoContent struct{}
+
+func (*DemoteOperatorNoContent) demoteOperatorRes() {}
+
+type DemoteOperatorNotFound Problem
+
+func (*DemoteOperatorNotFound) demoteOperatorRes() {}
+
+type DemoteOperatorUnauthorized Problem
+
+func (*DemoteOperatorUnauthorized) demoteOperatorRes() {}
+
 type DiscardImportedTransactionNotFound Problem
 
 func (*DiscardImportedTransactionNotFound) discardImportedTransactionRes() {}
@@ -3037,6 +3161,14 @@ type GetMeUnauthorized Problem
 
 func (*GetMeUnauthorized) getMeRes() {}
 
+type GetRealmNotFound Problem
+
+func (*GetRealmNotFound) getRealmRes() {}
+
+type GetRealmUnauthorized Problem
+
+func (*GetRealmUnauthorized) getRealmRes() {}
+
 type GetRuleNotFound Problem
 
 func (*GetRuleNotFound) getRuleRes() {}
@@ -3093,9 +3225,8 @@ func (s *Household) SetBaseCurrency(val CurrencyCode) {
 	s.BaseCurrency = val
 }
 
-func (*Household) createHouseholdRes()  {}
-func (*Household) createMembershipRes() {}
-func (*Household) getHouseholdRes()     {}
+func (*Household) createHouseholdRes() {}
+func (*Household) getHouseholdRes()    {}
 
 // A new Household.
 // Ref: #/components/schemas/HouseholdCreation
@@ -3447,7 +3578,7 @@ func (s *ImportedTransactionPage) SetNextCursor(val OptString) {
 
 func (*ImportedTransactionPage) listImportedTransactionsRes() {}
 
-// An open Invitation to a Household, without its code.
+// An open Invitation to a Realm or to a Household, without its code.
 // Ref: #/components/schemas/Invitation
 type Invitation struct {
 	// The Invitation's ID (UUIDv7).
@@ -3501,7 +3632,7 @@ func (s *Invitation) SetExpiresAt(val time.Time) {
 
 type InvitationCode string
 
-// A Household's open Invitations.
+// A Realm's or a Household's open Invitations.
 // Ref: #/components/schemas/InvitationList
 type InvitationList struct {
 	// The open Invitations, oldest first.
@@ -3518,9 +3649,10 @@ func (s *InvitationList) SetItems(val []Invitation) {
 	s.Items = val
 }
 
-func (*InvitationList) listInvitationsRes() {}
+func (*InvitationList) listInvitationsRes()      {}
+func (*InvitationList) listRealmInvitationsRes() {}
 
-// A new Invitation to a Household, with the code only this response carries.
+// A new Invitation to a Realm or to a Household, with the code only this response carries.
 // Ref: #/components/schemas/IssuedInvitation
 type IssuedInvitation struct {
 	// The Invitation's ID (UUIDv7).
@@ -3561,7 +3693,8 @@ func (s *IssuedInvitation) SetExpiresAt(val time.Time) {
 	s.ExpiresAt = val
 }
 
-func (*IssuedInvitation) createInvitationRes() {}
+func (*IssuedInvitation) createInvitationRes()      {}
+func (*IssuedInvitation) createRealmInvitationRes() {}
 
 type KeepImportedTransactionNotFound Problem
 
@@ -3599,6 +3732,18 @@ type ListAccountsUnauthorized Problem
 
 func (*ListAccountsUnauthorized) listAccountsRes() {}
 
+type ListAdmissionsForbidden Problem
+
+func (*ListAdmissionsForbidden) listAdmissionsRes() {}
+
+type ListAdmissionsNotFound Problem
+
+func (*ListAdmissionsNotFound) listAdmissionsRes() {}
+
+type ListAdmissionsUnauthorized Problem
+
+func (*ListAdmissionsUnauthorized) listAdmissionsRes() {}
+
 type ListBudgetsBadRequest Problem
 
 func (*ListBudgetsBadRequest) listBudgetsRes() {}
@@ -3630,6 +3775,10 @@ func (*ListConnectionsUnauthorized) listConnectionsRes() {}
 type ListHouseholdsForbidden Problem
 
 func (*ListHouseholdsForbidden) listHouseholdsRes() {}
+
+type ListHouseholdsNotFound Problem
+
+func (*ListHouseholdsNotFound) listHouseholdsRes() {}
 
 type ListHouseholdsUnauthorized Problem
 
@@ -3682,6 +3831,38 @@ func (*ListOccurrencesNotFound) listOccurrencesRes() {}
 type ListOccurrencesUnauthorized Problem
 
 func (*ListOccurrencesUnauthorized) listOccurrencesRes() {}
+
+type ListRealmInvitationsForbidden Problem
+
+func (*ListRealmInvitationsForbidden) listRealmInvitationsRes() {}
+
+type ListRealmInvitationsNotFound Problem
+
+func (*ListRealmInvitationsNotFound) listRealmInvitationsRes() {}
+
+type ListRealmInvitationsUnauthorized Problem
+
+func (*ListRealmInvitationsUnauthorized) listRealmInvitationsRes() {}
+
+type ListRealmNotificationsForbidden Problem
+
+func (*ListRealmNotificationsForbidden) listRealmNotificationsRes() {}
+
+type ListRealmNotificationsNotFound Problem
+
+func (*ListRealmNotificationsNotFound) listRealmNotificationsRes() {}
+
+type ListRealmNotificationsUnauthorized Problem
+
+func (*ListRealmNotificationsUnauthorized) listRealmNotificationsRes() {}
+
+type ListRealmsForbidden Problem
+
+func (*ListRealmsForbidden) listRealmsRes() {}
+
+type ListRealmsUnauthorized Problem
+
+func (*ListRealmsUnauthorized) listRealmsRes() {}
 
 type ListRuleApplicationItemsBadRequest Problem
 
@@ -3770,6 +3951,18 @@ func (*MarkNotificationReadNotFound) markNotificationReadRes() {}
 type MarkNotificationReadUnauthorized Problem
 
 func (*MarkNotificationReadUnauthorized) markNotificationReadRes() {}
+
+type MarkRealmNotificationReadForbidden Problem
+
+func (*MarkRealmNotificationReadForbidden) markRealmNotificationReadRes() {}
+
+type MarkRealmNotificationReadNotFound Problem
+
+func (*MarkRealmNotificationReadNotFound) markRealmNotificationReadRes() {}
+
+type MarkRealmNotificationReadUnauthorized Problem
+
+func (*MarkRealmNotificationReadUnauthorized) markRealmNotificationReadRes() {}
 
 // A confirmed link between two records of the same money movement.
 // Ref: #/components/schemas/Match
@@ -3932,6 +4125,10 @@ type MatchTransferLegsBadRequest Problem
 
 func (*MatchTransferLegsBadRequest) matchTransferLegsRes() {}
 
+type MatchTransferLegsNotFound Problem
+
+func (*MatchTransferLegsNotFound) matchTransferLegsRes() {}
+
 type MatchTransferLegsUnauthorized Problem
 
 func (*MatchTransferLegsUnauthorized) matchTransferLegsRes() {}
@@ -3942,20 +4139,13 @@ type MatchingWindowDays int32
 // Ref: #/components/schemas/Me
 type Me struct {
 	// The User's ID (UUIDv7).
-	UserID uuid.UUID `json:"user_id"`
-	// Whether the User controls who is admitted to the instance.
-	IsInstanceAdministrator bool              `json:"is_instance_administrator"`
-	DisplayName             OptDisplayNameOut `json:"display_name"`
+	UserID      uuid.UUID         `json:"user_id"`
+	DisplayName OptDisplayNameOut `json:"display_name"`
 }
 
 // GetUserID returns the value of UserID.
 func (s *Me) GetUserID() uuid.UUID {
 	return s.UserID
-}
-
-// GetIsInstanceAdministrator returns the value of IsInstanceAdministrator.
-func (s *Me) GetIsInstanceAdministrator() bool {
-	return s.IsInstanceAdministrator
 }
 
 // GetDisplayName returns the value of DisplayName.
@@ -3968,19 +4158,13 @@ func (s *Me) SetUserID(val uuid.UUID) {
 	s.UserID = val
 }
 
-// SetIsInstanceAdministrator sets the value of IsInstanceAdministrator.
-func (s *Me) SetIsInstanceAdministrator(val bool) {
-	s.IsInstanceAdministrator = val
-}
-
 // SetDisplayName sets the value of DisplayName.
 func (s *Me) SetDisplayName(val OptDisplayNameOut) {
 	s.DisplayName = val
 }
 
-func (*Me) changeMeRes()           {}
-func (*Me) createRegistrationRes() {}
-func (*Me) getMeRes()              {}
+func (*Me) changeMeRes() {}
+func (*Me) getMeRes()    {}
 
 // A new display name for the caller.
 // Ref: #/components/schemas/MeChange
@@ -4056,22 +4240,6 @@ func (s *MemberList) SetItems(val []Member) {
 }
 
 func (*MemberList) listMembersRes() {}
-
-// An Invitation code to a Household, redeemed by a User.
-// Ref: #/components/schemas/MembershipCreation
-type MembershipCreation struct {
-	InvitationCode InvitationCode `json:"invitation_code"`
-}
-
-// GetInvitationCode returns the value of InvitationCode.
-func (s *MembershipCreation) GetInvitationCode() InvitationCode {
-	return s.InvitationCode
-}
-
-// SetInvitationCode sets the value of InvitationCode.
-func (s *MembershipCreation) SetInvitationCode(val InvitationCode) {
-	s.InvitationCode = val
-}
 
 // An amount of money: an exact decimal in its currency, with that currency's number of decimal places
 // (ADR-0007), for example EUR 2, JPY 0, BTC 8 and ETH 18.
@@ -4601,13 +4769,19 @@ func (s *NotConverted) SetMoneyOut(val Money) {
 	s.MoneyOut = val
 }
 
-// A Household-level message every member sees, with read state per User. A
-// `SUSPECTED_DUPLICATES_FOUND` one links to the Statement import whose Suspected duplicates wait to be
-// kept or Discarded, and carries `statement_import_id`, `connection_id`, `account_id` and
-// `suspected_duplicates`. A `MEMBER_JOINED`, `MEMBER_LEFT` or `MEMBER_REMOVED` one carries `member`,
-// and a `MEMBER_REMOVED` one also `removed_by`. A `MISSING_PAYMENT` one is about an Overdue Occurrence
-// with no suggested Match, and carries `scheduled_transaction_id`, `account_id`, `occurrence_date`,
-// `expected_amount` and `name`. Fields of other kinds are absent.
+// A Household-level message every member sees, or a Realm-level one every Operator sees, with read
+// state per User. A `SUSPECTED_DUPLICATES_FOUND` one links to the Statement import whose Suspected
+// duplicates wait to be kept or Discarded, and carries `statement_import_id`, `connection_id`,
+// `account_id` and `suspected_duplicates`. A `MEMBER_JOINED`, `MEMBER_LEFT` or `MEMBER_REMOVED` one
+// carries `member`, and a `MEMBER_REMOVED` one also `removed_by`. A `MISSING_PAYMENT` one is about an
+// Overdue Occurrence with no suggested Match, and carries `scheduled_transaction_id`, `account_id`,
+// `occurrence_date`, `expected_amount` and `name`. Those are Household-level.
+//
+// Realm-level ones are about admission (ADR-0030). An `OPERATOR_PROMOTED` one carries `member` and
+// `promoted_by`, which is absent when a recovery Invitation promoted them. An `OPERATOR_DEMOTED` one
+// carries `member` and `demoted_by`, and an `ADMISSION_REVOKED` one `member` and `revoked_by`.
+//
+// Fields of other kinds are absent.
 // Ref: #/components/schemas/Notification
 type Notification struct {
 	// The Notification's ID: a UUIDv7, except for a `MISSING_PAYMENT` one, whose ID is name-based (UUIDv5)
@@ -4625,6 +4799,9 @@ type Notification struct {
 	SuspectedDuplicates OptInt32   `json:"suspected_duplicates"`
 	Member              OptUserRef `json:"member"`
 	RemovedBy           OptUserRef `json:"removed_by"`
+	PromotedBy          OptUserRef `json:"promoted_by"`
+	DemotedBy           OptUserRef `json:"demoted_by"`
+	RevokedBy           OptUserRef `json:"revoked_by"`
 	// The Scheduled transaction whose Occurrence is Overdue.
 	ScheduledTransactionID OptUUID `json:"scheduled_transaction_id"`
 	// The Overdue Occurrence's date.
@@ -4676,6 +4853,21 @@ func (s *Notification) GetMember() OptUserRef {
 // GetRemovedBy returns the value of RemovedBy.
 func (s *Notification) GetRemovedBy() OptUserRef {
 	return s.RemovedBy
+}
+
+// GetPromotedBy returns the value of PromotedBy.
+func (s *Notification) GetPromotedBy() OptUserRef {
+	return s.PromotedBy
+}
+
+// GetDemotedBy returns the value of DemotedBy.
+func (s *Notification) GetDemotedBy() OptUserRef {
+	return s.DemotedBy
+}
+
+// GetRevokedBy returns the value of RevokedBy.
+func (s *Notification) GetRevokedBy() OptUserRef {
+	return s.RevokedBy
 }
 
 // GetScheduledTransactionID returns the value of ScheduledTransactionID.
@@ -4748,6 +4940,21 @@ func (s *Notification) SetRemovedBy(val OptUserRef) {
 	s.RemovedBy = val
 }
 
+// SetPromotedBy sets the value of PromotedBy.
+func (s *Notification) SetPromotedBy(val OptUserRef) {
+	s.PromotedBy = val
+}
+
+// SetDemotedBy sets the value of DemotedBy.
+func (s *Notification) SetDemotedBy(val OptUserRef) {
+	s.DemotedBy = val
+}
+
+// SetRevokedBy sets the value of RevokedBy.
+func (s *Notification) SetRevokedBy(val OptUserRef) {
+	s.RevokedBy = val
+}
+
 // SetScheduledTransactionID sets the value of ScheduledTransactionID.
 func (s *Notification) SetScheduledTransactionID(val OptUUID) {
 	s.ScheduledTransactionID = val
@@ -4778,9 +4985,10 @@ func (s *Notification) SetRead(val bool) {
 	s.Read = val
 }
 
-func (*Notification) markNotificationReadRes() {}
+func (*Notification) markNotificationReadRes()      {}
+func (*Notification) markRealmNotificationReadRes() {}
 
-// A Household's Notifications.
+// A Household's or a Realm's Notifications.
 // Ref: #/components/schemas/NotificationList
 type NotificationList struct {
 	// The Notifications, newest first.
@@ -4797,7 +5005,8 @@ func (s *NotificationList) SetItems(val []Notification) {
 	s.Items = val
 }
 
-func (*NotificationList) listNotificationsRes() {}
+func (*NotificationList) listNotificationsRes()      {}
+func (*NotificationList) listRealmNotificationsRes() {}
 
 // One date a Scheduled transaction expects money on, identified by the Scheduled transaction and the
 // date.
@@ -5744,6 +5953,52 @@ func (o OptForecastPoint) Or(d ForecastPoint) ForecastPoint {
 	return d
 }
 
+// NewOptHousehold returns new OptHousehold with value set to v.
+func NewOptHousehold(v Household) OptHousehold {
+	return OptHousehold{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptHousehold is optional Household.
+type OptHousehold struct {
+	Value Household
+	Set   bool
+}
+
+// IsSet returns true if OptHousehold was set.
+func (o OptHousehold) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptHousehold) Reset() {
+	var v Household
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptHousehold) SetTo(v Household) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptHousehold) Get() (v Household, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptHousehold) Or(d Household) Household {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptImportedTransactionAcceptance returns new OptImportedTransactionAcceptance with value set to v.
 func NewOptImportedTransactionAcceptance(v ImportedTransactionAcceptance) OptImportedTransactionAcceptance {
 	return OptImportedTransactionAcceptance{
@@ -6058,6 +6313,52 @@ func (o OptNilUUID) Get() (v uuid.UUID, ok bool) {
 
 // Or returns value if set, or given parameter if does not.
 func (o OptNilUUID) Or(d uuid.UUID) uuid.UUID {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptRealmName returns new OptRealmName with value set to v.
+func NewOptRealmName(v RealmName) OptRealmName {
+	return OptRealmName{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptRealmName is optional RealmName.
+type OptRealmName struct {
+	Value RealmName
+	Set   bool
+}
+
+// IsSet returns true if OptRealmName was set.
+func (o OptRealmName) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptRealmName) Reset() {
+	var v RealmName
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptRealmName) SetTo(v RealmName) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptRealmName) Get() (v RealmName, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptRealmName) Or(d RealmName) RealmName {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -6807,6 +7108,104 @@ func (s *ProblemStatusCode) SetResponse(val Problem) {
 	s.Response = val
 }
 
+type PromoteOperatorForbidden Problem
+
+func (*PromoteOperatorForbidden) promoteOperatorRes() {}
+
+// PromoteOperatorNoContent is response for PromoteOperator operation.
+type PromoteOperatorNoContent struct{}
+
+func (*PromoteOperatorNoContent) promoteOperatorRes() {}
+
+type PromoteOperatorNotFound Problem
+
+func (*PromoteOperatorNotFound) promoteOperatorRes() {}
+
+type PromoteOperatorUnauthorized Problem
+
+func (*PromoteOperatorUnauthorized) promoteOperatorRes() {}
+
+// A Realm the caller is admitted to.
+// Ref: #/components/schemas/Realm
+type Realm struct {
+	// The Realm's ID.
+	ID uuid.UUID `json:"id"`
+	// The Realm's name, given by its first Operator.
+	Name string `json:"name"`
+	// Whether the caller is an Operator of the Realm.
+	IsOperator bool `json:"is_operator"`
+}
+
+// GetID returns the value of ID.
+func (s *Realm) GetID() uuid.UUID {
+	return s.ID
+}
+
+// GetName returns the value of Name.
+func (s *Realm) GetName() string {
+	return s.Name
+}
+
+// GetIsOperator returns the value of IsOperator.
+func (s *Realm) GetIsOperator() bool {
+	return s.IsOperator
+}
+
+// SetID sets the value of ID.
+func (s *Realm) SetID(val uuid.UUID) {
+	s.ID = val
+}
+
+// SetName sets the value of Name.
+func (s *Realm) SetName(val string) {
+	s.Name = val
+}
+
+// SetIsOperator sets the value of IsOperator.
+func (s *Realm) SetIsOperator(val bool) {
+	s.IsOperator = val
+}
+
+func (*Realm) changeRealmRes() {}
+func (*Realm) getRealmRes()    {}
+
+// A new name for the Realm.
+// Ref: #/components/schemas/RealmChange
+type RealmChange struct {
+	Name RealmName `json:"name"`
+}
+
+// GetName returns the value of Name.
+func (s *RealmChange) GetName() RealmName {
+	return s.Name
+}
+
+// SetName sets the value of Name.
+func (s *RealmChange) SetName(val RealmName) {
+	s.Name = val
+}
+
+// The Realms the caller is admitted to.
+// Ref: #/components/schemas/RealmList
+type RealmList struct {
+	// The Realms, in the order the caller was admitted to them.
+	Items []Realm `json:"items"`
+}
+
+// GetItems returns the value of Items.
+func (s *RealmList) GetItems() []Realm {
+	return s.Items
+}
+
+// SetItems sets the value of Items.
+func (s *RealmList) SetItems(val []Realm) {
+	s.Items = val
+}
+
+func (*RealmList) listRealmsRes() {}
+
+type RealmName string
+
 type RecordCashTransactionNotFound Problem
 
 func (*RecordCashTransactionNotFound) recordCashTransactionRes() {}
@@ -6878,11 +7277,70 @@ func (s *Recurrence) SetDayOfMonth(val OptInt32) {
 
 type RecurrenceKind string
 
-// An Invitation code to redeem, and the new User's display name.
+// What redeeming an Invitation admitted the User to.
+// Ref: #/components/schemas/Redemption
+type Redemption struct {
+	Realm     Realm        `json:"realm"`
+	Household OptHousehold `json:"household"`
+}
+
+// GetRealm returns the value of Realm.
+func (s *Redemption) GetRealm() Realm {
+	return s.Realm
+}
+
+// GetHousehold returns the value of Household.
+func (s *Redemption) GetHousehold() OptHousehold {
+	return s.Household
+}
+
+// SetRealm sets the value of Realm.
+func (s *Redemption) SetRealm(val Realm) {
+	s.Realm = val
+}
+
+// SetHousehold sets the value of Household.
+func (s *Redemption) SetHousehold(val OptHousehold) {
+	s.Household = val
+}
+
+func (*Redemption) createRedemptionRes()   {}
+func (*Redemption) createRegistrationRes() {}
+
+// An Invitation code redeemed by a User and, for a bootstrap code, the Realm's name.
+// Ref: #/components/schemas/RedemptionCreation
+type RedemptionCreation struct {
+	InvitationCode InvitationCode `json:"invitation_code"`
+	RealmName      OptRealmName   `json:"realm_name"`
+}
+
+// GetInvitationCode returns the value of InvitationCode.
+func (s *RedemptionCreation) GetInvitationCode() InvitationCode {
+	return s.InvitationCode
+}
+
+// GetRealmName returns the value of RealmName.
+func (s *RedemptionCreation) GetRealmName() OptRealmName {
+	return s.RealmName
+}
+
+// SetInvitationCode sets the value of InvitationCode.
+func (s *RedemptionCreation) SetInvitationCode(val InvitationCode) {
+	s.InvitationCode = val
+}
+
+// SetRealmName sets the value of RealmName.
+func (s *RedemptionCreation) SetRealmName(val OptRealmName) {
+	s.RealmName = val
+}
+
+// An Invitation code to redeem, the new User's display name and, for a bootstrap code, the Realm's
+// name.
 // Ref: #/components/schemas/Registration
 type Registration struct {
 	InvitationCode InvitationCode `json:"invitation_code"`
 	DisplayName    DisplayName    `json:"display_name"`
+	RealmName      OptRealmName   `json:"realm_name"`
 }
 
 // GetInvitationCode returns the value of InvitationCode.
@@ -6895,6 +7353,11 @@ func (s *Registration) GetDisplayName() DisplayName {
 	return s.DisplayName
 }
 
+// GetRealmName returns the value of RealmName.
+func (s *Registration) GetRealmName() OptRealmName {
+	return s.RealmName
+}
+
 // SetInvitationCode sets the value of InvitationCode.
 func (s *Registration) SetInvitationCode(val InvitationCode) {
 	s.InvitationCode = val
@@ -6903,6 +7366,11 @@ func (s *Registration) SetInvitationCode(val InvitationCode) {
 // SetDisplayName sets the value of DisplayName.
 func (s *Registration) SetDisplayName(val DisplayName) {
 	s.DisplayName = val
+}
+
+// SetRealmName sets the value of RealmName.
+func (s *Registration) SetRealmName(val OptRealmName) {
+	s.RealmName = val
 }
 
 type RemoveMemberConflict Problem
@@ -7035,6 +7503,27 @@ type ReverseTransactionUnprocessableEntity Problem
 
 func (*ReverseTransactionUnprocessableEntity) reverseTransactionRes() {}
 
+type RevokeAdmissionConflict Problem
+
+func (*RevokeAdmissionConflict) revokeAdmissionRes() {}
+
+type RevokeAdmissionForbidden Problem
+
+func (*RevokeAdmissionForbidden) revokeAdmissionRes() {}
+
+// RevokeAdmissionNoContent is response for RevokeAdmission operation.
+type RevokeAdmissionNoContent struct{}
+
+func (*RevokeAdmissionNoContent) revokeAdmissionRes() {}
+
+type RevokeAdmissionNotFound Problem
+
+func (*RevokeAdmissionNotFound) revokeAdmissionRes() {}
+
+type RevokeAdmissionUnauthorized Problem
+
+func (*RevokeAdmissionUnauthorized) revokeAdmissionRes() {}
+
 // RevokeInvitationNoContent is response for RevokeInvitation operation.
 type RevokeInvitationNoContent struct{}
 
@@ -7047,6 +7536,23 @@ func (*RevokeInvitationNotFound) revokeInvitationRes() {}
 type RevokeInvitationUnauthorized Problem
 
 func (*RevokeInvitationUnauthorized) revokeInvitationRes() {}
+
+type RevokeRealmInvitationForbidden Problem
+
+func (*RevokeRealmInvitationForbidden) revokeRealmInvitationRes() {}
+
+// RevokeRealmInvitationNoContent is response for RevokeRealmInvitation operation.
+type RevokeRealmInvitationNoContent struct{}
+
+func (*RevokeRealmInvitationNoContent) revokeRealmInvitationRes() {}
+
+type RevokeRealmInvitationNotFound Problem
+
+func (*RevokeRealmInvitationNotFound) revokeRealmInvitationRes() {}
+
+type RevokeRealmInvitationUnauthorized Problem
+
+func (*RevokeRealmInvitationUnauthorized) revokeRealmInvitationRes() {}
 
 // Why one line of a statement file can't be read.
 // Ref: #/components/schemas/RowError
@@ -9922,7 +10428,7 @@ type UploadStatementImportUnauthorized Problem
 
 func (*UploadStatementImportUnauthorized) uploadStatementImportRes() {}
 
-// A User, with their display name, who may no longer be a member.
+// A User, with their display name, who may no longer be a member or admitted.
 // Ref: #/components/schemas/UserRef
 type UserRef struct {
 	// The User's ID.

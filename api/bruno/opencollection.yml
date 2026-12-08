@@ -35,15 +35,21 @@ request:
     - name: clientId
       value: '{{process.env.WA_OAUTH_CLIENT_ID}}'
       description: The client ID of the Zitadel application api-clients; make local-deploy writes it to .env
-    - name: household_id
+    - name: realm_id
       value: ""
-      description: The Household's ID
+      description: The Realm's ID
     - name: user_id
       value: ""
       description: The User's ID
     - name: invitation_id
       value: ""
       description: The Invitation's ID
+    - name: notification_id
+      value: ""
+      description: The Notification's ID
+    - name: household_id
+      value: ""
+      description: The Household's ID
     - name: category_id
       value: ""
       description: The Category's ID
@@ -86,9 +92,6 @@ request:
     - name: statement_import_id
       value: ""
       description: The Statement import's ID
-    - name: notification_id
-      value: ""
-      description: The Notification's ID
 docs:
   content: |-
     Wallet Accountant tracks where a Household's money goes and how that

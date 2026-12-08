@@ -10,7 +10,7 @@ Instance administrator disappears. Spec: `../spec.md`, "Schema and isolation", "
 
 **Blocked by:** 01
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [ ] **Migration.** One new migration (existing ones untouched):
   - empties every table, event store included;
@@ -48,3 +48,21 @@ Instance administrator disappears. Spec: `../spec.md`, "Schema and isolation", "
 - [ ] `make lint` and `make test-integration` pass
 
 ## Comments
+
+- **Done (agent).**
+  - **Migration** `000038_realms.up.sql`: truncates every table (event store, Watermill offsets and processed events included); adds the instance-scope `realms` registry; `realm_id NOT NULL` on every Household and Realm table, defaulting to the transaction's `app.realm_id` so adapters needn't name it (the policies still check it); composite FKs `(realm_id, household_id)` → `households (realm_id, household_id)` (the key column is `household_id`); `event_store.realmid` with a three-scope policy; `invitation_codes.realm_id` and `idempotency_keys.realm_id` as data; `users.is_instance_administrator` dropped; `invitations.role` renamed `kind`. New Realm-scope tables: `realm_folds` (the Realm fold; `realms` is taken by the registry), `operators`, `admissions`. `invitations` and `user_households` became Realm-scope, as the README of the exploration notes said.
+  - **Table classification**: `TestEveryTableIsClassifiedByItsScope` (migration test) lists every table as Household-isolated, Realm-isolated, instance-scope-only (`users`, `user_identities`, `invitation_codes`, `realms`, and `idempotency_keys`, reserved before the scope is known) or without RLS (`watermill_offsets_events`, `processed_events`, `schema_migrations`), and checks each one's forced RLS, `realm_id NOT NULL` and policy. `AssertHouseholdIsolation` now seeds its Households (the FK) and also checks the same Household ID under another Realm, Realm scope and moving a row to another Realm; `AssertRealmIsolation` is new.
+  - **Request middleware**: `httpapi.realmScope` puts the path's Realm in the request context (`platform/tenancy`); `InHousehold` sets `app.realm_id`, checks the Admission, then sets the Household, so the ~60 `InHousehold` callers didn't change. `TestEveryOperationUnderAnotherRealmIsNotFound` (`internal/wiring`) walks every operation under `/realms/{realm_id}` from the Bruno collection: a caller not admitted to the Realm, an unknown Realm, and a member's own Household under another Realm all get 404 (the still-pending operations 501).
+  - **Tests use real Realms.** `httpapi.PlaceholderRealmID` is gone. `apitest.Start` creates a real Realm (through the bootstrap service) with the fixed ID `apitest.RealmID`, so test paths can still name it; it is founded (bootstrap code redeemed, named `Realm`) by a separate founder identity before the first Invitation to it is seeded. `app.NewRealm`, `RegisterIn`, `SeedInvitationTo` and `BootstrapCode` give tests other Realms. `SeedInvitation` now issues a Realm-kind Invitation (`Users.IssueInvitation`, test seeding only, as before), which redeeming admits to the Realm only; ticket 05 makes Realm invitations real.
+  - **Recovery codes**: the `recovery` kind exists, but redeeming one answers `invalid-invitation` until ticket 07 issues them. `bootstrap --realm` on a redeemed Realm fails with `ErrBootstrapRefused`.
+  - **`realm_name` of only spaces** answers 422 `/problems/invalid-realm`, as the ticket 01 comment proposed.
+  - **Unregistered** (no Admission in any Realm) is checked by listing the registry in instance scope and checking each Realm's Admission in its scope; no cross-Realm instance index. `createRegistration` accepts such a User and renames them; `apitest.RemoveFromEveryRealm` stands in for revocation (ticket 06) in its test.
+  - **Local-cluster targets not run here**: `make local-bootstrap REALM=<id>` / `prod-bootstrap REALM=<id>` (`operator-pod.sh` reads `REALM`; the chart gains `operatorPod.realm`), `local-smoke` (redeems with a name, checks `realm-name-required`, reissue refused), `local-check` and the browser test (`browser-test.sh` bootstraps a Realm and passes `WA_BOOTSTRAP_CODE`; the stand-in UI gains a Redeem form). Their unit tests (`deploy/local`, chart tests) pass; the cluster runs need someone to run them.
+- **Upgrade notes for the release's annotated tag** (no tag yet; conventions.md "Release notes"):
+
+  > Realms: several families can now share one instance, each in its own Realm (ADR-0030).
+  >
+  > Upgrade notes
+  > - **This release empties the database.** Migration 38 deletes every row of every table, the event store included; nothing from the single-tenant data is kept. Export anything you need before upgrading.
+  > - The Instance administrator is gone. After upgrading, run `make prod-bootstrap` (the `bootstrap` run mode) to create a Realm: it prints `realm: <id>` and a bootstrap code. Keep the Realm's ID. Redeem the code with `realm_name` to become the Realm's first Operator. `make prod-bootstrap REALM=<id>` reissues an unredeemed code.
+  > - Every Household path is now under `/realms/{realm_id}`, and `POST /memberships` is now `POST /redemptions`: update the UI before or with this release.

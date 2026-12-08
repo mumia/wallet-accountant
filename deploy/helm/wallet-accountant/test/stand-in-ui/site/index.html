@@ -17,6 +17,14 @@
 	<p>Zitadel session: <span data-testid="session">unknown</span></p>
 	<p>GET /api/me: <span data-testid="me-status"></span></p>
 	<pre data-testid="me"></pre>
+	<p>
+		<label>Invitation code <input id="code" data-testid="code"></label>
+		<label>Display name <input id="display-name" data-testid="display-name"></label>
+		<label>Realm name <input id="realm-name" data-testid="realm-name"></label>
+		<button id="redeem" type="button" disabled>Redeem</button>
+	</p>
+	<p>Redeemed: <span data-testid="redeemed-status"></span></p>
+	<pre data-testid="redeemed"></pre>
 	<pre data-testid="error"></pre>
 	<script src="/vendor/oidc-client-ts.min.js"></script>
 	<script src="/app.js"></script>

@@ -25,13 +25,13 @@ func (f importFixture) overview(t *testing.T) map[string]accountOverview {
 		Items []accountOverview `json:"items"`
 	}
 
-	f.app.Get(t, "/api/households/"+f.household+"/accounts", f.token).AssertJSON(t, http.StatusOK, &list)
+	f.app.Get(t, apitest.RealmPath+"/households/"+f.household+"/accounts", f.token).AssertJSON(t, http.StatusOK, &list)
 
 	out := map[string]accountOverview{}
 
 	for _, a := range list.Items {
 		var one accountOverview
-		f.app.Get(t, "/api/households/"+f.household+"/accounts/"+a.AccountID, f.token).
+		f.app.Get(t, apitest.RealmPath+"/households/"+f.household+"/accounts/"+a.AccountID, f.token).
 			AssertJSON(t, http.StatusOK, &one)
 
 		if one != a {
@@ -68,7 +68,7 @@ func TestAccountsCarryTheirOpenMonthAndCounts(t *testing.T) {
 		AccountID string `json:"account_id"`
 	}
 
-	f.app.Post(t, "/api/households/"+f.household+"/accounts", f.token, map[string]string{
+	f.app.Post(t, apitest.RealmPath+"/households/"+f.household+"/accounts", f.token, map[string]string{
 		"name": "Savings", "kind": "BANK_ACCOUNT", "currency": "EUR", "start_date": "2026-02-01",
 	}).AssertJSON(t, http.StatusCreated, &savings)
 

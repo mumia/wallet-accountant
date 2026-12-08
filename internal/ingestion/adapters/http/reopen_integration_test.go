@@ -199,7 +199,7 @@ func TestReopenIsRefused(t *testing.T) {
 
 	// Bob through Alice's Household, and through his own with her Account.
 	for _, household := range []string{f.household, bob.household} {
-		path := "/api/households/" + household + "/accounts/" + f.account + "/months/2026-01/reopen"
+		path := apitest.RealmPath + "/households/" + household + "/accounts/" + f.account + "/months/2026-01/reopen"
 		app.Do(t, http.MethodPost, path, bob.token, nil).AssertProblem(t, http.StatusNotFound, "about:blank")
 	}
 }

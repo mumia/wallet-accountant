@@ -45,6 +45,17 @@ const (
 // Notifications").
 const MissingPayment NotificationKind = "missing_payment"
 
+// Realm-scope kinds, about admission, which every Operator of the Realm
+// sees (ADR-0030). They have a Realm and no Household.
+const (
+	// OperatorPromoted is a User who became an Operator.
+	OperatorPromoted NotificationKind = "operator_promoted"
+	// OperatorDemoted is an Operator who was demoted.
+	OperatorDemoted NotificationKind = "operator_demoted"
+	// RevokedAdmission is a User whose Admission an Operator revoked.
+	RevokedAdmission NotificationKind = "admission_revoked"
+)
+
 // NotificationState is a Notification's fold: a Household-level message
 // every member sees, with read state per User. A "suspected duplicates
 // found" one links to the Statement import; one about a member names the
@@ -59,6 +70,9 @@ type NotificationState struct {
 	SuspectedDuplicates int
 	MemberID            sharedkernel.ID
 	RemovedBy           sharedkernel.ID
+	PromotedBy          sharedkernel.ID
+	DemotedBy           sharedkernel.ID
+	RevokedBy           sharedkernel.ID
 	Missing             *MissingOccurrence
 	RaisedAt            time.Time
 	ReadBy              []sharedkernel.ID
@@ -118,6 +132,27 @@ type (
 		Occurrence MissingOccurrence
 	}
 
+	// RaiseOperatorPromoted tells the Realm's Operators that a User became
+	// an Operator, and who promoted them.
+	RaiseOperatorPromoted struct {
+		MemberID   sharedkernel.ID
+		PromotedBy sharedkernel.ID
+	}
+
+	// RaiseOperatorDemoted tells the Realm's Operators that an Operator was
+	// demoted, and by whom.
+	RaiseOperatorDemoted struct {
+		MemberID  sharedkernel.ID
+		DemotedBy sharedkernel.ID
+	}
+
+	// RaiseAdmissionRevoked tells the Realm's Operators that a User's
+	// Admission was revoked, and by whom.
+	RaiseAdmissionRevoked struct {
+		MemberID  sharedkernel.ID
+		RevokedBy sharedkernel.ID
+	}
+
 	// MarkNotificationRead marks the Notification read for one User.
 	MarkNotificationRead struct {
 		UserID sharedkernel.ID
@@ -129,6 +164,9 @@ func (RaiseMemberJoined) isNotificationCommand()             {}
 func (RaiseMemberLeft) isNotificationCommand()               {}
 func (RaiseMemberRemoved) isNotificationCommand()            {}
 func (RaiseMissingPayment) isNotificationCommand()           {}
+func (RaiseOperatorPromoted) isNotificationCommand()         {}
+func (RaiseOperatorDemoted) isNotificationCommand()          {}
+func (RaiseAdmissionRevoked) isNotificationCommand()         {}
 func (MarkNotificationRead) isNotificationCommand()          {}
 
 type (
@@ -145,6 +183,9 @@ type (
 		SuspectedDuplicates int                `json:"suspectedduplicates,omitzero"`
 		MemberID            sharedkernel.ID    `json:"memberid,omitzero"`
 		RemovedBy           sharedkernel.ID    `json:"removedby,omitzero"`
+		PromotedBy          sharedkernel.ID    `json:"promotedby,omitzero"`
+		DemotedBy           sharedkernel.ID    `json:"demotedby,omitzero"`
+		RevokedBy           sharedkernel.ID    `json:"revokedby,omitzero"`
 		Missing             *MissingOccurrence `json:"missing,omitempty"`
 	}
 
@@ -191,6 +232,12 @@ func decideNotification(s NotificationState, c NotificationCommand) ([]Notificat
 		missing := c.Occurrence
 
 		return raise(s, NotificationRaised{Kind: MissingPayment, AccountID: c.AccountID, Missing: &missing})
+	case RaiseOperatorPromoted:
+		return raise(s, NotificationRaised{Kind: OperatorPromoted, MemberID: c.MemberID, PromotedBy: c.PromotedBy})
+	case RaiseOperatorDemoted:
+		return raise(s, NotificationRaised{Kind: OperatorDemoted, MemberID: c.MemberID, DemotedBy: c.DemotedBy})
+	case RaiseAdmissionRevoked:
+		return raise(s, NotificationRaised{Kind: RevokedAdmission, MemberID: c.MemberID, RevokedBy: c.RevokedBy})
 	case MarkNotificationRead:
 		if !s.Raised {
 			return nil, ErrNotificationNotRaised
@@ -222,6 +269,7 @@ func evolveNotification(s NotificationState, e decider.Envelope[NotificationEven
 		s.StatementImportID, s.ConnectionID, s.AccountID = ev.StatementImportID, ev.ConnectionID, ev.AccountID
 		s.SuspectedDuplicates = ev.SuspectedDuplicates
 		s.MemberID, s.RemovedBy = ev.MemberID, ev.RemovedBy
+		s.PromotedBy, s.DemotedBy, s.RevokedBy = ev.PromotedBy, ev.DemotedBy, ev.RevokedBy
 		s.Missing = ev.Missing
 		s.RaisedAt = e.Time
 	case NotificationRead:

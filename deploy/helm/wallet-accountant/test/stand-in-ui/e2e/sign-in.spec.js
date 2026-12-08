@@ -7,22 +7,27 @@
 // - /api goes to the app on the same origin;
 // - the access token the page sends to /api/me carries the API's audience,
 //   and the app accepts it;
+// - redeeming a new Realm's bootstrap code, naming the Realm, makes the
+//   signed-in User its first Operator (ADR-0030);
 // - signing out ends the Zitadel session, not only the page's.
 //
 // WA_UI_USER and WA_UI_PASSWORD are a Zitadel human user's login name and
-// password (deploy/local/smoke.sh creates one); WA_UI_BASE_URL is the UI's
-// origin and WA_AUDIENCE the API's audience.
+// password (deploy/local/browser-test.sh creates one); WA_BOOTSTRAP_CODE is
+// a new Realm's bootstrap code (browser-test.sh runs bootstrap for it);
+// WA_UI_BASE_URL is the UI's origin and WA_AUDIENCE the API's audience.
 const { test, expect } = require("@playwright/test");
 
 const base = process.env.WA_UI_BASE_URL;
 const user = process.env.WA_UI_USER;
 const password = process.env.WA_UI_PASSWORD;
+const bootstrapCode = process.env.WA_BOOTSTRAP_CODE;
 const audience = process.env.WA_AUDIENCE || "wallet-accountant";
 
 test.beforeAll(() => {
 	expect(base, "WA_UI_BASE_URL").toBeTruthy();
 	expect(user, "WA_UI_USER").toBeTruthy();
 	expect(password, "WA_UI_PASSWORD").toBeTruthy();
+	expect(bootstrapCode, "WA_BOOTSTRAP_CODE").toBeTruthy();
 });
 
 // The access token's payload, decoded (not verified: the app verifies it).
@@ -84,10 +89,25 @@ test("signs in through the web app, calls /api/me with the API's audience, and s
 	const aud = [].concat(claims(sent.headers()["authorization"]).aud || []);
 	expect(aud, "the access token's audience").toContain(audience);
 
-	// The app accepted the token: a new identity is asked to register
-	// (ADR-0017) rather than refused (401).
-	await expect(page.getByTestId("me-status")).toHaveText("403");
-	await expect(page.getByTestId("me")).toContainText("registration-required");
+	// The app accepted the token rather than refused it (401): a new
+	// identity is asked to register (ADR-0017), and one an earlier run
+	// registered is a User.
+	await expect(page.getByTestId("me-status")).toHaveText(/^(403|200)$/);
+	if ((await page.getByTestId("me-status").textContent()) === "403") {
+		await expect(page.getByTestId("me")).toContainText("registration-required");
+	}
+
+	// Redeeming the new Realm's bootstrap code, naming it, makes this User
+	// its first Operator.
+	const realmName = `Browser test ${Date.now()}`;
+	await page.getByTestId("code").fill(bootstrapCode);
+	await page.getByTestId("display-name").fill("Browser test");
+	await page.getByTestId("realm-name").fill(realmName);
+	await page.getByRole("button", { name: "Redeem" }).click();
+	await expect(page.getByTestId("redeemed-status")).toHaveText("201");
+	const redeemed = JSON.parse(await page.getByTestId("redeemed").textContent());
+	expect(redeemed.realm).toMatchObject({ name: realmName, is_operator: true });
+	await expect(page.getByTestId("me-status")).toHaveText("200");
 
 	// The Zitadel session is alive: a sign-in with prompt=none succeeds.
 	await page.getByRole("button", { name: "Check session" }).click();

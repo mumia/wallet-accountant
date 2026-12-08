@@ -12,10 +12,81 @@ import (
 	"github.com/mumia/wallet-accountant/internal/apitest"
 )
 
+// join redeems an Invitation as a User: createRedemption, which keeps
+// createMembership's behaviour for Invitations to a Household.
 func join(app *apitest.App, t *testing.T, token, code string) *apitest.Response {
 	t.Helper()
 
-	return app.Post(t, "/api/memberships", token, map[string]string{"invitation_code": code})
+	return app.Post(t, "/api/redemptions", token, map[string]string{"invitation_code": code})
+}
+
+// A User of one Realm redeems another Realm's bootstrap code with the same
+// identity, naming that Realm, and becomes its first Operator (ADR-0030).
+func TestAUserFoundsASecondRealm(t *testing.T) {
+	t.Parallel()
+	app := apitest.Start(t)
+	ana := app.Register(t, "https://issuer.example", "ana")
+	costas := app.NewRealm(t)
+	code := app.BootstrapCode(t, costas)
+
+	app.Post(t, "/api/redemptions", ana, map[string]string{"invitation_code": code}).
+		AssertProblem(t, http.StatusUnprocessableEntity, "/problems/realm-name-required")
+
+	var founded redemption
+	app.Post(t, "/api/redemptions", ana, map[string]string{"invitation_code": code, "realm_name": "The Costas"}).
+		AssertJSON(t, http.StatusCreated, &founded)
+
+	if want := (realm{ID: costas.ID.String(), Name: "The Costas", IsOperator: true}); founded.Realm != want ||
+		founded.Household != nil {
+		t.Errorf("redeemed = %+v, want %+v and no Household", founded, want)
+	}
+
+	// Admitted to both Realms now, with Households of her own in each.
+	for _, path := range []string{apitest.RealmPath, costas.Path} {
+		app.Post(t, path+"/households", ana, map[string]string{"name": "Home", "base_currency": "EUR"}).
+			AssertStatus(t, http.StatusCreated)
+
+		var list householdList
+		app.Get(t, path+"/households", ana).AssertJSON(t, http.StatusOK, &list)
+
+		if len(list.Items) != 1 {
+			t.Errorf("%s: Households %+v, want only the one created there", path, list.Items)
+		}
+	}
+}
+
+// An Invitation to a Household of another Realm admits its redeemer to that
+// Realm too, in the same step (ADR-0025, ADR-0030).
+func TestAHouseholdCodeOfAnotherRealmAdmitsToItsRealm(t *testing.T) {
+	t.Parallel()
+	app := apitest.Start(t)
+	costas := app.NewRealm(t)
+	alice := app.Register(t, "https://issuer.example", "alice")
+	carol := app.RegisterIn(t, costas, "https://issuer.example", "carol")
+	home := createHousehold(t, app, alice, "Home")
+
+	app.Get(t, apitest.RealmPath+"/households", carol).AssertProblem(t, http.StatusNotFound, "about:blank")
+
+	var joined redemption
+	join(app, t, carol, issueInvitation(t, app, alice, home.HouseholdID).Code).AssertJSON(t, http.StatusCreated, &joined)
+
+	if joined.Realm != (realm{ID: apitest.RealmID, Name: "Realm"}) || joined.Household == nil || *joined.Household != home {
+		t.Errorf("joined = %+v, want the Realm and %+v", joined, home)
+	}
+
+	var list householdList
+	app.Get(t, apitest.RealmPath+"/households", carol).AssertJSON(t, http.StatusOK, &list)
+
+	if len(list.Items) != 1 || list.Items[0] != home {
+		t.Errorf("carol's Households in the Realm = %+v, want only %+v", list.Items, home)
+	}
+
+	// Her own Realm is unchanged.
+	app.Get(t, costas.Path+"/households", carol).AssertJSON(t, http.StatusOK, &list)
+
+	if len(list.Items) != 0 {
+		t.Errorf("carol's Households in her own Realm = %+v, want none", list.Items)
+	}
 }
 
 func TestAUserWithAHouseholdJoinsASecondOne(t *testing.T) {
@@ -29,21 +100,21 @@ func TestAUserWithAHouseholdJoinsASecondOne(t *testing.T) {
 	var account struct {
 		AccountID string `json:"account_id"`
 	}
-	app.Post(t, "/api/households/"+home.HouseholdID+"/accounts", alice, map[string]string{
+	app.Post(t, apitest.RealmPath+"/households/"+home.HouseholdID+"/accounts", alice, map[string]string{
 		"name": "Main", "kind": "BANK_ACCOUNT", "currency": "EUR", "start_date": "2026-01-01",
 	}).AssertJSON(t, http.StatusCreated, &account)
 
 	issued := issueInvitation(t, app, alice, home.HouseholdID)
 
-	var joined household
+	var joined redemption
 	join(app, t, bob, issued.Code).AssertJSON(t, http.StatusCreated, &joined)
 
-	if joined != home {
-		t.Errorf("joined = %+v, want %+v", joined, home)
+	if joined.Realm != (realm{ID: apitest.RealmID, Name: "Realm"}) || joined.Household == nil || *joined.Household != home {
+		t.Errorf("joined = %+v, want the Realm and %+v", joined, home)
 	}
 
 	var list householdList
-	app.Get(t, "/api/households", bob).AssertJSON(t, http.StatusOK, &list)
+	app.Get(t, apitest.RealmPath+"/households", bob).AssertJSON(t, http.StatusOK, &list)
 
 	if len(list.Items) != 2 || list.Items[0] != home || list.Items[1] != bobs {
 		t.Errorf("bob's Households = %+v, want %+v then %+v", list.Items, home, bobs)
@@ -54,7 +125,7 @@ func TestAUserWithAHouseholdJoinsASecondOne(t *testing.T) {
 			AccountID string `json:"account_id"`
 		} `json:"items"`
 	}
-	app.Get(t, "/api/households/"+home.HouseholdID+"/accounts", bob).AssertJSON(t, http.StatusOK, &accounts)
+	app.Get(t, apitest.RealmPath+"/households/"+home.HouseholdID+"/accounts", bob).AssertJSON(t, http.StatusOK, &accounts)
 
 	if len(accounts.Items) != 1 || accounts.Items[0].AccountID != account.AccountID {
 		t.Errorf("bob sees Accounts %+v, want alice's %s", accounts.Items, account.AccountID)
@@ -80,10 +151,10 @@ func TestJoiningAHouseholdYouBelongToLeavesTheCodeUnused(t *testing.T) {
 		t.Fatalf("open Invitations after the refusal: %+v, want %s still open", list.Items, issued.InvitationID)
 	}
 
-	var joined household
+	var joined redemption
 	join(app, t, bob, issued.Code).AssertJSON(t, http.StatusCreated, &joined)
 
-	if joined != home {
+	if joined.Household == nil || *joined.Household != home {
 		t.Errorf("bob joined %+v, want %+v", joined, home)
 	}
 }
@@ -101,13 +172,18 @@ func TestEveryInvalidCodeGetsTheSameProblem(t *testing.T) {
 	carol := app.Register(t, "https://issuer.example", "carol")
 	home := createHousehold(t, app, alice, "Home")
 
+	// Another Realm's bootstrap code, once its first Operator redeemed it.
 	bootstrap, err := app.RunBootstrap(t)
 	if err != nil {
 		t.Fatalf("bootstrap: %v", err)
 	}
 
+	app.Post(t, "/api/registrations", app.TokenFor("https://issuer.example", "dave"),
+		map[string]string{"invitation_code": bootstrap.Code, "display_name": "Dave", "realm_name": "The Costas"}).
+		AssertStatus(t, http.StatusCreated)
+
 	redeemed := issueInvitation(t, app, alice, home.HouseholdID)
-	join(app, t, bob, redeemed.Code).AssertJSON(t, http.StatusCreated, &household{})
+	join(app, t, bob, redeemed.Code).AssertJSON(t, http.StatusCreated, &redemption{})
 
 	expired := issueInvitation(t, app, alice, home.HouseholdID)
 
@@ -123,7 +199,7 @@ func TestEveryInvalidCodeGetsTheSameProblem(t *testing.T) {
 		{"expired", expired.Code},
 		{"redeemed", redeemed.Code},
 		{"revoked", revoked.Code},
-		{"bootstrap", bootstrap},
+		{"redeemed bootstrap", bootstrap.Code},
 	} {
 		p := join(app, t, carol, tc.code).AssertProblem(t, http.StatusUnprocessableEntity, "/problems/invalid-invitation")
 		if i == 0 {
@@ -134,7 +210,7 @@ func TestEveryInvalidCodeGetsTheSameProblem(t *testing.T) {
 	}
 
 	var list householdList
-	app.Get(t, "/api/households", carol).AssertJSON(t, http.StatusOK, &list)
+	app.Get(t, apitest.RealmPath+"/households", carol).AssertJSON(t, http.StatusOK, &list)
 
 	if len(list.Items) != 0 {
 		t.Errorf("carol's Households = %+v, want none", list.Items)
@@ -154,7 +230,7 @@ func TestAMemberWithAnInvalidCodeForTheirHouseholdGetsTheSameProblem(t *testing.
 	home := createHousehold(t, app, alice, "Home")
 
 	redeemed := issueInvitation(t, app, alice, home.HouseholdID)
-	join(app, t, bob, redeemed.Code).AssertJSON(t, http.StatusCreated, &household{})
+	join(app, t, bob, redeemed.Code).AssertJSON(t, http.StatusCreated, &redemption{})
 
 	expired := issueInvitation(t, app, alice, home.HouseholdID)
 
@@ -222,7 +298,7 @@ func TestConcurrentRedemptionsOfOneCodeSucceedOnce(t *testing.T) {
 
 	for _, token := range tokens {
 		var list householdList
-		app.Get(t, "/api/households", token).AssertJSON(t, http.StatusOK, &list)
+		app.Get(t, apitest.RealmPath+"/households", token).AssertJSON(t, http.StatusOK, &list)
 		joined += len(list.Items)
 	}
 

@@ -27,8 +27,10 @@ type CloudEvent struct {
 	DataContentType string
 	DataSchema      string
 
-	// Extensions. A uuid.Nil ID is absent: an instance-level event has no
-	// HouseholdID, an operator run mode's event no ActorID.
+	// Extensions. A uuid.Nil ID is absent: an instance-level event has
+	// neither RealmID nor HouseholdID, a Realm-level event no HouseholdID
+	// (ADR-0030), an operator run mode's event no ActorID.
+	RealmID       uuid.UUID
 	HouseholdID   uuid.UUID
 	StreamType    string
 	StreamVersion int64
@@ -54,6 +56,7 @@ type structured struct {
 	Time            string          `json:"time"`
 	DataContentType string          `json:"datacontenttype"`
 	DataSchema      string          `json:"dataschema,omitempty"`
+	RealmID         string          `json:"realmid,omitempty"`
 	HouseholdID     string          `json:"householdid,omitempty"`
 	StreamType      string          `json:"streamtype"`
 	StreamVersion   string          `json:"streamversion"`
@@ -81,6 +84,7 @@ func (e CloudEvent) MarshalJSON() ([]byte, error) {
 		Time:            e.Time.UTC().Format(time.RFC3339Nano),
 		DataContentType: e.DataContentType,
 		DataSchema:      e.DataSchema,
+		RealmID:         optionalID(e.RealmID),
 		HouseholdID:     optionalID(e.HouseholdID),
 		StreamType:      e.StreamType,
 		StreamVersion:   strconv.FormatInt(e.StreamVersion, 10),
@@ -119,6 +123,7 @@ func (e *CloudEvent) UnmarshalJSON(raw []byte) error {
 	}{
 		{&ev.ID, s.ID, false},
 		{&ev.Subject, s.Subject, false},
+		{&ev.RealmID, s.RealmID, true},
 		{&ev.HouseholdID, s.HouseholdID, true},
 		{&ev.ActorID, s.ActorID, true},
 		{&ev.CorrelationID, s.CorrelationID, true},

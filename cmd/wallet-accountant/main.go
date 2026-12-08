@@ -1,7 +1,8 @@
 // Command wallet-accountant is the single binary of Wallet Accountant. Its
 // run mode is the first argument (default all): api, worker, all, migrate,
-// rebuild or bootstrap (ADR-0009). Everything else is configured through
-// environment variables.
+// rebuild or bootstrap (ADR-0009). bootstrap alone takes arguments after it:
+// --realm <id>. Everything else is configured through environment
+// variables.
 package main
 
 import (
@@ -28,8 +29,10 @@ func main() {
 
 func run() error {
 	name := string(wiring.ModeAll)
+
+	var args []string
 	if len(os.Args) > 1 {
-		name = os.Args[1]
+		name, args = os.Args[1], os.Args[2:]
 	}
 
 	mode, err := wiring.ParseMode(name)
@@ -65,5 +68,5 @@ func run() error {
 
 	tel.Logger.InfoContext(ctx, "starting", "mode", string(mode))
 
-	return wiring.Run(ctx, mode, cfg, tel, wiring.Options{}) //nolint:wrapcheck // already wrapped by wiring
+	return wiring.Run(ctx, mode, cfg, tel, wiring.Options{Args: args}) //nolint:wrapcheck // already wrapped by wiring
 }

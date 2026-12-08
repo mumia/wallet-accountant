@@ -22,15 +22,17 @@ security:
   - bearer_auth: []
 tags:
   - name: Users
-    description: The signed-in identity and its registration
+    description: The signed-in identity, and redeeming Invitations to become a User or as one (ADR-0017, ADR-0030)
+  - name: Realms
+    description: Realms, the independent spaces that hold Households, who is admitted to them and their Operators (ADR-0030)
   - name: Members
-    description: Who belongs to a Household, joining it and leaving it (ADR-0003, ADR-0025)
+    description: Who belongs to a Household, and leaving it (ADR-0003, ADR-0025)
   - name: Invitations
-    description: Invitations to a Household, which admit their redeemer to it (ADR-0025)
+    description: Invitations to a Realm or to one of its Households, which admit their redeemer (ADR-0025, ADR-0030)
   - name: Currencies
     description: Currencies Wallet Accountant knows, with their decimal places (ADR-0007)
   - name: Households
-    description: Households, the only ownership and privacy boundary (ADR-0003)
+    description: Households, the only ownership and privacy boundary inside a Realm (ADR-0003)
   - name: Categories
     description: What money was received for or spent on (ADR-0004)
   - name: Accounts
@@ -48,7 +50,7 @@ tags:
   - name: Months
     description: An Account's Booking months, their status and Month close (ADR-0018)
   - name: Notifications
-    description: Household-level messages every member sees
+    description: Household-level messages every member sees, and Realm-level ones every Operator sees
   - name: Budgets
     description: Planned amounts per root Income or Expense Category, against the actuals booked (ADR-0028)
   - name: Scheduled transactions
@@ -61,10 +63,10 @@ paths:
       operationId: getMe
       summary: The signed-in User
       description: |
-        Returns the User the bearer token belongs to, and whether they are
-        Instance administrator. An identity that has signed in but not
-        redeemed an Invitation is not a User yet and gets 403 with the
-        problem type `/problems/registration-required` (ADR-0017).
+        Returns the User the bearer token belongs to. An identity that is
+        Unregistered, because it never redeemed an Invitation or has been
+        removed from every Realm, gets 403 with the problem type
+        `/problems/registration-required` (ADR-0017, ADR-0030).
       tags:
         - Users
       responses:
@@ -85,7 +87,8 @@ paths:
       summary: Change your display name
       description: |
         Changes the caller's display name, the name other members of their
-        Households see. A User who registered before display names existed
+        Households and the Operators of their Realms see; it is the same in
+        every Realm. A User who registered before display names existed
         has none until they set one here. A name of only spaces gets 422
         `/problems/invalid-user`, and an empty or too long one 400. Names
         needn't be unique. The same name again records nothing.
@@ -115,17 +118,35 @@ paths:
   /registrations:
     post:
       operationId: createRegistration
-      summary: Redeem an Invitation
+      summary: Redeem an Invitation to register
       description: |
-        Redeems an Invitation code, making the signed-in identity a User with
-        the role the Invitation grants and the display name it gives
-        (ADR-0017). An Invitation to a Household also makes the new User a
-        member of that Household, in the same step (ADR-0025). An unknown,
-        expired, superseded, revoked or already used code gets 422 with one
-        generic problem, so codes can't be probed. A display name of only
-        spaces gets 422 `/problems/invalid-user`. An identity that is already
-        a User gets 409 `/problems/already-registered`, and redeems an
-        Invitation to a Household with `createMembership` instead.
+        Redeems an Invitation code of any kind for an Unregistered caller,
+        making the signed-in identity a User with the display name it
+        gives (ADR-0017), or giving that name to the User of one removed
+        from every Realm, and admitting them to the code's Realm
+        (ADR-0030):
+
+        - a bootstrap Invitation also makes them the Realm's first
+          Operator, and needs `realm_name`, which names the Realm. Without
+          it the answer is 422 `/problems/realm-name-required` and the code
+          stays unused;
+        - a recovery Invitation also makes them an Operator of the Realm,
+          demoting nobody, and tells every Operator (`OPERATOR_PROMOTED`
+          with no `promoted_by`);
+        - an Invitation to a Household also makes them a member of that
+          Household, in the same step (ADR-0025);
+        - an Invitation to the Realm admits them only.
+
+        `realm_name` is ignored for every code but a bootstrap one. It
+        answers with the Realm and, for an Invitation to a Household, the
+        Household joined.
+
+        An unknown, expired, superseded, revoked or already used code gets
+        422 `/problems/invalid-invitation`, one generic problem, so codes
+        can't be probed. A display name of only spaces gets 422
+        `/problems/invalid-user`. A caller admitted to any Realm gets 409
+        `/problems/already-registered`, and redeems the code with
+        `createRedemption` instead.
 
         `display_name` is required since `v0.4.0`.
       tags:
@@ -140,11 +161,11 @@ paths:
               $ref: '#/components/schemas/Registration'
       responses:
         '201':
-          description: The new User
+          description: The Realm the new User was admitted to, and the Household they joined, if any
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Me'
+                $ref: '#/components/schemas/Redemption'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '409':
@@ -153,22 +174,43 @@ paths:
           $ref: '#/components/responses/UnprocessableEntity'
         default:
           $ref: '#/components/responses/Problem'
-  /memberships:
+  /redemptions:
     post:
-      operationId: createMembership
-      summary: Join a Household
+      operationId: createRedemption
+      summary: Redeem an Invitation as a User
       description: |
-        Redeems an Invitation to a Household as a User, making them a member
-        of that Household (ADR-0025). It answers with the Household joined.
-        An unknown, expired, revoked or already used code, and any code that
-        names no Household, gets 422 `/problems/invalid-invitation`, one
-        generic problem, so codes can't be probed. A User who is already a
-        member of the Household gets 409 `/problems/already-a-member`, and
-        the code stays unused. An unregistered caller gets 403
-        `/problems/registration-required`, and redeems the code with
-        `createRegistration` instead.
+        Redeems an Invitation code of any kind as a User, admitting them to
+        the code's Realm unless they already are (ADR-0030):
+
+        - a bootstrap Invitation also makes them the Realm's first
+          Operator, and needs `realm_name`, which names the Realm. Without
+          it the answer is 422 `/problems/realm-name-required` and the code
+          stays unused;
+        - a recovery Invitation also makes them an Operator of the Realm,
+          demoting nobody, and tells every Operator (`OPERATOR_PROMOTED`
+          with no `promoted_by`);
+        - an Invitation to a Household also makes them a member of that
+          Household (ADR-0025);
+        - an Invitation to the Realm admits them only.
+
+        `realm_name` is ignored for every code but a bootstrap one. It
+        answers with the Realm and, for an Invitation to a Household, the
+        Household joined.
+
+        An unknown, expired, superseded, revoked or already used code gets
+        422 `/problems/invalid-invitation`, one generic problem, so codes
+        can't be probed. A User who is already a member of the Household
+        gets 409 `/problems/already-a-member`, and the code stays unused.
+        A User already admitted to the Realm of an Invitation to the Realm
+        alone gets 409 `/problems/already-admitted`, and an Operator of the
+        Realm of its recovery Invitation 409 `/problems/already-operator`;
+        either code stays unused too.
+        An Unregistered caller gets 403 `/problems/registration-required`,
+        and redeems the code with `createRegistration` instead.
+
+        It replaces `createMembership` (`POST /memberships`).
       tags:
-        - Members
+        - Users
       parameters:
         - $ref: '#/components/parameters/IdempotencyKey'
       requestBody:
@@ -176,14 +218,14 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/MembershipCreation'
+              $ref: '#/components/schemas/RedemptionCreation'
       responses:
         '201':
-          description: The Household joined
+          description: The Realm the User is admitted to, and the Household they joined, if any
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Household'
+                $ref: '#/components/schemas/Redemption'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -217,19 +259,370 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         default:
           $ref: '#/components/responses/Problem'
-  /households:
+  /realms:
+    get:
+      operationId: listRealms
+      summary: The caller's Realms
+      description: |
+        Lists the Realms the caller is admitted to, in the order they were
+        admitted, with whether the caller is an Operator of each
+        (ADR-0030). An Unregistered caller gets 403 with the problem type
+        `/problems/registration-required`.
+      tags:
+        - Realms
+      responses:
+        '200':
+          description: The caller's Realms
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RealmList'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        default:
+          $ref: '#/components/responses/Problem'
+  /realms/{realm_id}:
+    get:
+      operationId: getRealm
+      summary: A Realm
+      description: |
+        Returns a Realm the caller is admitted to. Any other Realm, and
+        every Realm for an Unregistered caller, is 404: a 403 would confirm
+        that it exists. So is every operation under it (ADR-0030).
+      tags:
+        - Realms
+      parameters:
+        - $ref: '#/components/parameters/RealmID'
+      responses:
+        '200':
+          description: The Realm
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Realm'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        default:
+          $ref: '#/components/responses/Problem'
+    patch:
+      operationId: changeRealm
+      summary: Rename the Realm
+      description: |
+        Renames the Realm. Operators only: any other User admitted to it
+        gets 403 `/problems/operator-required`. A name of only spaces gets
+        422 `/problems/invalid-realm`, and an empty or too long one 400.
+        The same name again records nothing.
+      tags:
+        - Realms
+      parameters:
+        - $ref: '#/components/parameters/RealmID'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RealmChange'
+      responses:
+        '200':
+          description: The Realm, renamed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Realm'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        default:
+          $ref: '#/components/responses/Problem'
+  /realms/{realm_id}/admissions:
+    get:
+      operationId: listAdmissions
+      summary: Who is admitted to the Realm
+      description: |
+        Lists every User admitted to the Realm, oldest Admission first,
+        with their display name, when they were admitted and whether they
+        are an Operator. Operators only: any other User admitted to it gets
+        403 `/problems/operator-required`.
+      tags:
+        - Realms
+      parameters:
+        - $ref: '#/components/parameters/RealmID'
+      responses:
+        '200':
+          description: The Realm's Admissions
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdmissionList'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        default:
+          $ref: '#/components/responses/Problem'
+  /realms/{realm_id}/admissions/{user_id}:
+    delete:
+      operationId: revokeAdmission
+      summary: Revoke a User's Admission
+      description: |
+        Revokes the User's Admission to the Realm, which removes them from
+        every Household of theirs in it at once (ADR-0030). Each of those
+        Households' members gets the usual `MEMBER_REMOVED` Notification,
+        with the Operator as `removed_by`, and every Operator gets an
+        `ADMISSION_REVOKED` one. The User stays a User, and can be admitted
+        again only through a new Invitation.
+
+        Operators only: any other User admitted to the Realm gets 403
+        `/problems/operator-required`. It is refused as a whole, changing
+        nothing, for an Operator, who must be demoted first (409
+        `/problems/operator-admission`), and for the last member of any
+        Household (409 `/problems/last-member`, whose `detail` names the
+        Household). A User who isn't admitted gets 404.
+      tags:
+        - Realms
+      parameters:
+        - $ref: '#/components/parameters/RealmID'
+        - $ref: '#/components/parameters/UserID'
+      responses:
+        '204':
+          description: The Admission was revoked
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        default:
+          $ref: '#/components/responses/Problem'
+  /realms/{realm_id}/operators/{user_id}:
+    put:
+      operationId: promoteOperator
+      summary: Make a User an Operator
+      description: |
+        Promotes a User admitted to the Realm to Operator (ADR-0030). Every
+        Operator gets an `OPERATOR_PROMOTED` Notification. Promoting an
+        Operator again records nothing. Operators only: any other User
+        admitted to the Realm gets 403 `/problems/operator-required`. A
+        User who isn't admitted gets 404.
+      tags:
+        - Realms
+      parameters:
+        - $ref: '#/components/parameters/RealmID'
+        - $ref: '#/components/parameters/UserID'
+      responses:
+        '204':
+          description: The User is an Operator
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        default:
+          $ref: '#/components/responses/Problem'
+    delete:
+      operationId: demoteOperator
+      summary: Demote an Operator
+      description: |
+        Demotes an Operator of the Realm, the caller included; they stay
+        admitted (ADR-0030). Every Operator gets an `OPERATOR_DEMOTED`
+        Notification. The Realm's last Operator gets 409
+        `/problems/last-operator`. Operators only: any other User admitted
+        to the Realm gets 403 `/problems/operator-required`. A User who
+        isn't an Operator gets 404.
+      tags:
+        - Realms
+      parameters:
+        - $ref: '#/components/parameters/RealmID'
+        - $ref: '#/components/parameters/UserID'
+      responses:
+        '204':
+          description: The User is no longer an Operator
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        default:
+          $ref: '#/components/responses/Problem'
+  /realms/{realm_id}/invitations:
+    post:
+      operationId: createRealmInvitation
+      summary: Invite someone to the Realm
+      description: |
+        Issues an Invitation to the Realm alone (ADR-0030). Whoever redeems
+        its code is admitted to the Realm, and can then create their own
+        Household or join others: someone Unregistered with
+        `createRegistration` and a User with `createRedemption`. The code
+        is single-use, expires 24 hours after it is issued, and is returned
+        only in this response, never in a list. A replay with the same
+        Idempotency-Key returns the same code. Operators only: any other
+        User admitted to the Realm gets 403 `/problems/operator-required`.
+      tags:
+        - Invitations
+      parameters:
+        - $ref: '#/components/parameters/RealmID'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '201':
+          description: The new Invitation, with its code
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IssuedInvitation'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        default:
+          $ref: '#/components/responses/Problem'
+    get:
+      operationId: listRealmInvitations
+      summary: The Realm's open Invitations
+      description: |
+        Lists the open Invitations to the Realm alone, oldest first: those
+        not redeemed, not revoked and not expired. Invitations to its
+        Households are not in it. It never returns a code. Operators only:
+        any other User admitted to the Realm gets 403
+        `/problems/operator-required`.
+      tags:
+        - Invitations
+      parameters:
+        - $ref: '#/components/parameters/RealmID'
+      responses:
+        '200':
+          description: The open Invitations
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvitationList'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        default:
+          $ref: '#/components/responses/Problem'
+  /realms/{realm_id}/invitations/{invitation_id}:
+    delete:
+      operationId: revokeRealmInvitation
+      summary: Revoke an Invitation to the Realm
+      description: |
+        Revokes an open Invitation to the Realm, whichever Operator issued
+        it. Its code then gets the same 422 as any invalid code. An
+        Invitation that isn't open (redeemed, revoked or expired) gets 404.
+        Operators only: any other User admitted to the Realm gets 403
+        `/problems/operator-required`.
+      tags:
+        - Invitations
+      parameters:
+        - $ref: '#/components/parameters/RealmID'
+        - $ref: '#/components/parameters/InvitationID'
+      responses:
+        '204':
+          description: The Invitation was revoked
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        default:
+          $ref: '#/components/responses/Problem'
+  /realms/{realm_id}/notifications:
+    get:
+      operationId: listRealmNotifications
+      summary: The Realm's Notifications
+      description: |
+        Lists every Notification of the Realm, newest first, with whether
+        the caller has marked it read. They are about admission:
+        `OPERATOR_PROMOTED`, `OPERATOR_DEMOTED` and `ADMISSION_REVOKED`
+        (ADR-0030). Operators only: any other User admitted to the Realm
+        gets 403 `/problems/operator-required`.
+      tags:
+        - Notifications
+      parameters:
+        - $ref: '#/components/parameters/RealmID'
+      responses:
+        '200':
+          description: The Realm's Notifications
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotificationList'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        default:
+          $ref: '#/components/responses/Problem'
+  /realms/{realm_id}/notifications/{notification_id}/read:
+    post:
+      operationId: markRealmNotificationRead
+      summary: Mark a Realm Notification read
+      description: |
+        Marks the Realm Notification read for the caller only; every other
+        Operator still sees it unread until they mark it read too. Marking
+        it read again changes nothing. Operators only: any other User
+        admitted to the Realm gets 403 `/problems/operator-required`.
+      tags:
+        - Notifications
+      parameters:
+        - $ref: '#/components/parameters/RealmID'
+        - $ref: '#/components/parameters/NotificationID'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '200':
+          description: The Notification, read by the caller
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Notification'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        default:
+          $ref: '#/components/responses/Problem'
+  /realms/{realm_id}/households:
     post:
       operationId: createHousehold
       summary: Create a Household
       description: |
-        Creates a Household with a name and a Base currency. The caller
-        becomes its first member, and its Internal Categories (Opening
-        balance, Household transfer, Uncategorised) are created with it.
-        An unregistered caller gets 403 with the problem type
+        Creates a Household in the Realm with a name and a Base currency.
+        Any User admitted to the Realm may create one, and it belongs to
+        that Realm for life (ADR-0030). The caller becomes its first
+        member, and its Internal Categories (Opening balance, Household
+        transfer, Uncategorised) are created with it. An Unregistered
+        caller gets 403 with the problem type
         `/problems/registration-required`.
       tags:
         - Households
       parameters:
+        - $ref: '#/components/parameters/RealmID'
         - $ref: '#/components/parameters/IdempotencyKey'
       requestBody:
         required: true
@@ -248,6 +641,8 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
         '422':
           $ref: '#/components/responses/UnprocessableEntity'
         default:
@@ -256,10 +651,13 @@ paths:
       operationId: listHouseholds
       summary: The caller's Households
       description: |
-        Lists the Households the caller is a member of. An unregistered
-        caller gets 403 with the problem type `/problems/registration-required`.
+        Lists the Households of the Realm the caller is a member of. An
+        Unregistered caller gets 403 with the problem type
+        `/problems/registration-required`.
       tags:
         - Households
+      parameters:
+        - $ref: '#/components/parameters/RealmID'
       responses:
         '200':
           description: The caller's Households
@@ -271,19 +669,23 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
         default:
           $ref: '#/components/responses/Problem'
-  /households/{household_id}:
+  /realms/{realm_id}/households/{household_id}:
     get:
       operationId: getHousehold
       summary: A Household
       description: |
-        Returns a Household the caller is a member of. Any other Household,
-        and every Household for an unregistered caller, is 404: a 403 would
-        confirm that it exists.
+        Returns a Household of the Realm the caller is a member of. Any
+        other Household, one in another Realm included, and every Household
+        for an Unregistered caller, is 404: a 403 would confirm that it
+        exists.
       tags:
         - Households
       parameters:
+        - $ref: '#/components/parameters/RealmID'
         - $ref: '#/components/parameters/HouseholdID'
       responses:
         '200':
@@ -298,7 +700,7 @@ paths:
           $ref: '#/components/responses/NotFound'
         default:
           $ref: '#/components/responses/Problem'
-  /households/{household_id}/members:
+  /realms/{realm_id}/households/{household_id}/members:
     get:
       operationId: listMembers
       summary: The Household's members
@@ -309,6 +711,7 @@ paths:
       tags:
         - Members
       parameters:
+        - $ref: '#/components/parameters/RealmID'
         - $ref: '#/components/parameters/HouseholdID'
       responses:
         '200':
@@ -323,7 +726,7 @@ paths:
           $ref: '#/components/responses/NotFound'
         default:
           $ref: '#/components/responses/Problem'
-  /households/{household_id}/members/{user_id}:
+  /realms/{realm_id}/households/{household_id}/members/{user_id}:
     delete:
       operationId: removeMember
       summary: Remove a member, or leave
@@ -336,6 +739,7 @@ paths:
       tags:
         - Members
       parameters:
+        - $ref: '#/components/parameters/RealmID'
         - $ref: '#/components/parameters/HouseholdID'
         - $ref: '#/components/parameters/UserID'
       responses:
@@ -349,20 +753,22 @@ paths:
           $ref: '#/components/responses/Conflict'
         default:
           $ref: '#/components/responses/Problem'
-  /households/{household_id}/invitations:
+  /realms/{realm_id}/households/{household_id}/invitations:
     post:
       operationId: createInvitation
       summary: Invite someone to the Household
       description: |
         Issues an Invitation to the Household (ADR-0025). Whoever redeems
-        its code becomes a member: someone unregistered with
+        its code becomes a member, and is admitted to the Realm if they
+        aren't yet (ADR-0030): someone Unregistered with
         `createRegistration`, which also makes them a User, and a User with
-        `createMembership`. The code is single-use, expires 24 hours after
+        `createRedemption`. The code is single-use, expires 24 hours after
         it is issued, and is returned only in this response, never in a
         list. A replay with the same Idempotency-Key returns the same code.
       tags:
         - Invitations
       parameters:
+        - $ref: '#/components/parameters/RealmID'
         - $ref: '#/components/parameters/HouseholdID'
         - $ref: '#/components/parameters/IdempotencyKey'
       responses:
@@ -387,6 +793,7 @@ paths:
       tags:
         - Invitations
       parameters:
+        - $ref: '#/components/parameters/RealmID'
         - $ref: '#/components/parameters/HouseholdID'
       responses:
         '200':
@@ -401,7 +808,7 @@ paths:
           $ref: '#/components/responses/NotFound'
         default:
           $ref: '#/components/responses/Problem'
-  /households/{household_id}/invitations/{invitation_id}:
+  /realms/{realm_id}/households/{household_id}/invitations/{invitation_id}:
     delete:
       operationId: revokeInvitation
       summary: Revoke an Invitation
@@ -412,6 +819,7 @@ paths:
       tags:
         - Invitations
       parameters:
+        - $ref: '#/components/parameters/RealmID'
         - $ref: '#/components/parameters/HouseholdID'
         - $ref: '#/components/parameters/InvitationID'
       responses:
@@ -423,7 +831,7 @@ paths:
           $ref: '#/components/responses/NotFound'
         default:
           $ref: '#/components/responses/Problem'
-  /households/{household_id}/categories:
+  /realms/{realm_id}/households/{household_id}/categories:
     post:
       operationId: createCategory
       summary: Create a Category
@@ -439,6 +847,7 @@ paths:
       tags:
         - Categories
       parameters:
+        - $ref: '#/components/parameters/RealmID'
         - $ref: '#/components/parameters/HouseholdID'
         - $ref: '#/components/parameters/IdempotencyKey'
       requestBody:
@@ -474,6 +883,7 @@ paths:
       tags:
         - Categories
       parameters:
+        - $ref: '#/components/parameters/RealmID'
         - $ref: '#/components/parameters/HouseholdID'
       responses:
         '200':
@@ -488,7 +898,7 @@ paths:
           $ref: '#/components/responses/NotFound'
         default:
           $ref: '#/components/responses/Problem'
-  /households/{household_id}/categories/{category_id}:
+  /realms/{realm_id}/households/{household_id}/categories/{category_id}:
     patch:
       operationId: changeCategory
       summary: Rename or move a Category
@@ -505,6 +915,7 @@ paths:
       tags:
         - Categories
       parameters:
+        - $ref: '#/components/parameters/RealmID'
         - $ref: '#/components/parameters/HouseholdID'
         - $ref: '#/components/parameters/CategoryID'
       requestBody:
@@ -530,7 +941,7 @@ paths:
           $ref: '#/components/responses/UnprocessableEntity'
         default:
           $ref: '#/components/responses/Problem'
-  /households/{household_id}/rules:
+  /realms/{realm_id}/households/{household_id}/rules:
     get:
       operationId: listRules
       summary: The Household's Rules
@@ -541,6 +952,7 @@ paths:
       tags:
         - Rules
       parameters:
+        - $ref: '#/components/parameters/RealmID'
         - $ref: '#/components/parameters/HouseholdID'
         - $ref: '#/components/parameters/Cursor'
         - $ref: '#/components/parameters/Limit'
@@ -586,6 +998,7 @@ paths:
       tags:
         - Rules
       parameters:
+        - $ref: '#/components/parameters/RealmID'
         - $ref: '#/components/parameters/HouseholdID'
         - $ref: '#/components/parameters/IdempotencyKey'
       requestBody:
@@ -613,7 +1026,7 @@ paths:
           $ref: '#/components/responses/RuleRefused'
         default:
           $ref: '#/components/responses/Problem'
-  /households/{household_id}/rules/{rule_id}:
+  /realms/{realm_id}/households/{household_id}/rules/{rule_id}:
     get:
       operationId: getRule
       summary: A Rule
@@ -623,6 +1036,7 @@ paths:
       tags:
         - Rules
       parameters:
+        - $ref: '#/components/parameters/RealmID'
         - $ref: '#/components/parameters/HouseholdID'
         - $ref: '#/components/parameters/RuleID'
       responses:
@@ -661,6 +1075,7 @@ paths:
       tags:
         - Rules
       parameters:
+        - $ref: '#/components/parameters/RealmID'
         - $ref: '#/components/parameters/HouseholdID'
         - $ref: '#/components/parameters/RuleID'
         - $ref: '#/components/parameters/IdempotencyKey'
@@ -699,6 +1114,7 @@ paths:
       tags:
         - Rules
       parameters:
+        - $ref: '#/components/parameters/RealmID'
         - $ref: '#/components/parameters/HouseholdID'
         - $ref: '#/components/parameters/RuleID'
         - $ref: '#/components/parameters/IdempotencyKey'
@@ -711,7 +1127,7 @@ paths:
           $ref: '#/components/responses/NotFound'
         default:
           $ref: '#/components/responses/Problem'
-  /households/{household_id}/rule-previews:
+  /realms/{realm_id}/households/{household_id}/rule-previews:
     post:
       operationId: previewRule
       summary: Preview applying a Rule
@@ -732,6 +1148,7 @@ paths:
       tags:
         - Rules
       parameters:
+        - $ref: '#/components/parameters/RealmID'
         - $ref: '#/components/parameters/HouseholdID'
         - $ref: '#/components/parameters/Cursor'
         - $ref: '#/components/parameters/Limit'
@@ -759,7 +1176,7 @@ paths:
           $ref: '#/components/responses/RuleRefused'
         default:
           $ref: '#/components/responses/Problem'
-  /households/{household_id}/rule-applications:
+  /realms/{realm_id}/households/{household_id}/rule-applications:
     get:
       operationId: listRuleApplications
       summary: The Household's Rule applications
@@ -770,6 +1187,7 @@ paths:
       tags:
         - Rules
       parameters:
+        - $ref: '#/components/parameters/RealmID'
         - $ref: '#/components/parameters/HouseholdID'
         - name: rule_id
           in: query
@@ -795,7 +1213,7 @@ paths:
           $ref: '#/components/responses/NotFound'
         default:
           $ref: '#/components/responses/Problem'
-  /households/{household_id}/rule-applications/{rule_application_id}/items:
+  /realms/{realm_id}/households/{household_id}/rule-applications/{rule_application_id}/items:
     get:
       operationId: listRuleApplicationItems
       summary: The Transactions a Rule application recategorised
@@ -807,6 +1225,7 @@ paths:
       tags:
         - Rules
       parameters:
+        - $ref: '#/components/parameters/RealmID'
         - $ref: '#/components/parameters/HouseholdID'
         - $ref: '#/components/parameters/RuleApplicationID'
         - $ref: '#/components/parameters/Cursor'
@@ -826,7 +1245,7 @@ paths:
           $ref: '#/components/responses/NotFound'
         default:
           $ref: '#/components/responses/Problem'
-  /households/{household_id}/rule-applications/{rule_application_id}/undo:
+  /realms/{realm_id}/households/{household_id}/rule-applications/{rule_application_id}/undo:
     post:
       operationId: undoRuleApplication
       summary: Undo a Rule application
@@ -843,6 +1262,7 @@ paths:
       tags:
         - Rules
       parameters:
+        - $ref: '#/components/parameters/RealmID'
         - $ref: '#/components/parameters/HouseholdID'
         - $ref: '#/components/parameters/RuleApplicationID'
         - $ref: '#/components/parameters/IdempotencyKey'
@@ -861,7 +1281,7 @@ paths:
           $ref: '#/components/responses/Conflict'
         default:
           $ref: '#/components/responses/Problem'
-  /households/{household_id}/budgets:
+  /realms/{realm_id}/households/{household_id}/budgets:
     get:
       operationId: listBudgets
       summary: The Household's Budgets
@@ -873,6 +1293,7 @@ paths:
       tags:
         - Budgets
       parameters:
+        - $ref: '#/components/parameters/RealmID'
         - $ref: '#/components/parameters/HouseholdID'
         - $ref: '#/components/parameters/Cursor'
         - $ref: '#/components/parameters/Limit'
@@ -891,7 +1312,7 @@ paths:
           $ref: '#/components/responses/NotFound'
         default:
           $ref: '#/components/responses/Problem'
-  /households/{household_id}/budgets/{category_id}:
+  /realms/{realm_id}/households/{household_id}/budgets/{category_id}:
     get:
       operationId: getBudget
       summary: A Category's Budget
@@ -905,6 +1326,7 @@ paths:
       tags:
         - Budgets
       parameters:
+        - $ref: '#/components/parameters/RealmID'
         - $ref: '#/components/parameters/HouseholdID'
         - $ref: '#/components/parameters/CategoryID'
       responses:
@@ -920,7 +1342,7 @@ paths:
           $ref: '#/components/responses/NotFound'
         default:
           $ref: '#/components/responses/Problem'
-  /households/{household_id}/budgets/{category_id}/changes:
+  /realms/{realm_id}/households/{household_id}/budgets/{category_id}/changes:
     post:
       operationId: changeBudget
       summary: Set, change or end a Budget from a month on
@@ -947,6 +1369,7 @@ paths:
       tags:
         - Budgets
       parameters:
+        - $ref: '#/components/parameters/RealmID'
         - $ref: '#/components/parameters/HouseholdID'
         - $ref: '#/components/parameters/CategoryID'
         - $ref: '#/components/parameters/IdempotencyKey'
@@ -973,7 +1396,7 @@ paths:
           $ref: '#/components/responses/BudgetRefused'
         default:
           $ref: '#/components/responses/Problem'
-  /households/{household_id}/budgets/{category_id}/overrides/{month}:
+  /realms/{realm_id}/households/{household_id}/budgets/{category_id}/overrides/{month}:
     put:
       operationId: setBudgetOverride
       summary: Set a monthly Budget's amount for one month
@@ -992,6 +1415,7 @@ paths:
       tags:
         - Budgets
       parameters:
+        - $ref: '#/components/parameters/RealmID'
         - $ref: '#/components/parameters/HouseholdID'
         - $ref: '#/components/parameters/CategoryID'
         - $ref: '#/components/parameters/BudgetMonth'
@@ -1029,6 +1453,7 @@ paths:
       tags:
         - Budgets
       parameters:
+        - $ref: '#/components/parameters/RealmID'
         - $ref: '#/components/parameters/HouseholdID'
         - $ref: '#/components/parameters/CategoryID'
         - $ref: '#/components/parameters/BudgetMonth'
@@ -1046,7 +1471,7 @@ paths:
           $ref: '#/components/responses/BudgetRefused'
         default:
           $ref: '#/components/responses/Problem'
-  /households/{household_id}/budget-months/{month}:
+  /realms/{realm_id}/households/{household_id}/budget-months/{month}:
     get:
       operationId: getBudgetMonth
       summary: A month's Budgets against its actuals
@@ -1070,6 +1495,7 @@ paths:
       tags:
         - Budgets
       parameters:
+        - $ref: '#/components/parameters/RealmID'
         - $ref: '#/components/parameters/HouseholdID'
         - $ref: '#/components/parameters/BudgetMonth'
       responses:
@@ -1087,7 +1513,7 @@ paths:
           $ref: '#/components/responses/NotFound'
         default:
           $ref: '#/components/responses/Problem'
-  /households/{household_id}/budget-years/{year}:
+  /realms/{realm_id}/households/{household_id}/budget-years/{year}:
     get:
       operationId: getBudgetYear
       summary: A year's Budgets against its actuals
@@ -1105,6 +1531,7 @@ paths:
       tags:
         - Budgets
       parameters:
+        - $ref: '#/components/parameters/RealmID'
         - $ref: '#/components/parameters/HouseholdID'
         - $ref: '#/components/parameters/BudgetYear'
       responses:
@@ -1122,7 +1549,7 @@ paths:
           $ref: '#/components/responses/NotFound'
         default:
           $ref: '#/components/responses/Problem'
-  /households/{household_id}/scheduled-transactions:
+  /realms/{realm_id}/households/{household_id}/scheduled-transactions:
     get:
       operationId: listScheduledTransactions
       summary: The Household's Scheduled transactions
@@ -1134,6 +1561,7 @@ paths:
       tags:
         - Scheduled transactions
       parameters:
+        - $ref: '#/components/parameters/RealmID'
         - $ref: '#/components/parameters/HouseholdID'
         - name: account_id
           in: query
@@ -1182,6 +1610,7 @@ paths:
       tags:
         - Scheduled transactions
       parameters:
+        - $ref: '#/components/parameters/RealmID'
         - $ref: '#/components/parameters/HouseholdID'
         - $ref: '#/components/parameters/IdempotencyKey'
       requestBody:
@@ -1207,7 +1636,7 @@ paths:
           $ref: '#/components/responses/ScheduledTransactionRefused'
         default:
           $ref: '#/components/responses/Problem'
-  /households/{household_id}/scheduled-transactions/{scheduled_transaction_id}:
+  /realms/{realm_id}/households/{household_id}/scheduled-transactions/{scheduled_transaction_id}:
     get:
       operationId: getScheduledTransaction
       summary: A Scheduled transaction
@@ -1217,6 +1646,7 @@ paths:
       tags:
         - Scheduled transactions
       parameters:
+        - $ref: '#/components/parameters/RealmID'
         - $ref: '#/components/parameters/HouseholdID'
         - $ref: '#/components/parameters/ScheduledTransactionID'
       responses:
@@ -1248,6 +1678,7 @@ paths:
       tags:
         - Scheduled transactions
       parameters:
+        - $ref: '#/components/parameters/RealmID'
         - $ref: '#/components/parameters/HouseholdID'
         - $ref: '#/components/parameters/ScheduledTransactionID'
         - $ref: '#/components/parameters/IdempotencyKey'
@@ -1286,6 +1717,7 @@ paths:
       tags:
         - Scheduled transactions
       parameters:
+        - $ref: '#/components/parameters/RealmID'
         - $ref: '#/components/parameters/HouseholdID'
         - $ref: '#/components/parameters/ScheduledTransactionID'
         - $ref: '#/components/parameters/IdempotencyKey'
@@ -1300,7 +1732,7 @@ paths:
           $ref: '#/components/responses/Conflict'
         default:
           $ref: '#/components/responses/Problem'
-  /households/{household_id}/scheduled-transactions/{scheduled_transaction_id}/changes:
+  /realms/{realm_id}/households/{household_id}/scheduled-transactions/{scheduled_transaction_id}/changes:
     post:
       operationId: changeScheduledTransaction
       summary: Change a Scheduled transaction from a date onward
@@ -1319,6 +1751,7 @@ paths:
       tags:
         - Scheduled transactions
       parameters:
+        - $ref: '#/components/parameters/RealmID'
         - $ref: '#/components/parameters/HouseholdID'
         - $ref: '#/components/parameters/ScheduledTransactionID'
         - $ref: '#/components/parameters/IdempotencyKey'
@@ -1345,7 +1778,7 @@ paths:
           $ref: '#/components/responses/ScheduledTransactionRefused'
         default:
           $ref: '#/components/responses/Problem'
-  /households/{household_id}/scheduled-transactions/{scheduled_transaction_id}/occurrences:
+  /realms/{realm_id}/households/{household_id}/scheduled-transactions/{scheduled_transaction_id}/occurrences:
     get:
       operationId: listScheduledTransactionOccurrences
       summary: A Scheduled transaction's Occurrences
@@ -1361,6 +1794,7 @@ paths:
       tags:
         - Scheduled transactions
       parameters:
+        - $ref: '#/components/parameters/RealmID'
         - $ref: '#/components/parameters/HouseholdID'
         - $ref: '#/components/parameters/ScheduledTransactionID'
         - name: from
@@ -1394,7 +1828,7 @@ paths:
           $ref: '#/components/responses/NotFound'
         default:
           $ref: '#/components/responses/Problem'
-  /households/{household_id}/scheduled-transactions/{scheduled_transaction_id}/occurrences/{date}/match:
+  /realms/{realm_id}/households/{household_id}/scheduled-transactions/{scheduled_transaction_id}/occurrences/{date}/match:
     put:
       operationId: matchOccurrence
       summary: Match an Occurrence to a Transaction
@@ -1419,6 +1853,7 @@ paths:
       tags:
         - Scheduled transactions
       parameters:
+        - $ref: '#/components/parameters/RealmID'
         - $ref: '#/components/parameters/HouseholdID'
         - $ref: '#/components/parameters/ScheduledTransactionID'
         - $ref: '#/components/parameters/OccurrenceDate'
@@ -1460,6 +1895,7 @@ paths:
       tags:
         - Scheduled transactions
       parameters:
+        - $ref: '#/components/parameters/RealmID'
         - $ref: '#/components/parameters/HouseholdID'
         - $ref: '#/components/parameters/ScheduledTransactionID'
         - $ref: '#/components/parameters/OccurrenceDate'
@@ -1477,7 +1913,7 @@ paths:
           $ref: '#/components/responses/OccurrenceMatchRefused'
         default:
           $ref: '#/components/responses/Problem'
-  /households/{household_id}/scheduled-transactions/{scheduled_transaction_id}/occurrences/{date}/skip:
+  /realms/{realm_id}/households/{household_id}/scheduled-transactions/{scheduled_transaction_id}/occurrences/{date}/skip:
     put:
       operationId: skipOccurrence
       summary: Skip an Occurrence
@@ -1493,6 +1929,7 @@ paths:
       tags:
         - Scheduled transactions
       parameters:
+        - $ref: '#/components/parameters/RealmID'
         - $ref: '#/components/parameters/HouseholdID'
         - $ref: '#/components/parameters/ScheduledTransactionID'
         - $ref: '#/components/parameters/OccurrenceDate'
@@ -1527,6 +1964,7 @@ paths:
       tags:
         - Scheduled transactions
       parameters:
+        - $ref: '#/components/parameters/RealmID'
         - $ref: '#/components/parameters/HouseholdID'
         - $ref: '#/components/parameters/ScheduledTransactionID'
         - $ref: '#/components/parameters/OccurrenceDate'
@@ -1544,7 +1982,7 @@ paths:
           $ref: '#/components/responses/OccurrenceMatchRefused'
         default:
           $ref: '#/components/responses/Problem'
-  /households/{household_id}/occurrence-matches:
+  /realms/{realm_id}/households/{household_id}/occurrence-matches:
     post:
       operationId: confirmOccurrenceMatches
       summary: Confirm several Matches at once
@@ -1557,6 +1995,7 @@ paths:
       tags:
         - Scheduled transactions
       parameters:
+        - $ref: '#/components/parameters/RealmID'
         - $ref: '#/components/parameters/HouseholdID'
         - $ref: '#/components/parameters/IdempotencyKey'
       requestBody:
@@ -1580,7 +2019,7 @@ paths:
           $ref: '#/components/responses/NotFound'
         default:
           $ref: '#/components/responses/Problem'
-  /households/{household_id}/occurrences:
+  /realms/{realm_id}/households/{household_id}/occurrences:
     get:
       operationId: listOccurrences
       summary: The Household's Occurrences to work through
@@ -1597,6 +2036,7 @@ paths:
       tags:
         - Scheduled transactions
       parameters:
+        - $ref: '#/components/parameters/RealmID'
         - $ref: '#/components/parameters/HouseholdID'
         - name: until
           in: query
@@ -1624,7 +2064,7 @@ paths:
           $ref: '#/components/responses/NotFound'
         default:
           $ref: '#/components/responses/Problem'
-  /households/{household_id}/forecast:
+  /realms/{realm_id}/households/{household_id}/forecast:
     get:
       operationId: getForecast
       summary: The Household's 12-month Forecast
@@ -1649,6 +2089,7 @@ paths:
       tags:
         - Forecast
       parameters:
+        - $ref: '#/components/parameters/RealmID'
         - $ref: '#/components/parameters/HouseholdID'
       responses:
         '200':
@@ -1663,7 +2104,7 @@ paths:
           $ref: '#/components/responses/NotFound'
         default:
           $ref: '#/components/responses/Problem'
-  /households/{household_id}/accounts:
+  /realms/{realm_id}/households/{household_id}/accounts:
     post:
       operationId: addAccount
       summary: Add an Account
@@ -1684,6 +2125,7 @@ paths:
       tags:
         - Accounts
       parameters:
+        - $ref: '#/components/parameters/RealmID'
         - $ref: '#/components/parameters/HouseholdID'
         - $ref: '#/components/parameters/IdempotencyKey'
       requestBody:
@@ -1714,6 +2156,7 @@ paths:
       tags:
         - Accounts
       parameters:
+        - $ref: '#/components/parameters/RealmID'
         - $ref: '#/components/parameters/HouseholdID'
       responses:
         '200':
@@ -1728,7 +2171,7 @@ paths:
           $ref: '#/components/responses/NotFound'
         default:
           $ref: '#/components/responses/Problem'
-  /households/{household_id}/accounts/{account_id}:
+  /realms/{realm_id}/households/{household_id}/accounts/{account_id}:
     get:
       operationId: getAccount
       summary: An Account
@@ -1738,6 +2181,7 @@ paths:
       tags:
         - Accounts
       parameters:
+        - $ref: '#/components/parameters/RealmID'
         - $ref: '#/components/parameters/HouseholdID'
         - $ref: '#/components/parameters/AccountID'
       responses:
@@ -1764,6 +2208,7 @@ paths:
       tags:
         - Accounts
       parameters:
+        - $ref: '#/components/parameters/RealmID'
         - $ref: '#/components/parameters/HouseholdID'
         - $ref: '#/components/parameters/AccountID'
       requestBody:
@@ -1787,7 +2232,7 @@ paths:
           $ref: '#/components/responses/UnprocessableEntity'
         default:
           $ref: '#/components/responses/Problem'
-  /households/{household_id}/accounts/{account_id}/opening-count:
+  /realms/{realm_id}/households/{household_id}/accounts/{account_id}/opening-count:
     post:
       operationId: recountOpening
       summary: Correct a cash Account's Opening count
@@ -1805,6 +2250,7 @@ paths:
       tags:
         - Accounts
       parameters:
+        - $ref: '#/components/parameters/RealmID'
         - $ref: '#/components/parameters/HouseholdID'
         - $ref: '#/components/parameters/AccountID'
         - $ref: '#/components/parameters/IdempotencyKey'
@@ -1831,7 +2277,7 @@ paths:
           $ref: '#/components/responses/UnprocessableEntity'
         default:
           $ref: '#/components/responses/Problem'
-  /households/{household_id}/accounts/{account_id}/connections:
+  /realms/{realm_id}/households/{household_id}/accounts/{account_id}/connections:
     post:
       operationId: createConnection
       summary: Create a Connection for an Account
@@ -1850,6 +2296,7 @@ paths:
       tags:
         - Connections
       parameters:
+        - $ref: '#/components/parameters/RealmID'
         - $ref: '#/components/parameters/HouseholdID'
         - $ref: '#/components/parameters/AccountID'
         - $ref: '#/components/parameters/IdempotencyKey'
@@ -1881,6 +2328,7 @@ paths:
       tags:
         - Connections
       parameters:
+        - $ref: '#/components/parameters/RealmID'
         - $ref: '#/components/parameters/HouseholdID'
         - $ref: '#/components/parameters/AccountID'
       responses:
@@ -1896,7 +2344,7 @@ paths:
           $ref: '#/components/responses/NotFound'
         default:
           $ref: '#/components/responses/Problem'
-  /households/{household_id}/accounts/{account_id}/connections/{connection_id}:
+  /realms/{realm_id}/households/{household_id}/accounts/{account_id}/connections/{connection_id}:
     patch:
       operationId: changeConnection
       summary: Rename a Connection
@@ -1911,6 +2359,7 @@ paths:
       tags:
         - Connections
       parameters:
+        - $ref: '#/components/parameters/RealmID'
         - $ref: '#/components/parameters/HouseholdID'
         - $ref: '#/components/parameters/AccountID'
         - $ref: '#/components/parameters/ConnectionID'
@@ -1935,7 +2384,7 @@ paths:
           $ref: '#/components/responses/UnprocessableEntity'
         default:
           $ref: '#/components/responses/Problem'
-  /households/{household_id}/accounts/{account_id}/connections/{connection_id}/csv-mapping:
+  /realms/{realm_id}/households/{household_id}/accounts/{account_id}/connections/{connection_id}/csv-mapping:
     put:
       operationId: saveCsvMapping
       summary: Save a Connection's CSV mapping
@@ -1948,6 +2397,7 @@ paths:
       tags:
         - Connections
       parameters:
+        - $ref: '#/components/parameters/RealmID'
         - $ref: '#/components/parameters/HouseholdID'
         - $ref: '#/components/parameters/AccountID'
         - $ref: '#/components/parameters/ConnectionID'
@@ -1972,7 +2422,7 @@ paths:
           $ref: '#/components/responses/UnprocessableEntity'
         default:
           $ref: '#/components/responses/Problem'
-  /households/{household_id}/accounts/{account_id}/csv-mapping-tests:
+  /realms/{realm_id}/households/{household_id}/accounts/{account_id}/csv-mapping-tests:
     post:
       operationId: testCsvMapping
       summary: Test an unsaved CSV mapping on a sample file
@@ -1989,6 +2439,7 @@ paths:
       tags:
         - Connections
       parameters:
+        - $ref: '#/components/parameters/RealmID'
         - $ref: '#/components/parameters/HouseholdID'
         - $ref: '#/components/parameters/AccountID'
         - $ref: '#/components/parameters/IdempotencyKey'
@@ -2016,7 +2467,7 @@ paths:
           $ref: '#/components/responses/UnprocessableEntity'
         default:
           $ref: '#/components/responses/Problem'
-  /households/{household_id}/accounts/{account_id}/transactions:
+  /realms/{realm_id}/households/{household_id}/accounts/{account_id}/transactions:
     get:
       operationId: listAccountTransactions
       summary: An Account's Transactions
@@ -2032,6 +2483,7 @@ paths:
       tags:
         - Transactions
       parameters:
+        - $ref: '#/components/parameters/RealmID'
         - $ref: '#/components/parameters/HouseholdID'
         - $ref: '#/components/parameters/AccountID'
         - $ref: '#/components/parameters/BookingMonth'
@@ -2100,6 +2552,7 @@ paths:
       tags:
         - Transactions
       parameters:
+        - $ref: '#/components/parameters/RealmID'
         - $ref: '#/components/parameters/HouseholdID'
         - $ref: '#/components/parameters/AccountID'
         - $ref: '#/components/parameters/IdempotencyKey'
@@ -2126,7 +2579,7 @@ paths:
           $ref: '#/components/responses/TransferRefused'
         default:
           $ref: '#/components/responses/Problem'
-  /households/{household_id}/accounts/{account_id}/imported-transactions:
+  /realms/{realm_id}/households/{household_id}/accounts/{account_id}/imported-transactions:
     get:
       operationId: listImportedTransactions
       summary: An Account's Imported transactions
@@ -2142,6 +2595,7 @@ paths:
       tags:
         - Imported transactions
       parameters:
+        - $ref: '#/components/parameters/RealmID'
         - $ref: '#/components/parameters/HouseholdID'
         - $ref: '#/components/parameters/AccountID'
         - name: state
@@ -2174,7 +2628,7 @@ paths:
           $ref: '#/components/responses/NotFound'
         default:
           $ref: '#/components/responses/Problem'
-  /households/{household_id}/accounts/{account_id}/months:
+  /realms/{realm_id}/households/{household_id}/accounts/{account_id}/months:
     get:
       operationId: listAccountMonths
       summary: An Account's months
@@ -2192,6 +2646,7 @@ paths:
       tags:
         - Months
       parameters:
+        - $ref: '#/components/parameters/RealmID'
         - $ref: '#/components/parameters/HouseholdID'
         - $ref: '#/components/parameters/AccountID'
       responses:
@@ -2207,7 +2662,7 @@ paths:
           $ref: '#/components/responses/NotFound'
         default:
           $ref: '#/components/responses/Problem'
-  /households/{household_id}/accounts/{account_id}/months/{booking_month}:
+  /realms/{realm_id}/households/{household_id}/accounts/{account_id}/months/{booking_month}:
     get:
       operationId: getAccountMonth
       summary: An Account's month status
@@ -2227,6 +2682,7 @@ paths:
       tags:
         - Months
       parameters:
+        - $ref: '#/components/parameters/RealmID'
         - $ref: '#/components/parameters/HouseholdID'
         - $ref: '#/components/parameters/AccountID'
         - $ref: '#/components/parameters/BookingMonthPath'
@@ -2245,7 +2701,7 @@ paths:
           $ref: '#/components/responses/NotFound'
         default:
           $ref: '#/components/responses/Problem'
-  /households/{household_id}/accounts/{account_id}/months/{booking_month}/close:
+  /realms/{realm_id}/households/{household_id}/accounts/{account_id}/months/{booking_month}/close:
     post:
       operationId: closeAccountMonth
       summary: Close an Account's month
@@ -2287,6 +2743,7 @@ paths:
       tags:
         - Months
       parameters:
+        - $ref: '#/components/parameters/RealmID'
         - $ref: '#/components/parameters/HouseholdID'
         - $ref: '#/components/parameters/AccountID'
         - $ref: '#/components/parameters/BookingMonthPath'
@@ -2316,7 +2773,7 @@ paths:
           $ref: '#/components/responses/MonthCloseRefused'
         default:
           $ref: '#/components/responses/Problem'
-  /households/{household_id}/accounts/{account_id}/months/{booking_month}/reopen:
+  /realms/{realm_id}/households/{household_id}/accounts/{account_id}/months/{booking_month}/reopen:
     post:
       operationId: reopenAccountMonth
       summary: Reopen an Account's latest closed month
@@ -2338,6 +2795,7 @@ paths:
       tags:
         - Months
       parameters:
+        - $ref: '#/components/parameters/RealmID'
         - $ref: '#/components/parameters/HouseholdID'
         - $ref: '#/components/parameters/AccountID'
         - $ref: '#/components/parameters/BookingMonthPath'
@@ -2359,7 +2817,7 @@ paths:
           $ref: '#/components/responses/MonthReopenRefused'
         default:
           $ref: '#/components/responses/Problem'
-  /households/{household_id}/imported-transactions/{imported_transaction_id}/accept:
+  /realms/{realm_id}/households/{household_id}/imported-transactions/{imported_transaction_id}/accept:
     post:
       operationId: acceptImportedTransaction
       summary: Accept a pending Imported transaction
@@ -2437,6 +2895,7 @@ paths:
       tags:
         - Imported transactions
       parameters:
+        - $ref: '#/components/parameters/RealmID'
         - $ref: '#/components/parameters/HouseholdID'
         - $ref: '#/components/parameters/ImportedTransactionID'
         - $ref: '#/components/parameters/IdempotencyKey'
@@ -2463,7 +2922,7 @@ paths:
           $ref: '#/components/responses/TransferRefused'
         default:
           $ref: '#/components/responses/Problem'
-  /households/{household_id}/imported-transactions/{imported_transaction_id}/transfer-suggestions:
+  /realms/{realm_id}/households/{household_id}/imported-transactions/{imported_transaction_id}/transfer-suggestions:
     get:
       operationId: listTransferSuggestions
       summary: What could be the other side of an Imported transaction's Transfer
@@ -2493,6 +2952,7 @@ paths:
       tags:
         - Imported transactions
       parameters:
+        - $ref: '#/components/parameters/RealmID'
         - $ref: '#/components/parameters/HouseholdID'
         - $ref: '#/components/parameters/ImportedTransactionID'
         - name: account_id
@@ -2519,7 +2979,7 @@ paths:
           $ref: '#/components/responses/TransferRefused'
         default:
           $ref: '#/components/responses/Problem'
-  /households/{household_id}/matches:
+  /realms/{realm_id}/households/{household_id}/matches:
     post:
       operationId: matchTransferLegs
       summary: Match two Transfer legs
@@ -2551,6 +3011,7 @@ paths:
       tags:
         - Transactions
       parameters:
+        - $ref: '#/components/parameters/RealmID'
         - $ref: '#/components/parameters/HouseholdID'
         - $ref: '#/components/parameters/IdempotencyKey'
       requestBody:
@@ -2570,7 +3031,7 @@ paths:
           description: The new Match
           headers:
             Location:
-              description: The new Match, `/households/{household_id}/matches/{match_id}`
+              description: The new Match, `/realms/{realm_id}/households/{household_id}/matches/{match_id}`
               required: true
               schema:
                 type: string
@@ -2583,11 +3044,13 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
         '422':
           $ref: '#/components/responses/TransferRefused'
         default:
           $ref: '#/components/responses/Problem'
-  /households/{household_id}/matches/{match_id}:
+  /realms/{realm_id}/households/{household_id}/matches/{match_id}:
     get:
       operationId: getMatch
       summary: A Match
@@ -2598,6 +3061,7 @@ paths:
       tags:
         - Transactions
       parameters:
+        - $ref: '#/components/parameters/RealmID'
         - $ref: '#/components/parameters/HouseholdID'
         - $ref: '#/components/parameters/MatchID'
       responses:
@@ -2633,6 +3097,7 @@ paths:
       tags:
         - Transactions
       parameters:
+        - $ref: '#/components/parameters/RealmID'
         - $ref: '#/components/parameters/HouseholdID'
         - $ref: '#/components/parameters/MatchID'
         - $ref: '#/components/parameters/IdempotencyKey'
@@ -2647,7 +3112,7 @@ paths:
           $ref: '#/components/responses/MatchInseparable'
         default:
           $ref: '#/components/responses/Problem'
-  /households/{household_id}/transactions/{transaction_id}:
+  /realms/{realm_id}/households/{household_id}/transactions/{transaction_id}:
     patch:
       operationId: changeTransaction
       summary: Set a Transaction's Category
@@ -2674,6 +3139,7 @@ paths:
       tags:
         - Transactions
       parameters:
+        - $ref: '#/components/parameters/RealmID'
         - $ref: '#/components/parameters/HouseholdID'
         - $ref: '#/components/parameters/TransactionID'
       requestBody:
@@ -2699,7 +3165,7 @@ paths:
           $ref: '#/components/responses/TransferRefused'
         default:
           $ref: '#/components/responses/Problem'
-  /households/{household_id}/transactions/{transaction_id}/reverse:
+  /realms/{realm_id}/households/{household_id}/transactions/{transaction_id}/reverse:
     post:
       operationId: reverseTransaction
       summary: Reverse a Transaction
@@ -2729,6 +3195,7 @@ paths:
       tags:
         - Transactions
       parameters:
+        - $ref: '#/components/parameters/RealmID'
         - $ref: '#/components/parameters/HouseholdID'
         - $ref: '#/components/parameters/TransactionID'
         - $ref: '#/components/parameters/IdempotencyKey'
@@ -2749,7 +3216,7 @@ paths:
           $ref: '#/components/responses/UnprocessableEntity'
         default:
           $ref: '#/components/responses/Problem'
-  /households/{household_id}/imported-transactions/{imported_transaction_id}/keep:
+  /realms/{realm_id}/households/{household_id}/imported-transactions/{imported_transaction_id}/keep:
     post:
       operationId: keepImportedTransaction
       summary: Keep a Suspected duplicate
@@ -2767,6 +3234,7 @@ paths:
       tags:
         - Imported transactions
       parameters:
+        - $ref: '#/components/parameters/RealmID'
         - $ref: '#/components/parameters/HouseholdID'
         - $ref: '#/components/parameters/ImportedTransactionID'
         - $ref: '#/components/parameters/IdempotencyKey'
@@ -2785,7 +3253,7 @@ paths:
           $ref: '#/components/responses/MonthConflict'
         default:
           $ref: '#/components/responses/Problem'
-  /households/{household_id}/imported-transactions/{imported_transaction_id}/discard:
+  /realms/{realm_id}/households/{household_id}/imported-transactions/{imported_transaction_id}/discard:
     post:
       operationId: discardImportedTransaction
       summary: Discard a pending Imported transaction or a Suspected duplicate
@@ -2805,6 +3273,7 @@ paths:
       tags:
         - Imported transactions
       parameters:
+        - $ref: '#/components/parameters/RealmID'
         - $ref: '#/components/parameters/HouseholdID'
         - $ref: '#/components/parameters/ImportedTransactionID'
         - $ref: '#/components/parameters/IdempotencyKey'
@@ -2823,7 +3292,7 @@ paths:
           $ref: '#/components/responses/MonthConflict'
         default:
           $ref: '#/components/responses/Problem'
-  /households/{household_id}/connections/{connection_id}/statement-imports/previews:
+  /realms/{realm_id}/households/{household_id}/connections/{connection_id}/statement-imports/previews:
     post:
       operationId: previewStatementImport
       summary: Preview an Account's first Statement import
@@ -2866,6 +3335,7 @@ paths:
       tags:
         - Statement imports
       parameters:
+        - $ref: '#/components/parameters/RealmID'
         - $ref: '#/components/parameters/HouseholdID'
         - $ref: '#/components/parameters/ConnectionID'
         - $ref: '#/components/parameters/IdempotencyKey'
@@ -2892,7 +3362,7 @@ paths:
           $ref: '#/components/responses/StatementFileRefused'
         default:
           $ref: '#/components/responses/Problem'
-  /households/{household_id}/connections/{connection_id}/statement-imports:
+  /realms/{realm_id}/households/{household_id}/connections/{connection_id}/statement-imports:
     post:
       operationId: uploadStatementImport
       summary: Upload a statement file
@@ -2946,6 +3416,7 @@ paths:
       tags:
         - Statement imports
       parameters:
+        - $ref: '#/components/parameters/RealmID'
         - $ref: '#/components/parameters/HouseholdID'
         - $ref: '#/components/parameters/ConnectionID'
         - $ref: '#/components/parameters/IdempotencyKey'
@@ -2979,6 +3450,7 @@ paths:
       tags:
         - Statement imports
       parameters:
+        - $ref: '#/components/parameters/RealmID'
         - $ref: '#/components/parameters/HouseholdID'
         - $ref: '#/components/parameters/ConnectionID'
       responses:
@@ -2994,7 +3466,7 @@ paths:
           $ref: '#/components/responses/NotFound'
         default:
           $ref: '#/components/responses/Problem'
-  /households/{household_id}/connections/{connection_id}/statement-imports/{statement_import_id}/void:
+  /realms/{realm_id}/households/{household_id}/connections/{connection_id}/statement-imports/{statement_import_id}/void:
     post:
       operationId: voidStatementImport
       summary: Void a Statement import
@@ -3021,6 +3493,7 @@ paths:
       tags:
         - Statement imports
       parameters:
+        - $ref: '#/components/parameters/RealmID'
         - $ref: '#/components/parameters/HouseholdID'
         - $ref: '#/components/parameters/ConnectionID'
         - $ref: '#/components/parameters/StatementImportID'
@@ -3040,7 +3513,7 @@ paths:
           $ref: '#/components/responses/MonthConflict'
         default:
           $ref: '#/components/responses/Problem'
-  /households/{household_id}/notifications:
+  /realms/{realm_id}/households/{household_id}/notifications:
     get:
       operationId: listNotifications
       summary: The Household's Notifications
@@ -3055,6 +3528,7 @@ paths:
       tags:
         - Notifications
       parameters:
+        - $ref: '#/components/parameters/RealmID'
         - $ref: '#/components/parameters/HouseholdID'
       responses:
         '200':
@@ -3069,7 +3543,7 @@ paths:
           $ref: '#/components/responses/NotFound'
         default:
           $ref: '#/components/responses/Problem'
-  /households/{household_id}/notifications/{notification_id}/read:
+  /realms/{realm_id}/households/{household_id}/notifications/{notification_id}/read:
     post:
       operationId: markNotificationRead
       summary: Mark a Notification read
@@ -3080,6 +3554,7 @@ paths:
       tags:
         - Notifications
       parameters:
+        - $ref: '#/components/parameters/RealmID'
         - $ref: '#/components/parameters/HouseholdID'
         - $ref: '#/components/parameters/NotificationID'
         - $ref: '#/components/parameters/IdempotencyKey'
@@ -3111,6 +3586,14 @@ components:
         type: string
         minLength: 1
         maxLength: 255
+    RealmID:
+      name: realm_id
+      in: path
+      required: true
+      description: The Realm's ID
+      schema:
+        type: string
+        format: uuid
     HouseholdID:
       name: household_id
       in: path
@@ -3456,15 +3939,11 @@ components:
       description: The signed-in User
       required:
         - user_id
-        - is_instance_administrator
       properties:
         user_id:
           type: string
           format: uuid
           description: The User's ID (UUIDv7)
-        is_instance_administrator:
-          type: boolean
-          description: Whether the User controls who is admitted to the instance
         display_name:
           $ref: '#/components/schemas/DisplayNameOut'
     DisplayName:
@@ -3487,7 +3966,7 @@ components:
           $ref: '#/components/schemas/DisplayName'
     Registration:
       type: object
-      description: An Invitation code to redeem, and the new User's display name
+      description: An Invitation code to redeem, the new User's display name and, for a bootstrap code, the Realm's name
       required:
         - invitation_code
         - display_name
@@ -3496,19 +3975,112 @@ components:
           $ref: '#/components/schemas/InvitationCode'
         display_name:
           $ref: '#/components/schemas/DisplayName'
+        realm_name:
+          $ref: '#/components/schemas/RealmName'
     InvitationCode:
       type: string
       minLength: 1
       maxLength: 256
       description: The Invitation code, exactly as it was handed out
-    MembershipCreation:
+    RedemptionCreation:
       type: object
-      description: An Invitation code to a Household, redeemed by a User
+      description: An Invitation code redeemed by a User and, for a bootstrap code, the Realm's name
       required:
         - invitation_code
       properties:
         invitation_code:
           $ref: '#/components/schemas/InvitationCode'
+        realm_name:
+          $ref: '#/components/schemas/RealmName'
+    Redemption:
+      type: object
+      description: What redeeming an Invitation admitted the User to
+      required:
+        - realm
+      properties:
+        realm:
+          $ref: '#/components/schemas/Realm'
+        household:
+          $ref: '#/components/schemas/Household'
+    RealmName:
+      type: string
+      minLength: 1
+      maxLength: 200
+      description: The Realm's name, trimmed; not blank
+      example: The Silvas
+    Realm:
+      type: object
+      description: A Realm the caller is admitted to
+      required:
+        - id
+        - name
+        - is_operator
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: The Realm's ID
+        name:
+          type: string
+          description: The Realm's name, given by its first Operator
+          example: The Silvas
+        is_operator:
+          type: boolean
+          description: Whether the caller is an Operator of the Realm
+          example: false
+    RealmList:
+      type: object
+      description: The Realms the caller is admitted to
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          description: The Realms, in the order the caller was admitted to them
+          items:
+            $ref: '#/components/schemas/Realm'
+    RealmChange:
+      type: object
+      description: A new name for the Realm
+      required:
+        - name
+      properties:
+        name:
+          $ref: '#/components/schemas/RealmName'
+    Admission:
+      type: object
+      description: A User admitted to a Realm
+      required:
+        - user_id
+        - admitted_at
+        - is_operator
+      properties:
+        user_id:
+          type: string
+          format: uuid
+          description: The admitted User's ID
+        display_name:
+          $ref: '#/components/schemas/DisplayNameOut'
+        admitted_at:
+          type: string
+          format: date-time
+          description: When they were admitted, by redeeming an Invitation
+          example: '2026-11-23T10:00:00Z'
+        is_operator:
+          type: boolean
+          description: Whether they are an Operator of the Realm
+          example: false
+    AdmissionList:
+      type: object
+      description: A Realm's Admissions
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          description: The Admissions, oldest first
+          items:
+            $ref: '#/components/schemas/Admission'
     Member:
       type: object
       description: A member of a Household
@@ -3540,7 +4112,7 @@ components:
             $ref: '#/components/schemas/Member'
     UserRef:
       type: object
-      description: A User, with their display name, who may no longer be a member
+      description: A User, with their display name, who may no longer be a member or admitted
       required:
         - user_id
       properties:
@@ -3552,7 +4124,7 @@ components:
           $ref: '#/components/schemas/DisplayNameOut'
     IssuedInvitation:
       type: object
-      description: A new Invitation to a Household, with the code only this response carries
+      description: A new Invitation to a Realm or to a Household, with the code only this response carries
       required:
         - invitation_id
         - code
@@ -3573,7 +4145,7 @@ components:
           example: '2026-11-24T10:00:00Z'
     Invitation:
       type: object
-      description: An open Invitation to a Household, without its code
+      description: An open Invitation to a Realm or to a Household, without its code
       required:
         - invitation_id
         - issued_by
@@ -3598,7 +4170,7 @@ components:
           example: '2026-11-24T10:00:00Z'
     InvitationList:
       type: object
-      description: A Household's open Invitations
+      description: A Realm's or a Household's open Invitations
       required:
         - items
       properties:
@@ -4481,8 +5053,9 @@ components:
     Notification:
       type: object
       description: |
-        A Household-level message every member sees, with read state per
-        User. A `SUSPECTED_DUPLICATES_FOUND` one links to the Statement
+        A Household-level message every member sees, or a Realm-level one
+        every Operator sees, with read state per User. A
+        `SUSPECTED_DUPLICATES_FOUND` one links to the Statement
         import whose Suspected duplicates wait to be kept or Discarded, and
         carries `statement_import_id`, `connection_id`, `account_id` and
         `suspected_duplicates`. A `MEMBER_JOINED`, `MEMBER_LEFT` or
@@ -4490,7 +5063,15 @@ components:
         also `removed_by`. A `MISSING_PAYMENT` one is about an Overdue
         Occurrence with no suggested Match, and carries
         `scheduled_transaction_id`, `account_id`, `occurrence_date`,
-        `expected_amount` and `name`. Fields of other kinds are absent.
+        `expected_amount` and `name`. Those are Household-level.
+
+        Realm-level ones are about admission (ADR-0030). An
+        `OPERATOR_PROMOTED` one carries `member` and `promoted_by`, which is
+        absent when a recovery Invitation promoted them. An
+        `OPERATOR_DEMOTED` one carries `member` and `demoted_by`, and an
+        `ADMISSION_REVOKED` one `member` and `revoked_by`.
+
+        Fields of other kinds are absent.
       required:
         - notification_id
         - kind
@@ -4513,6 +5094,9 @@ components:
             - MEMBER_LEFT
             - MEMBER_REMOVED
             - MISSING_PAYMENT
+            - OPERATOR_PROMOTED
+            - OPERATOR_DEMOTED
+            - ADMISSION_REVOKED
           example: SUSPECTED_DUPLICATES_FOUND
         statement_import_id:
           type: string
@@ -4534,6 +5118,12 @@ components:
         member:
           $ref: '#/components/schemas/UserRef'
         removed_by:
+          $ref: '#/components/schemas/UserRef'
+        promoted_by:
+          $ref: '#/components/schemas/UserRef'
+        demoted_by:
+          $ref: '#/components/schemas/UserRef'
+        revoked_by:
           $ref: '#/components/schemas/UserRef'
         scheduled_transaction_id:
           type: string
@@ -4561,7 +5151,7 @@ components:
           example: false
     NotificationList:
       type: object
-      description: A Household's Notifications
+      description: A Household's or a Realm's Notifications
       required:
         - items
       properties:

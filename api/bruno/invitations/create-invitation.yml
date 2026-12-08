@@ -1,11 +1,15 @@
 info:
   name: Invite someone to the Household
   type: http
-  seq: 1
+  seq: 4
 http:
   method: POST
-  url: '{{baseUrl}}/households/:household_id/invitations'
+  url: '{{baseUrl}}/realms/:realm_id/households/:household_id/invitations'
   params:
+    - name: realm_id
+      value: '{{realm_id}}'
+      type: path
+      description: The Realm's ID
     - name: household_id
       value: '{{household_id}}'
       type: path
@@ -17,9 +21,10 @@ http:
   auth: inherit
 docs: |-
   Issues an Invitation to the Household (ADR-0025). Whoever redeems
-  its code becomes a member: someone unregistered with
+  its code becomes a member, and is admitted to the Realm if they
+  aren't yet (ADR-0030): someone Unregistered with
   `createRegistration`, which also makes them a User, and a User with
-  `createMembership`. The code is single-use, expires 24 hours after
+  `createRedemption`. The code is single-use, expires 24 hours after
   it is issued, and is returned only in this response, never in a
   list. A replay with the same Idempotency-Key returns the same code.
 

@@ -49,7 +49,7 @@ func (f acceptFixture) addCash(t *testing.T, name, currency, count string) strin
 		AccountID string `json:"account_id"`
 	}
 
-	f.app.Post(t, "/api/households/"+f.household+"/accounts", f.token, map[string]any{
+	f.app.Post(t, apitest.RealmPath+"/households/"+f.household+"/accounts", f.token, map[string]any{
 		"name": name, "kind": "CASH", "currency": currency, "start_date": "2026-01-01",
 		"opening_count": amount, "opening_count_confirmation": amount,
 	}).AssertJSON(t, http.StatusCreated, &a)
@@ -61,7 +61,7 @@ func (f acceptFixture) balanceOf(t *testing.T, id string) string {
 	t.Helper()
 
 	var a account
-	f.app.Get(t, "/api/households/"+f.household+"/accounts/"+id, f.token).AssertJSON(t, http.StatusOK, &a)
+	f.app.Get(t, apitest.RealmPath+"/households/"+f.household+"/accounts/"+id, f.token).AssertJSON(t, http.StatusOK, &a)
 
 	if a.Balance == nil {
 		t.Fatalf("account %s has no balance", id)
@@ -74,7 +74,7 @@ func (f acceptFixture) legsOf(t *testing.T, id, query string) []legLine {
 	t.Helper()
 
 	var p page[legLine]
-	f.app.Get(t, "/api/households/"+f.household+"/accounts/"+id+"/transactions"+query, f.token).
+	f.app.Get(t, apitest.RealmPath+"/households/"+f.household+"/accounts/"+id+"/transactions"+query, f.token).
 		AssertJSON(t, http.StatusOK, &p)
 
 	var legs []legLine
@@ -134,7 +134,7 @@ func TestAcceptingARowAsATransferToCash(t *testing.T) {
 	}
 
 	var m match
-	f.app.Get(t, "/api/households/"+f.household+"/matches/"+bank.MatchID, f.token).AssertJSON(t, http.StatusOK, &m)
+	f.app.Get(t, apitest.RealmPath+"/households/"+f.household+"/matches/"+bank.MatchID, f.token).AssertJSON(t, http.StatusOK, &m)
 
 	if m.MatchID != bank.MatchID || m.Kind != "ACCOUNT_TRANSFER" || len(m.Legs) != 2 || m.ConfirmedBy == "" ||
 		m.ConfirmedAt == "" {
@@ -220,7 +220,7 @@ func TestAcceptingAsATransferIntoAClosedCashMonthIsRefused(t *testing.T) {
 	f := newAcceptFixture(t, apitest.Start(t), "alice")
 	wallet := f.addCash(t, "Wallet", "EUR", "20.00")
 
-	f.app.Post(t, "/api/households/"+f.household+"/accounts/"+wallet+"/months/2026-01/close", f.token,
+	f.app.Post(t, apitest.RealmPath+"/households/"+f.household+"/accounts/"+wallet+"/months/2026-01/close", f.token,
 		map[string]any{
 			"statement_balance": map[string]any{"amount": json.Number("20.00"), "currency": "EUR"},
 			"counted_on":        "2026-02-01",
@@ -264,7 +264,7 @@ func TestAcceptingAsATransferBeforeTheCashStartDateIsRefused(t *testing.T) {
 		AccountID string `json:"account_id"`
 	}
 
-	f.app.Post(t, "/api/households/"+f.household+"/accounts", f.token, map[string]any{
+	f.app.Post(t, apitest.RealmPath+"/households/"+f.household+"/accounts", f.token, map[string]any{
 		"name": "Wallet", "kind": "CASH", "currency": "EUR", "start_date": "2026-01-15",
 		"opening_count": count, "opening_count_confirmation": count,
 	}).AssertJSON(t, http.StatusCreated, &wallet)

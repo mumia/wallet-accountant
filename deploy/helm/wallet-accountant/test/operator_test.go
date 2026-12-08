@@ -33,9 +33,9 @@ func overrides(t *testing.T, files []string, sets ...string) map[string]any {
 	return pod
 }
 
-func TestOperatorPodsRunBootstrapAndRebuildWithoutTheOwnerURL(t *testing.T) {
+func TestOperatorPodsRunBootstrapRealmsAndRebuildWithoutTheOwnerURL(t *testing.T) {
 	t.Parallel()
-	for _, mode := range []string{"bootstrap", "rebuild"} {
+	for _, mode := range []string{"bootstrap", "realms", "rebuild"} {
 		for _, db := range []string{"external", "managed"} {
 			t.Run(mode+"/"+db, func(t *testing.T) {
 				t.Parallel()
@@ -62,6 +62,29 @@ func TestOperatorPodsRunBootstrapAndRebuildWithoutTheOwnerURL(t *testing.T) {
 				}
 			})
 		}
+	}
+}
+
+func TestTheBootstrapPodReissuesTheCodeOfTheRealmItNames(t *testing.T) {
+	t.Parallel()
+	const realm = "019b0000-0000-7000-8000-00000000a001"
+	pod := Object(overrides(t, combination{database: "external"}.files(),
+		"operatorPod.mode=bootstrap", "operatorPod.realm="+realm))
+	if got := containers(pod)[0].List("args"); !slices.Equal(got, []any{"bootstrap", "--realm", realm}) {
+		t.Errorf("args = %v, want [bootstrap --realm %s]", got, realm)
+	}
+}
+
+// The realms pod only lists Realms: a Realm in the values doesn't reach it.
+func TestTheRealmsPodTakesNoRealm(t *testing.T) {
+	t.Parallel()
+	pod := Object(overrides(t, combination{database: "external"}.files(),
+		"operatorPod.mode=realms", "operatorPod.realm=019b0000-0000-7000-8000-00000000a001"))
+	if got := containers(pod)[0].List("args"); !slices.Equal(got, []any{"realms"}) {
+		t.Errorf("args = %v, want [realms]", got)
+	}
+	if got := pod.Str("metadata.name"); got != "wallet-accountant-realms" {
+		t.Errorf("name = %q, want wallet-accountant-realms", got)
 	}
 }
 

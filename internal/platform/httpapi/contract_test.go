@@ -2,6 +2,7 @@ package httpapi_test
 
 import (
 	"os"
+	"strings"
 	"testing"
 
 	"gopkg.in/yaml.v3"
@@ -84,5 +85,58 @@ func TestEveryPostDeclaresIdempotencyKey(t *testing.T) {
 
 	if posts == 0 {
 		t.Fatal("no POST operations found: is the contract's path right?")
+	}
+}
+
+// A Realm the caller isn't admitted to answers 404 to every operation under
+// it, so every one names the Realm in its path and documents that 404
+// (ADR-0030). Households live in a Realm, so none is outside one.
+func TestEveryRealmOperationNamesTheRealmAndDocuments404(t *testing.T) {
+	t.Parallel()
+
+	raw, err := os.ReadFile("../../../api/openapi.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	var doc struct {
+		Paths map[string]map[string]struct {
+			OperationID string `yaml:"operationId"`
+			Parameters  []struct {
+				Ref string `yaml:"$ref"`
+			} `yaml:"parameters"`
+			Responses map[string]any `yaml:"responses"`
+		} `yaml:"paths"`
+	}
+	if err := yaml.Unmarshal(raw, &doc); err != nil {
+		t.Fatal(err)
+	}
+
+	realmOps := 0
+
+	for path, ops := range doc.Paths {
+		if strings.HasPrefix(path, "/households") {
+			t.Errorf("%s is outside a Realm; Household paths are under /realms/{realm_id}", path)
+		}
+
+		if !strings.HasPrefix(path, "/realms/{realm_id}") {
+			continue
+		}
+
+		for method, op := range ops {
+			realmOps++
+
+			if len(op.Parameters) == 0 || op.Parameters[0].Ref != "#/components/parameters/RealmID" {
+				t.Errorf("%s %s (%s) doesn't take RealmID as its first parameter", method, path, op.OperationID)
+			}
+
+			if _, ok := op.Responses["404"]; !ok {
+				t.Errorf("%s %s (%s) doesn't document 404", method, path, op.OperationID)
+			}
+		}
+	}
+
+	if realmOps == 0 {
+		t.Fatal("no operations under /realms/{realm_id}: is the contract's path right?")
 	}
 }

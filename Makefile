@@ -97,8 +97,8 @@ export OTEL_EXPORTER_OTLP_PROTOCOL  ?= http/protobuf
 
 .PHONY: renovate-check
 .PHONY: local-ca local-up local-up-observability local-down local-build local-push local-deploy local-wait local-check local-headlamp-token
-.PHONY: local-bootstrap local-rebuild local-bruno-env local-prefetch images-lock-check images-lock-pin flux-version local-browser-test local-smoke stand-in-ui-vendor
-.PHONY: prod-check prod-bootstrap prod-bruno-env
+.PHONY: local-bootstrap local-realms local-rebuild local-bruno-env local-prefetch images-lock-check images-lock-pin flux-version local-browser-test local-smoke stand-in-ui-vendor
+.PHONY: prod-check prod-bootstrap prod-realms prod-bruno-env
 .PHONY: help docker-build run run-api run-worker migrate rebuild dev-bootstrap generate lint lint-go lint-api lint-chart lint-workflows chart-package chart-push print-helm build test test-integration
 
 help: ## List the targets
@@ -121,8 +121,8 @@ migrate: ## Debug mode: run the migrate run mode against the local cluster's app
 rebuild: ## Debug mode: rebuild every fold from the event store in the local cluster's apps-db
 	go run ./cmd/wallet-accountant rebuild
 
-dev-bootstrap: ## Debug mode: print a bootstrap Invitation code (local cluster's apps-db)
-	go run ./cmd/wallet-accountant bootstrap
+dev-bootstrap: ## Debug mode: create a Realm and print its bootstrap Invitation code (REALM=<id>: reissue that Realm's, or its recovery code) (local cluster's apps-db)
+	go run ./cmd/wallet-accountant bootstrap $(if $(REALM),--realm $(REALM))
 
 ## Local cluster
 
@@ -224,9 +224,12 @@ local-bruno-env:
 		mv api/bruno/.env.new api/bruno/.env && \
 		echo "api/bruno/.env: WA_OAUTH_CLIENT_ID=$$client_id"
 
-local-bootstrap: $(HELM) ## Print a bootstrap Invitation code for the first Instance administrator (local cluster; ADR-0017)
+local-bootstrap: $(HELM) ## Create a Realm and print its ID and bootstrap Invitation code (REALM=<id>: reissue that Realm's code, or its recovery code once it has an Operator) (local cluster; ADR-0030)
 	@# The code goes only to this terminal: the pod and its log are deleted.
-	@HELM=$(abspath $(HELM)) deploy/local/operator-pod.sh bootstrap
+	@HELM=$(abspath $(HELM)) REALM="$(REALM)" deploy/local/operator-pod.sh bootstrap
+
+local-realms: $(HELM) ## List every Realm's ID, name and creation time, read-only (local cluster; ADR-0030)
+	@HELM=$(abspath $(HELM)) deploy/local/operator-pod.sh realms
 
 local-rebuild: $(HELM) ## Rebuild every fold from the event store in the local cluster
 	@HELM=$(abspath $(HELM)) deploy/local/operator-pod.sh rebuild
@@ -258,9 +261,9 @@ flux-version: ## Print the Flux release ENV_REPO pins (infra/homelab's flux_vers
 images-lock-pin: ## Add the digest to every image in ENV_REPO's images.lock that has none (online)
 	$(IMAGESLOCK) pin -lock "$(ENV_REPO)/images.lock"
 
-local-browser-test: ## Run the stand-in UI's Playwright test (in Docker) against a cluster deployed with LOCAL_STAND_IN_UI=1
+local-browser-test: $(HELM) ## Run the stand-in UI's Playwright test (in Docker) against a cluster deployed with LOCAL_STAND_IN_UI=1: it creates a Realm and redeems its code
 	@# Traces and screenshots of a failed run land in bin/stand-in-ui-results.
-	RESULTS_DIR=bin/stand-in-ui-results deploy/local/browser-test.sh
+	RESULTS_DIR=bin/stand-in-ui-results HELM=$(abspath $(HELM)) deploy/local/browser-test.sh
 
 local-smoke: ## From nothing: local-up, deploy with the stand-in UI, bootstrap, redeem as a Zitadel identity, the browser test, then local-down
 	deploy/local/smoke.sh
@@ -279,11 +282,16 @@ local-headlamp-token: ## Print a token to sign in to https://headlamp.localhost:
 prod-check: $(HELM) ## Build and check the env repo's clusters/prod without a cluster, and this chart with its values (REQUIRE_ENCRYPTED=1: every Secret sealed)
 	WALLET_ACCOUNTANT_CHART=$(abspath $(CHART)) HELM=$(abspath $(HELM)) "$(ENV_REPO)/clusters/prod/check.sh"
 
-prod-bootstrap: $(HELM) ## Print a bootstrap Invitation code for production's first Instance administrator (ADR-0017), over Tailscale
+prod-bootstrap: $(HELM) ## Create a Realm in production and print its ID and bootstrap Invitation code (REALM=<id>: reissue that Realm's code, or its recovery code once it has an Operator; ADR-0030), over Tailscale
 	@test -f "$(PROD_KUBECONFIG)" || { echo "No $(PROD_KUBECONFIG): write it as the env repo's infra/README.md (step 5) says."; exit 1; }
 	@# The code goes only to this terminal: the pod and its log are deleted.
 	@KUBECONFIG="$(PROD_KUBECONFIG)" KUBE_CONTEXT=$(PROD_CONTEXT) CHART_REPO=$(CHART_REGISTRY)/wallet-accountant \
-		HELM=$(abspath $(HELM)) deploy/local/operator-pod.sh bootstrap
+		HELM=$(abspath $(HELM)) REALM="$(REALM)" deploy/local/operator-pod.sh bootstrap
+
+prod-realms: $(HELM) ## List every Realm in production with its ID, name and creation time, read-only (ADR-0030), over Tailscale
+	@test -f "$(PROD_KUBECONFIG)" || { echo "No $(PROD_KUBECONFIG): write it as the env repo's infra/README.md (step 5) says."; exit 1; }
+	@KUBECONFIG="$(PROD_KUBECONFIG)" KUBE_CONTEXT=$(PROD_CONTEXT) CHART_REPO=$(CHART_REGISTRY)/wallet-accountant \
+		HELM=$(abspath $(HELM)) deploy/local/operator-pod.sh realms
 
 prod-bruno-env: ## Write production's api-clients client ID to api/bruno/.env (WA_PROD_OAUTH_CLIENT_ID), for Bruno's environment prod
 	@test -f "$(PROD_KUBECONFIG)" || { echo "No $(PROD_KUBECONFIG): write it as the env repo's infra/README.md (step 5) says."; exit 1; }

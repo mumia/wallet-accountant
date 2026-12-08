@@ -66,7 +66,9 @@ func descriptionContains(value string) ruleConditions {
 	return ruleConditions{Description: &textCondition{Operator: "CONTAINS", Value: value}}
 }
 
-func (f acceptFixture) householdPath() string { return "/api/households/" + f.household }
+func (f acceptFixture) householdPath() string {
+	return apitest.RealmPath + "/households/" + f.household
+}
 
 func (f acceptFixture) preview(t *testing.T, query string, body map[string]any) *apitest.Response {
 	t.Helper()

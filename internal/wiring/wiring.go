@@ -6,17 +6,22 @@ package wiring
 import (
 	"context"
 	"errors"
+	"flag"
 	"fmt"
 	"io"
 	"net"
 	"net/http"
 	"os"
 	"slices"
+	"strings"
+	"text/tabwriter"
 	"time"
 
+	"github.com/google/uuid"
 	"golang.org/x/sync/errgroup"
 
 	householdshttp "github.com/mumia/wallet-accountant/internal/households/adapters/http"
+	householdsapp "github.com/mumia/wallet-accountant/internal/households/app"
 	ingestionhttp "github.com/mumia/wallet-accountant/internal/ingestion/adapters/http"
 	ledgerhttp "github.com/mumia/wallet-accountant/internal/ledger/adapters/http"
 	planninghttp "github.com/mumia/wallet-accountant/internal/planning/adapters/http"
@@ -43,10 +48,11 @@ const (
 	ModeMigrate   Mode = "migrate"
 	ModeRebuild   Mode = "rebuild"
 	ModeBootstrap Mode = "bootstrap"
+	ModeRealms    Mode = "realms"
 )
 
 // Modes lists every run mode.
-var Modes = []Mode{ModeAPI, ModeWorker, ModeAll, ModeMigrate, ModeRebuild, ModeBootstrap}
+var Modes = []Mode{ModeAPI, ModeWorker, ModeAll, ModeMigrate, ModeRebuild, ModeBootstrap, ModeRealms}
 
 var (
 	// ErrUnknownMode is returned by ParseMode for a name that is not a run mode.
@@ -76,8 +82,11 @@ type Options struct {
 	// none is pending (default 1s).
 	PollInterval time.Duration
 	// Stdout replaces os.Stdout, where the bootstrap run mode prints the
-	// Invitation code.
+	// Realm and its Invitation code, and the realms run mode the Realms.
 	Stdout io.Writer
+	// Args are the command-line arguments after the run mode. Only
+	// bootstrap takes any: --realm <id>.
+	Args []string
 	// Now replaces time.Now as the clock the API's and the worker's sweeps'
 	// transactions read, such as whether a month has ended (ADR-0024) or an
 	// Occurrence is Overdue.
@@ -89,8 +98,16 @@ type Options struct {
 	SweepInterval time.Duration
 }
 
+// ErrUnexpectedArguments is returned for arguments to a run mode that takes
+// none.
+var ErrUnexpectedArguments = errors.New("unexpected arguments")
+
 // Run runs the binary in mode until ctx is cancelled or the mode finishes.
 func Run(ctx context.Context, mode Mode, cfg config.Config, tel *telemetry.Telemetry, opts Options) error {
+	if mode != ModeBootstrap && len(opts.Args) > 0 {
+		return fmt.Errorf("%w for run mode %s: %v", ErrUnexpectedArguments, mode, opts.Args)
+	}
+
 	switch mode {
 	case ModeAPI:
 		return runAPI(ctx, cfg, tel, opts)
@@ -108,6 +125,8 @@ func Run(ctx context.Context, mode Mode, cfg config.Config, tel *telemetry.Telem
 		return runRebuild(ctx, cfg, tel)
 	case ModeBootstrap:
 		return runBootstrap(ctx, cfg, tel, opts)
+	case ModeRealms:
+		return runRealms(ctx, cfg, opts)
 	default:
 		return fmt.Errorf("%w %q", ErrUnknownMode, mode)
 	}
@@ -137,7 +156,7 @@ func runAPI(ctx context.Context, cfg config.Config, tel *telemetry.Telemetry, op
 	contexts := NewContexts(pool, now)
 
 	handler, err := httpapi.NewHandler(apiHandler{
-		Handler:             householdshttp.NewHandler(contexts.Users, contexts.Households),
+		Handler:             householdshttp.NewHandler(contexts.Users, contexts.Households, contexts.Realms),
 		NotificationHandler: householdshttp.NewNotificationHandler(contexts.Notifications),
 		InvitationHandler:   householdshttp.NewInvitationHandler(contexts.Invitations),
 		ledgerHandler:       ledgerhttp.NewHandler(contexts.Categories),
@@ -309,36 +328,131 @@ func runRebuild(ctx context.Context, cfg config.Config, tel *telemetry.Telemetry
 	return nil
 }
 
-// runBootstrap issues the bootstrap Invitation, or reissues it with a new
-// code while it is unredeemed, and prints the code with fmt. The code is
-// never logged, so it can't reach telemetry (ADR-0017).
+// runBootstrap creates a Realm and issues its bootstrap Invitation, or,
+// with --realm <id>, reissues that Realm's code with a new one while it is
+// unredeemed and, once the Realm has an Operator, issues or reissues its
+// recovery code instead. It prints the Realm's ID and the code with fmt.
+// The code is never logged, so it can't reach telemetry (ADR-0017,
+// ADR-0030).
 func runBootstrap(ctx context.Context, cfg config.Config, tel *telemetry.Telemetry, opts Options) error {
+	realm, err := bootstrapRealm(opts.Args)
+	if err != nil {
+		return err
+	}
+
 	pool, err := database.Open(ctx, cfg.DatabaseURL)
 	if err != nil {
 		return err //nolint:wrapcheck // already wrapped by database
 	}
 	defer pool.Close()
 
-	code, expiresAt, err := NewUsers(pool, time.Now).IssueBootstrapInvitation(ctx)
+	realms := NewRealms(pool, time.Now)
+
+	var issued householdsapp.BootstrapCode
+	if realm == uuid.Nil {
+		issued, err = realms.Create(ctx)
+	} else {
+		issued, err = realms.Reissue(ctx, realm)
+	}
+
 	if err != nil {
 		return fmt.Errorf("bootstrap: %w", err)
 	}
 
-	tel.Logger.InfoContext(ctx, "bootstrap Invitation issued", "expires_at", expiresAt)
-
-	out := opts.Stdout
-	if out == nil {
-		out = os.Stdout
+	kind, use := "Bootstrap", "naming the Realm, to become its first Operator. "+
+		"Keep the Realm's ID: recovering the Realm needs it."
+	if issued.Recovery {
+		kind, use = "Recovery", "to become an Operator of the Realm. Nobody is demoted, "+
+			"and every Operator is notified."
 	}
 
-	_, err = fmt.Fprintf(out, "Bootstrap Invitation code (valid until %s, single use; any earlier code no longer works):\n\n    %s\n\n"+
-		"Sign in, then redeem it with POST /registrations to become the Instance administrator.\n",
-		expiresAt.UTC().Format(time.RFC3339), code)
+	tel.Logger.InfoContext(ctx, strings.ToLower(kind)+" Invitation issued", "realm", issued.RealmID.String(),
+		"expires_at", issued.ExpiresAt)
+
+	_, err = fmt.Fprintf(stdout(opts), "realm: %s\n\n"+
+		"%s Invitation code (valid until %s, single use; any earlier code for this Realm no longer works):\n\n"+
+		"    %s\n\n"+
+		"Sign in, then redeem it with POST /registrations (or POST /redemptions, if you already use a Realm),\n%s\n",
+		issued.RealmID, kind, issued.ExpiresAt.UTC().Format(time.RFC3339), issued.Code, use)
 	if err != nil {
-		return fmt.Errorf("print bootstrap code: %w", err)
+		return fmt.Errorf("print %s code: %w", strings.ToLower(kind), err)
 	}
 
 	return nil
+}
+
+// runRealms lists every Realm with its ID, name ("(unnamed)" until its
+// bootstrap code is redeemed) and creation time, so whoever runs the
+// deployment can find the ID bootstrap --realm needs. It only reads, in
+// instance scope (ADR-0030).
+func runRealms(ctx context.Context, cfg config.Config, opts Options) error {
+	pool, err := database.Open(ctx, cfg.DatabaseURL)
+	if err != nil {
+		return err //nolint:wrapcheck // already wrapped by database
+	}
+	defer pool.Close()
+
+	list, err := NewRealms(pool, time.Now).Registry(ctx)
+	if err != nil {
+		return fmt.Errorf("realms: %w", err)
+	}
+
+	w := tabwriter.NewWriter(stdout(opts), 0, 0, 2, ' ', 0)
+	_, _ = fmt.Fprintln(w, "ID\tNAME\tCREATED")
+
+	for _, realm := range list {
+		name := realm.Name
+		if name == "" {
+			name = "(unnamed)"
+		}
+
+		_, _ = fmt.Fprintf(w, "%s\t%s\t%s\n", realm.ID, name, realm.CreatedAt.UTC().Format(time.RFC3339))
+	}
+
+	if err := w.Flush(); err != nil {
+		return fmt.Errorf("print realms: %w", err)
+	}
+
+	return nil
+}
+
+func stdout(opts Options) io.Writer {
+	if opts.Stdout == nil {
+		return os.Stdout
+	}
+
+	return opts.Stdout
+}
+
+// ErrInvalidRealmArgument is returned for bootstrap arguments other than
+// --realm with a Realm's ID.
+var ErrInvalidRealmArgument = errors.New("bootstrap takes no arguments, or --realm <id>")
+
+// bootstrapRealm parses the bootstrap run mode's arguments: none creates a
+// Realm (uuid.Nil), --realm <id> names one.
+func bootstrapRealm(args []string) (uuid.UUID, error) {
+	flags := flag.NewFlagSet(string(ModeBootstrap), flag.ContinueOnError)
+	flags.SetOutput(io.Discard)
+
+	realm := flags.String("realm", "", "the Realm whose bootstrap code to reissue")
+
+	if err := flags.Parse(args); err != nil || flags.NArg() > 0 {
+		return uuid.Nil, fmt.Errorf("%w: %v", ErrInvalidRealmArgument, args)
+	}
+
+	given := false
+	flags.Visit(func(f *flag.Flag) { given = given || f.Name == "realm" })
+
+	if !given {
+		return uuid.Nil, nil
+	}
+
+	id, err := uuid.Parse(*realm)
+	if err != nil || id == uuid.Nil {
+		return uuid.Nil, fmt.Errorf("%w: %q is not a Realm ID", ErrInvalidRealmArgument, *realm)
+	}
+
+	return id, nil
 }
 
 // apiHandler is the ogen handler: every context's HTTP adapter plus the

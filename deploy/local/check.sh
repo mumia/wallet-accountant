@@ -344,8 +344,8 @@ check "the collector takes OTLP over HTTP on localhost:$LOCAL_OTLP_PORT" sh -c '
 
 # Operator commands: the code goes only to this terminal, and no pod is left.
 # The code is found by bootstrap_code (zitadel.sh). On a busy API server,
-# `kubectl run -i` can lose the end of the pod's output; a new bootstrap
-# Invitation replaces the lost one, so try again.
+# `kubectl run -i` can lose the end of the pod's output; another Realm's
+# bootstrap Invitation replaces the lost one, so try again.
 code=
 for _ in 1 2 3; do
 	bootstrap_out=$($MAKE -s local-bootstrap 2>/dev/null) || bootstrap_out=
@@ -353,9 +353,9 @@ for _ in 1 2 3; do
 	[ -z "$code" ] || break
 done
 if [ -n "$code" ] && ! $KUBECTL -n $NS get pod wallet-accountant-bootstrap >/dev/null 2>&1; then
-	pass "make local-bootstrap prints an Invitation code and leaves no pod"
+	pass "make local-bootstrap creates a Realm, prints its Invitation code and leaves no pod"
 else
-	fail "make local-bootstrap prints an Invitation code and leaves no pod (printed '$(echo "$bootstrap_out" | head -c 200)')"
+	fail "make local-bootstrap creates a Realm, prints its Invitation code and leaves no pod (printed '$(echo "$bootstrap_out" | head -c 200)')"
 fi
 check "the code is in no log of the app's namespace" sh -c '
 	[ -n "$1" ] &&
@@ -375,15 +375,20 @@ api() { # api <base> <method> <path> [json] -> the HTTP status; the body in $api
 		-H 'Content-Type: application/json' -H "Idempotency-Key: $(uuidgen | tr 'A-Z' 'a-z')" ${4:+-d "$4"} "$1$3"
 }
 if [ -n "$token" ] && [ -n "$code" ]; then
-	redeemed=$(api "$wallet" POST /api/registrations "{\"invitation_code\":\"$code\",\"display_name\":\"Local check\"}") || redeemed=
+	# Each check creates a Realm (ADR-0030). An identity an earlier check
+	# registered redeems its code as a User instead.
+	redemption="{\"invitation_code\":\"$code\",\"display_name\":\"Local check\",\"realm_name\":\"Local check\"}"
+	redeemed=$(api "$wallet" POST /api/registrations "$redemption") || redeemed=
+	[ "$redeemed" != 409 ] || redeemed=$(api "$wallet" POST /api/redemptions "$redemption") || redeemed=
+	operator=$(jq -r '.realm.is_operator' "$api_out" 2>/dev/null) || operator=
 	me=$(api "$wallet" GET /api/me) || me=
-	if { [ "$redeemed" = 201 ] || [ "$redeemed" = 409 ]; } && [ "$me" = 200 ] && jq -e '.is_instance_administrator == true' "$api_out" >/dev/null 2>&1; then
-		pass "a Zitadel identity redeems the bootstrap code and is the Instance administrator on /api/me"
+	if [ "$redeemed" = 201 ] && [ "$operator" = true ] && [ "$me" = 200 ] && jq -e '.user_id' "$api_out" >/dev/null 2>&1; then
+		pass "a Zitadel identity redeems a new Realm's bootstrap code, naming it, and is its Operator and a User on /api/me"
 	else
-		fail "a Zitadel identity redeems the bootstrap code and is the Instance administrator on /api/me (redeem $redeemed, me $me: $(head -c 200 "$api_out"))"
+		fail "a Zitadel identity redeems a new Realm's bootstrap code, naming it, and is its Operator and a User on /api/me (redeem $redeemed, operator $operator, me $me: $(head -c 200 "$api_out"))"
 	fi
 else
-	fail "a Zitadel identity redeems the bootstrap code and is the Instance administrator on /api/me (no token or no code)"
+	fail "a Zitadel identity redeems a new Realm's bootstrap code, naming it, and is its Operator and a User on /api/me (no token or no code)"
 fi
 
 # Debug mode: `make run` on this Mac, with its defaults, against apps-db, the

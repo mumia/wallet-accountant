@@ -288,7 +288,11 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "mode": { "enum": ["", "bootstrap", "rebuild"] }
+        "mode": { "enum": ["", "bootstrap", "realms", "rebuild"] },
+        "realm": {
+          "type": "string",
+          "pattern": "^$|^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+        }
       }
     },
     "podSecurityContext": { "type": "object" },

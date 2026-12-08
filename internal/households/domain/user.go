@@ -20,11 +20,10 @@ var (
 
 // UserState is a User's fold.
 type UserState struct {
-	Registered              bool
-	Issuer                  string
-	Subject                 string
-	InvitationID            sharedkernel.ID
-	IsInstanceAdministrator bool
+	Registered   bool
+	Issuer       string
+	Subject      string
+	InvitationID sharedkernel.ID
 	// DisplayName is what other members see; empty for a User who
 	// registered before display names existed and hasn't set one.
 	DisplayName string
@@ -34,13 +33,13 @@ type (
 	// UserCommand is a command to a User.
 	UserCommand interface{ isUserCommand() }
 
-	// RegisterUser registers the OIDC identity as a User, with the role of
-	// the Invitation it redeemed and the display name it chose.
+	// RegisterUser registers the OIDC identity as a User, with the
+	// Invitation it redeemed first and the display name it chose. What the
+	// User may do comes from their Admissions, not the User (ADR-0030).
 	RegisterUser struct {
 		Issuer       string
 		Subject      string
 		InvitationID sharedkernel.ID
-		Role         Role
 		DisplayName  string
 	}
 
@@ -65,7 +64,6 @@ type (
 		Issuer       string          `json:"issuer"`
 		Subject      string          `json:"subject"`
 		InvitationID sharedkernel.ID `json:"invitationid"`
-		Role         Role            `json:"role"`
 		// DisplayName is absent on events recorded before display names
 		// existed.
 		DisplayName string `json:"displayname,omitempty"`
@@ -126,7 +124,6 @@ func evolveUser(s UserState, e decider.Envelope[UserEvent]) UserState {
 	case UserRegistered:
 		s.Registered = true
 		s.Issuer, s.Subject, s.InvitationID = ev.Issuer, ev.Subject, ev.InvitationID
-		s.IsInstanceAdministrator = ev.Role == RoleInstanceAdministrator
 		s.DisplayName = ev.DisplayName
 	case UserRenamed:
 		s.DisplayName = ev.DisplayName

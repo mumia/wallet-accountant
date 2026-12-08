@@ -4,8 +4,12 @@ info:
   seq: 1
 http:
   method: GET
-  url: '{{baseUrl}}/households/:household_id/accounts/:account_id/imported-transactions'
+  url: '{{baseUrl}}/realms/:realm_id/households/:household_id/accounts/:account_id/imported-transactions'
   params:
+    - name: realm_id
+      value: '{{realm_id}}'
+      type: path
+      description: The Realm's ID
     - name: household_id
       value: '{{household_id}}'
       type: path

@@ -4,7 +4,12 @@ info:
   seq: 1
 http:
   method: POST
-  url: '{{baseUrl}}/households'
+  url: '{{baseUrl}}/realms/:realm_id/households'
+  params:
+    - name: realm_id
+      value: '{{realm_id}}'
+      type: path
+      description: The Realm's ID
   headers:
     - name: Idempotency-Key
       value: '{{$randomUUID}}'
@@ -25,10 +30,12 @@ runtime:
           bru.setVar("household_id", res.body.household_id);
         }
 docs: |-
-  Creates a Household with a name and a Base currency. The caller
-  becomes its first member, and its Internal Categories (Opening
-  balance, Household transfer, Uncategorised) are created with it.
-  An unregistered caller gets 403 with the problem type
+  Creates a Household in the Realm with a name and a Base currency.
+  Any User admitted to the Realm may create one, and it belongs to
+  that Realm for life (ADR-0030). The caller becomes its first
+  member, and its Internal Categories (Opening balance, Household
+  transfer, Uncategorised) are created with it. An Unregistered
+  caller gets 403 with the problem type
   `/problems/registration-required`.
 
   Operation `createHousehold`.

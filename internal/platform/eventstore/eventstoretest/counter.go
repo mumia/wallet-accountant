@@ -127,6 +127,7 @@ func New(t testing.TB, ownerURL string) *Counter {
 const schema = `
 CREATE TABLE IF NOT EXISTS test_counters (
     id             uuid   PRIMARY KEY,
+    realm_id       uuid   DEFAULT NULLIF(current_setting('app.realm_id', true), '')::uuid,
     household_id   uuid,
     value          bigint NOT NULL,
     note           text   NOT NULL,
@@ -136,12 +137,14 @@ CREATE TABLE IF NOT EXISTS test_counters (
 );
 ALTER TABLE test_counters ENABLE ROW LEVEL SECURITY;
 ALTER TABLE test_counters FORCE ROW LEVEL SECURITY;
-DROP POLICY IF EXISTS household_or_instance ON test_counters;
-CREATE POLICY household_or_instance ON test_counters
-    USING ((household_id IS NULL AND NULLIF(current_setting('app.household_id', true), '') IS NULL)
-        OR household_id = NULLIF(current_setting('app.household_id', true), '')::uuid)
-    WITH CHECK ((household_id IS NULL AND NULLIF(current_setting('app.household_id', true), '') IS NULL)
-        OR household_id = NULLIF(current_setting('app.household_id', true), '')::uuid);
+DROP POLICY IF EXISTS realm_household_or_instance ON test_counters;
+CREATE POLICY realm_household_or_instance ON test_counters
+    USING ((realm_id IS NULL AND household_id IS NULL AND NULLIF(current_setting('app.realm_id', true), '') IS NULL)
+        OR (realm_id = NULLIF(current_setting('app.realm_id', true), '')::uuid
+            AND (household_id IS NULL OR household_id = NULLIF(current_setting('app.household_id', true), '')::uuid)))
+    WITH CHECK ((realm_id IS NULL AND household_id IS NULL AND NULLIF(current_setting('app.realm_id', true), '') IS NULL)
+        OR (realm_id = NULLIF(current_setting('app.realm_id', true), '')::uuid
+            AND (household_id IS NULL OR household_id = NULLIF(current_setting('app.household_id', true), '')::uuid)));
 GRANT SELECT, INSERT, UPDATE ON test_counters TO wa_app;
 `
 

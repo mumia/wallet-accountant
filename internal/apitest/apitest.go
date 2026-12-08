@@ -19,6 +19,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	sdklog "go.opentelemetry.io/otel/sdk/log"
@@ -35,6 +36,16 @@ import (
 	"github.com/mumia/wallet-accountant/internal/wiring"
 )
 
+// RealmID is the ID of the Realm Start creates in every App's database, the
+// way the bootstrap run mode does, so that test paths can name it. Its
+// bootstrap Invitation is redeemed, naming it, before the first Invitation
+// to it is seeded (SeedInvitation, Register). Other Realms come from
+// NewRealm.
+const RealmID = "019b0000-0000-7000-8000-00000000a001"
+
+// RealmPath is RealmID's path, under which its Households are.
+const RealmPath = "/api/realms/" + RealmID
+
 // App is a running application.
 type App struct {
 	baseURL string
@@ -44,8 +55,13 @@ type App struct {
 	appPool *pgxpool.Pool
 	now     func() time.Time
 	users   *householdsapp.Users
-	cfg     config.Config
-	tel     *telemetry.Telemetry
+	realms  *householdsapp.Realms
+	// bootstrapCodes holds each Realm's bootstrap code until the Realm is
+	// founded.
+	mu             sync.Mutex
+	bootstrapCodes map[uuid.UUID]string
+	cfg            config.Config
+	tel            *telemetry.Telemetry
 	// ownerURL connects as wa_owner, for the few tests that must write what
 	// the application can't, such as events from before a change.
 	ownerURL string
@@ -134,6 +150,15 @@ func Start(t testing.TB, opts ...Option) *App {
 	appPool := app.appPool
 
 	app.users = wiring.NewUsers(appPool, time.Now)
+	app.realms = wiring.NewRealms(appPool, time.Now)
+	app.bootstrapCodes = map[uuid.UUID]string{}
+
+	created, err := app.realms.CreateWithID(ctx, uuid.MustParse(RealmID))
+	if err != nil {
+		t.Fatalf("create the Realm: %v", err)
+	}
+
+	app.bootstrapCodes[created.RealmID] = created.Code
 
 	done := make(chan error, 1)
 

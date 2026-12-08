@@ -41,3 +41,18 @@ func TestIdempotencyKeysAreOnlyInInstanceScope(t *testing.T) {
 		return err
 	})
 }
+
+func TestRealmStoredResponsesAreIsolatedByRowLevelSecurity(t *testing.T) {
+	t.Parallel()
+	urls := databasetest.New(t)
+
+	databasetest.AssertRealmIsolation(t, urls, databasetest.RealmTable{
+		Name: "realm_idempotency_responses",
+		Insert: func(ctx context.Context, tx pgx.Tx, realm uuid.UUID) error {
+			_, err := tx.Exec(ctx, `INSERT INTO realm_idempotency_responses (realm_id, key_id, status, body)
+				VALUES ($1, $2, 201, '{}')`, realm, uuid.NewString())
+
+			return err
+		},
+	})
+}

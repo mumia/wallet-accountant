@@ -22,10 +22,37 @@ import (
 // expiry, time.Now outside tests.
 func NewUsers(pool *pgxpool.Pool, now func() time.Time) *householdsapp.Users {
 	return householdsapp.NewUsers(eventstore.NewStore(pool, eventstore.WithClock(now)),
-		householdsapp.NewInvitationAggregate(householdspg.InvitationFolds{}),
-		householdsapp.NewUserAggregate(householdspg.UserFolds{}),
-		householdsapp.NewHouseholdAggregate(householdspg.HouseholdFolds{}),
+		householdsapp.UserAggregates{
+			Invitations:   householdsapp.NewInvitationAggregate(householdspg.InvitationFolds{}),
+			Users:         householdsapp.NewUserAggregate(householdspg.UserFolds{}),
+			Households:    householdsapp.NewHouseholdAggregate(householdspg.HouseholdFolds{}),
+			Realms:        householdsapp.NewRealmAggregate(householdspg.RealmFolds{}),
+			Admissions:    householdsapp.NewAdmissionAggregate(householdspg.AdmissionFolds{}),
+			Notifications: householdsapp.NewNotificationAggregate(householdspg.NotificationFolds{}),
+		},
 		householdspg.Lookups{},
+		householdspg.RealmLookups{},
+		now,
+	)
+}
+
+// NewRealms builds the Households Realms service, which the bootstrap run
+// mode creates Realms with and the API lists, reads and renames them, and
+// manages their Admissions and Operators with,
+// on pool, which connects as wa_app. now is the clock bootstrap codes
+// expire by.
+func NewRealms(pool *pgxpool.Pool, now func() time.Time) *householdsapp.Realms {
+	return householdsapp.NewRealms(eventstore.NewStore(pool, eventstore.WithClock(now)),
+		householdsapp.NewRealmAggregate(householdspg.RealmFolds{}),
+		householdsapp.RealmAggregates{
+			Invitations:   householdsapp.NewInvitationAggregate(householdspg.InvitationFolds{}),
+			Notifications: householdsapp.NewNotificationAggregate(householdspg.NotificationFolds{}),
+			Admissions:    householdsapp.NewAdmissionAggregate(householdspg.AdmissionFolds{}),
+			Households:    householdsapp.NewHouseholdAggregate(householdspg.HouseholdFolds{}),
+		},
+		householdspg.Lookups{},
+		householdspg.RealmLookups{},
+		householdspg.HouseholdLookups{},
 		now,
 	)
 }
@@ -33,7 +60,9 @@ func NewUsers(pool *pgxpool.Pool, now func() time.Time) *householdsapp.Users {
 // Contexts are the bounded contexts' application services, built on one
 // wa_app pool.
 type Contexts struct {
-	Users      *householdsapp.Users
+	Users *householdsapp.Users
+	// Realms lists, reads and renames the caller's Realms.
+	Realms     *householdsapp.Realms
 	Households *householdsapp.Households
 	Categories *ledgerapp.Categories
 	Accounts   *ledgerapp.Accounts
@@ -87,6 +116,7 @@ func NewContexts(pool *pgxpool.Pool, now func() time.Time) Contexts {
 	households := householdsapp.NewHouseholds(store,
 		householdsapp.NewHouseholdAggregate(householdspg.HouseholdFolds{}),
 		householdspg.Lookups{},
+		householdspg.RealmLookups{},
 		householdspg.HouseholdLookups{},
 		categories,
 	)
@@ -124,6 +154,7 @@ func NewContexts(pool *pgxpool.Pool, now func() time.Time) Contexts {
 
 	return Contexts{
 		Users:        NewUsers(pool, now),
+		Realms:       NewRealms(pool, now),
 		Households:   households,
 		Categories:   categories,
 		Accounts:     accounts,
@@ -170,9 +201,14 @@ func handlers() []forwarding.Handler {
 // rebuilds. Each bounded context adds its aggregates here.
 func rebuildTargets() []eventstore.RebuildTarget {
 	return []eventstore.RebuildTarget{
+		// The Realm first: the registry row it writes is what every other
+		// row of the Realm refers to; then the Household, which every
+		// Household row refers to.
+		householdsapp.NewRealmAggregate(householdspg.RealmFolds{}).RebuildTarget(),
+		householdsapp.NewAdmissionAggregate(householdspg.AdmissionFolds{}).RebuildTarget(),
+		householdsapp.NewHouseholdAggregate(householdspg.HouseholdFolds{}).RebuildTarget(),
 		householdsapp.NewInvitationAggregate(householdspg.InvitationFolds{}).RebuildTarget(),
 		householdsapp.NewUserAggregate(householdspg.UserFolds{}).RebuildTarget(),
-		householdsapp.NewHouseholdAggregate(householdspg.HouseholdFolds{}).RebuildTarget(),
 		ledgerapp.NewCategoryAggregate(ledgerpg.CategoryFolds{}).RebuildTarget(),
 		ledgerapp.NewAccountAggregate(ledgerpg.AccountFolds{}).RebuildTarget(),
 		ingestionapp.NewConnectionAggregate(ingestionpg.ConnectionFolds{}).RebuildTarget(),

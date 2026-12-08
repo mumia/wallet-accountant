@@ -30,6 +30,12 @@ const (
 	// InvalidUserType is for a display name the domain refuses: one of only
 	// spaces.
 	InvalidUserType = "/problems/invalid-user"
+	// RealmNameRequiredType is for redeeming a bootstrap Invitation without
+	// naming its Realm.
+	RealmNameRequiredType = "/problems/realm-name-required"
+	// InvalidRealmType is for a Realm name the domain refuses: one of only
+	// spaces.
+	InvalidRealmType = "/problems/invalid-realm"
 )
 
 // errNoIdentity means the security handler did not run; it should never happen.
@@ -39,11 +45,12 @@ var errNoIdentity = errors.New("request has no authenticated identity")
 type Handler struct {
 	users      *app.Users
 	households *app.Households
+	realms     *app.Realms
 }
 
 // NewHandler returns the Households HTTP adapter.
-func NewHandler(users *app.Users, households *app.Households) *Handler {
-	return &Handler{users: users, households: households}
+func NewHandler(users *app.Users, households *app.Households, realms *app.Realms) *Handler {
+	return &Handler{users: users, households: households, realms: realms}
 }
 
 // GetMe implements getMe.
@@ -93,27 +100,32 @@ func (h *Handler) CreateRegistration(ctx context.Context, req *oas.Registration,
 		return nil, errNoIdentity
 	}
 
-	user, err := h.users.Register(ctx, id, string(req.InvitationCode), string(req.DisplayName))
+	redeemed, err := h.users.Register(ctx, id, string(req.InvitationCode), string(req.DisplayName),
+		string(req.RealmName.Or("")))
 
 	switch {
 	case errors.Is(err, app.ErrInvalidInvitation):
 		return new(oas.CreateRegistrationUnprocessableEntity(invalidInvitation())), nil
 	case errors.Is(err, app.ErrAlreadyRegistered):
 		p := httpapi.Problem(http.StatusConflict, AlreadyRegisteredType, "Already registered",
-			"This identity is already a User.")
+			"This identity is already a User admitted to a Realm. Redeem the code with POST /redemptions.")
 
 		return new(oas.CreateRegistrationConflict(p)), nil
 	case errors.Is(err, domain.ErrDisplayNameRequired):
 		return new(oas.CreateRegistrationUnprocessableEntity(blankDisplayName())), nil
+	case errors.Is(err, app.ErrRealmNameRequired):
+		return new(oas.CreateRegistrationUnprocessableEntity(realmNameRequired())), nil
+	case errors.Is(err, app.ErrInvalidRealm):
+		return new(oas.CreateRegistrationUnprocessableEntity(blankRealmName())), nil
 	case err != nil:
 		return nil, fmt.Errorf("create registration: %w", err)
 	}
 
-	return meResponse(user), nil
+	return redemptionResponse(ctx, redeemed), nil
 }
 
 func meResponse(u app.User) *oas.Me {
-	me := &oas.Me{UserID: u.ID, IsInstanceAdministrator: u.IsInstanceAdministrator}
+	me := &oas.Me{UserID: u.ID}
 	if u.DisplayName != "" {
 		me.DisplayName = oas.NewOptDisplayNameOut(oas.DisplayNameOut(u.DisplayName))
 	}
@@ -133,6 +145,8 @@ func (h *Handler) CreateHousehold(ctx context.Context, req *oas.HouseholdCreatio
 	switch {
 	case errors.Is(err, app.ErrRegistrationRequired):
 		return new(oas.CreateHouseholdForbidden(registrationRequired())), nil
+	case errors.Is(err, app.ErrRealmNotFound):
+		return new(oas.CreateHouseholdNotFound(httpapi.NotFoundProblem())), nil
 	case errors.Is(err, domain.ErrHouseholdNameRequired):
 		p := httpapi.Problem(http.StatusUnprocessableEntity, InvalidHouseholdType, "Invalid Household",
 			"The name must not be blank.")
@@ -149,13 +163,13 @@ func (h *Handler) CreateHousehold(ctx context.Context, req *oas.HouseholdCreatio
 
 	// The response holds the new Household's data, so a replay of it is
 	// stored in that Household's scope.
-	httpapi.ResponseBelongsTo(ctx, created.ID)
+	httpapi.ResponseBelongsTo(ctx, created.RealmID, created.ID)
 
 	return householdResponse(created), nil
 }
 
 // ListHouseholds implements listHouseholds.
-func (h *Handler) ListHouseholds(ctx context.Context) (oas.ListHouseholdsRes, error) {
+func (h *Handler) ListHouseholds(ctx context.Context, _ oas.ListHouseholdsParams) (oas.ListHouseholdsRes, error) {
 	id, ok := authn.IdentityFrom(ctx)
 	if !ok {
 		return nil, errNoIdentity
@@ -166,6 +180,8 @@ func (h *Handler) ListHouseholds(ctx context.Context) (oas.ListHouseholdsRes, er
 	switch {
 	case errors.Is(err, app.ErrRegistrationRequired):
 		return new(oas.ListHouseholdsForbidden(registrationRequired())), nil
+	case errors.Is(err, app.ErrRealmNotFound):
+		return new(oas.ListHouseholdsNotFound(httpapi.NotFoundProblem())), nil
 	case err != nil:
 		return nil, fmt.Errorf("list households: %w", err)
 	}
@@ -230,6 +246,16 @@ func blankDisplayName() oas.Problem {
 func invalidInvitation() oas.Problem {
 	return httpapi.Problem(http.StatusUnprocessableEntity, InvalidInvitationType, "Invalid Invitation code",
 		"The Invitation code is unknown, expired, revoked, superseded or already used.")
+}
+
+func realmNameRequired() oas.Problem {
+	return httpapi.Problem(http.StatusUnprocessableEntity, RealmNameRequiredType, "Realm name required",
+		"This is a Realm's bootstrap Invitation: name the Realm with realm_name. The code is still unused.")
+}
+
+func blankRealmName() oas.Problem {
+	return httpapi.Problem(http.StatusUnprocessableEntity, InvalidRealmType, "Invalid Realm",
+		"The Realm's name must not be blank.")
 }
 
 func registrationRequired() oas.Problem {

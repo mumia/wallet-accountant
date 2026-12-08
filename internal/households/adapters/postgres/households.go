@@ -16,7 +16,8 @@ import (
 
 // HouseholdFolds stores Household folds with their lookup rows: one member
 // row per User in the Household's scope, and the same membership indexed by
-// User in instance scope, so a User's Households can be listed.
+// User in the Realm's scope, so a User's Households in the Realm can be
+// listed (ADR-0030).
 type HouseholdFolds struct{}
 
 var _ eventstore.FoldStore[domain.HouseholdState] = HouseholdFolds{}
@@ -66,8 +67,8 @@ func (HouseholdFolds) Load(ctx context.Context, tx *eventstore.Tx, id uuid.UUID)
 }
 
 // Save implements eventstore.FoldStore. The transaction must be set to the
-// Household; it switches to instance scope only to write the membership
-// index, and back.
+// Household; it switches to Realm scope only to write the membership index,
+// and back. The rows' realm_id is the transaction's Realm.
 func (HouseholdFolds) Save(ctx context.Context, tx *eventstore.Tx, id uuid.UUID, f eventstore.Fold[domain.HouseholdState], expected int64) error {
 	household := tx.HouseholdID()
 	if household != id {
@@ -116,7 +117,7 @@ func (HouseholdFolds) Save(ctx context.Context, tx *eventstore.Tx, id uuid.UUID,
 		return fmt.Errorf("save household members: %w", err)
 	}
 
-	return inInstanceScope(ctx, tx, func() error {
+	return inRealmScope(ctx, tx, func() error {
 		if _, err := tx.Exec(ctx, `DELETE FROM user_households WHERE household_id = $1 AND NOT user_id = ANY($2)`,
 			household, members); err != nil {
 			return fmt.Errorf("save membership index: %w", err)
@@ -131,11 +132,34 @@ func (HouseholdFolds) Save(ctx context.Context, tx *eventstore.Tx, id uuid.UUID,
 	})
 }
 
-var errWrongHousehold = errors.New("transaction is set to another household")
+var (
+	errWrongHousehold = errors.New("transaction is set to another household")
+	errWrongRealm     = errors.New("transaction is set to another realm")
+)
 
 // inInstanceScope runs fn with the transaction in instance scope, then sets
-// it back to its Household.
+// it back to its Realm and Household.
 func inInstanceScope(ctx context.Context, tx *eventstore.Tx, fn func() error) error {
+	realm, household := tx.RealmID(), tx.HouseholdID()
+
+	if err := tx.SetRealm(ctx, uuid.Nil); err != nil {
+		return err //nolint:wrapcheck // already wrapped by the runtime
+	}
+
+	if err := fn(); err != nil {
+		return err
+	}
+
+	if err := tx.SetRealm(ctx, realm); err != nil {
+		return err //nolint:wrapcheck // already wrapped by the runtime
+	}
+
+	return tx.SetHousehold(ctx, household) //nolint:wrapcheck // already wrapped by the runtime
+}
+
+// inRealmScope runs fn with the transaction in its Realm's scope, then sets
+// it back to its Household.
+func inRealmScope(ctx context.Context, tx *eventstore.Tx, fn func() error) error {
 	household := tx.HouseholdID()
 
 	if err := tx.SetHousehold(ctx, uuid.Nil); err != nil {

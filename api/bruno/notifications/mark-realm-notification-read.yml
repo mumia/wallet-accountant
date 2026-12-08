@@ -1,0 +1,28 @@
+info:
+  name: Mark a Realm Notification read
+  type: http
+  seq: 2
+http:
+  method: POST
+  url: '{{baseUrl}}/realms/:realm_id/notifications/:notification_id/read'
+  params:
+    - name: realm_id
+      value: '{{realm_id}}'
+      type: path
+      description: The Realm's ID
+    - name: notification_id
+      value: '{{notification_id}}'
+      type: path
+      description: The Notification's ID
+  headers:
+    - name: Idempotency-Key
+      value: '{{$randomUUID}}'
+      description: A key the client chooses for one request, such as a UUID.
+  auth: inherit
+docs: |-
+  Marks the Realm Notification read for the caller only; every other
+  Operator still sees it unread until they mark it read too. Marking
+  it read again changes nothing. Operators only: any other User
+  admitted to the Realm gets 403 `/problems/operator-required`.
+
+  Operation `markRealmNotificationRead`.

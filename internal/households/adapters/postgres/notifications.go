@@ -81,12 +81,19 @@ func (r *notificationRow) state() (domain.NotificationState, error) {
 // NotificationFolds stores Notification folds with their lookup rows: one
 // per User who marked the Notification read. The transaction must be set to
 // the Notification's Household.
+//
+// A transaction set to a Realm and no Household stores Realm Notifications
+// instead, in realm_notifications (ADR-0030).
 type NotificationFolds struct{}
 
 var _ eventstore.FoldStore[domain.NotificationState] = NotificationFolds{}
 
 // Load implements eventstore.FoldStore.
 func (NotificationFolds) Load(ctx context.Context, tx *eventstore.Tx, id uuid.UUID) (eventstore.Fold[domain.NotificationState], bool, error) {
+	if realmLevel(tx) {
+		return loadRealmNotification(ctx, tx, id)
+	}
+
 	var (
 		f   eventstore.Fold[domain.NotificationState]
 		row notificationRow
@@ -124,6 +131,10 @@ func (NotificationFolds) Load(ctx context.Context, tx *eventstore.Tx, id uuid.UU
 
 // Save implements eventstore.FoldStore.
 func (NotificationFolds) Save(ctx context.Context, tx *eventstore.Tx, id uuid.UUID, f eventstore.Fold[domain.NotificationState], expected int64) error {
+	if realmLevel(tx) {
+		return saveRealmNotification(ctx, tx, id, f, expected)
+	}
+
 	s := f.State
 	household := tx.HouseholdID()
 
@@ -195,12 +206,21 @@ var _ app.NotificationReader = NotificationReader{}
 // are UUIDv7, but a "missing payment" one's is name-based, so they're
 // ordered by when they were raised, then by ID.
 func (NotificationReader) NotificationsFor(ctx context.Context, tx *eventstore.Tx, user uuid.UUID) ([]app.Notification, error) {
+	if realmLevel(tx) {
+		return realmNotifications(ctx, tx, user, `ORDER BY n.raised_at DESC, n.notification_id DESC`)
+	}
+
 	return notifications(ctx, tx, user, `ORDER BY n.raised_at DESC, n.notification_id DESC`)
 }
 
 // NotificationFor implements app.NotificationReader.
 func (NotificationReader) NotificationFor(ctx context.Context, tx *eventstore.Tx, user, id uuid.UUID) (app.Notification, bool, error) {
-	list, err := notifications(ctx, tx, user, `AND n.notification_id = $3`, id)
+	read := notifications
+	if realmLevel(tx) {
+		read = realmNotifications
+	}
+
+	list, err := read(ctx, tx, user, `AND n.notification_id = $3`, id)
 	if err != nil || len(list) == 0 {
 		return app.Notification{}, false, err
 	}
@@ -259,15 +279,19 @@ func notifications(ctx context.Context, tx *eventstore.Tx, user uuid.UUID, tail 
 	return list, nil
 }
 
-// nameUsers fills in the display names of the members and removers the
-// Notifications name.
+// nameUsers fills in the display names of the Users the Notifications
+// name: members, and who removed, promoted, demoted or revoked them.
 func nameUsers(ctx context.Context, tx *eventstore.Tx, list []app.Notification) error {
+	refs := func(n *app.Notification) []*app.UserRef {
+		return []*app.UserRef{&n.Member, &n.RemovedBy, &n.PromotedBy, &n.DemotedBy, &n.RevokedBy}
+	}
+
 	var users []uuid.UUID
 
-	for _, n := range list {
-		for _, u := range []uuid.UUID{n.Member.ID, n.RemovedBy.ID} {
-			if u != uuid.Nil {
-				users = append(users, u)
+	for i := range list {
+		for _, ref := range refs(&list[i]) {
+			if ref.ID != uuid.Nil {
+				users = append(users, ref.ID)
 			}
 		}
 	}
@@ -289,8 +313,9 @@ func nameUsers(ctx context.Context, tx *eventstore.Tx, list []app.Notification) 
 	}
 
 	for i := range list {
-		list[i].Member.DisplayName = names[list[i].Member.ID]
-		list[i].RemovedBy.DisplayName = names[list[i].RemovedBy.ID]
+		for _, ref := range refs(&list[i]) {
+			ref.DisplayName = names[ref.ID]
+		}
 	}
 
 	return nil

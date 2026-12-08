@@ -37,7 +37,7 @@ func (f acceptFixture) recordLeg(t *testing.T, wallet, counterpart, date, amount
 	t.Helper()
 
 	var l legLine
-	f.app.Post(t, "/api/households/"+f.household+"/accounts/"+wallet+"/transactions", f.token, map[string]any{
+	f.app.Post(t, apitest.RealmPath+"/households/"+f.household+"/accounts/"+wallet+"/transactions", f.token, map[string]any{
 		"date": date, "amount": map[string]any{"amount": json.Number(amount), "currency": "EUR"},
 		"description": "Cash " + date, "counterpart_account_id": counterpart,
 	}).AssertJSON(t, http.StatusCreated, &l)
@@ -48,7 +48,7 @@ func (f acceptFixture) recordLeg(t *testing.T, wallet, counterpart, date, amount
 func (f acceptFixture) suggestions(t *testing.T, row, cash string) *apitest.Response {
 	t.Helper()
 
-	return f.app.Get(t, "/api/households/"+f.household+"/imported-transactions/"+f.pending[row].ImportedTransactionID+
+	return f.app.Get(t, apitest.RealmPath+"/households/"+f.household+"/imported-transactions/"+f.pending[row].ImportedTransactionID+
 		"/transfer-suggestions?account_id="+cash, f.token)
 }
 
@@ -251,7 +251,7 @@ func TestACashMonthClosesWithALegInTransit(t *testing.T) {
 		TransferLegsInTransit int    `json:"transfer_legs_in_transit"`
 	}
 
-	f.app.Post(t, "/api/households/"+f.household+"/accounts/"+wallet+"/months/2026-01/close", f.token,
+	f.app.Post(t, apitest.RealmPath+"/households/"+f.household+"/accounts/"+wallet+"/months/2026-01/close", f.token,
 		map[string]any{
 			"statement_balance": map[string]any{"amount": json.Number("120.00"), "currency": "EUR"},
 			"counted_on":        "2026-02-01",

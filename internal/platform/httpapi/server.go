@@ -27,7 +27,8 @@ const HealthPath = "/healthz"
 
 // NewHandler returns the HTTP handler of the API: the ogen server for h
 // under PathPrefix (any other path but HealthPath is a 404),
-// with bearer tokens checked by auth, every error as problem+json,
+// with bearer tokens checked by auth, every operation under a Realm scoped
+// to it, every error as problem+json,
 // Idempotency-Key honoured on every POST (keys stored through pool, which
 // connects as wa_app), and a log record, a trace and metrics for every
 // request.
@@ -46,7 +47,7 @@ func NewHandler(h oas.Handler, auth authn.Authenticator, pool *pgxpool.Pool, tel
 		return nil, fmt.Errorf("ogen server: %w", err)
 	}
 
-	idem := &idempotency{pool: pool, auth: auth, logger: tel.Logger, next: srv, abandonAfter: defaultAbandonAfter}
+	idem := &idempotency{pool: pool, auth: auth, logger: tel.Logger, next: realmScope(srv), abandonAfter: defaultAbandonAfter}
 
 	return healthz(otelhttp.NewHandler(logRequests(tel.Logger, idem), "http.server",
 		otelhttp.WithTracerProvider(tel.TracerProvider),

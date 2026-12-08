@@ -31,7 +31,7 @@ func (f acceptFixture) addMappedStatementAccount(t *testing.T, name, kind, start
 		AccountID string `json:"account_id"`
 	}
 
-	f.app.Post(t, "/api/households/"+f.household+"/accounts", f.token, map[string]string{
+	f.app.Post(t, apitest.RealmPath+"/households/"+f.household+"/accounts", f.token, map[string]string{
 		"name": name, "kind": kind, "currency": "EUR", "start_date": start,
 	}).AssertJSON(t, http.StatusCreated, &a)
 
@@ -121,7 +121,7 @@ func TestAcceptingATransferBetweenStatementAccounts(t *testing.T) {
 			}
 
 			var m match
-			f.app.Get(t, "/api/households/"+f.household+"/matches/"+bank[0].MatchID, f.token).
+			f.app.Get(t, apitest.RealmPath+"/households/"+f.household+"/matches/"+bank[0].MatchID, f.token).
 				AssertJSON(t, http.StatusOK, &m)
 
 			if len(m.Legs) != 2 {
@@ -265,7 +265,7 @@ func TestATransferWithALoanOrCryptoWalletIsRefused(t *testing.T) {
 		},
 		"a cash leg naming a loan": {
 			func() *apitest.Response {
-				return f.app.Post(t, "/api/households/"+f.household+"/accounts/"+wallet+"/transactions", f.token,
+				return f.app.Post(t, apitest.RealmPath+"/households/"+f.household+"/accounts/"+wallet+"/transactions", f.token,
 					map[string]any{
 						"date": "2026-01-10", "amount": map[string]any{"amount": json.Number("-5.00"), "currency": "EUR"},
 						"description": "To the loan", "counterpart_account_id": loan.account,
@@ -302,7 +302,7 @@ func (f acceptFixture) suggested(t *testing.T, row, query string) suggestionList
 	t.Helper()
 
 	var l suggestionList
-	f.app.Get(t, "/api/households/"+f.household+"/imported-transactions/"+f.pending[row].ImportedTransactionID+
+	f.app.Get(t, apitest.RealmPath+"/households/"+f.household+"/imported-transactions/"+f.pending[row].ImportedTransactionID+
 		"/transfer-suggestions"+query, f.token).AssertJSON(t, http.StatusOK, &l)
 
 	return l
@@ -361,10 +361,10 @@ func TestSuggestionsComeFromEveryAccountTheRowCouldBeATransferWith(t *testing.T)
 		t.Errorf("suggestions on the wallet = %+v, want only its leg", cash)
 	}
 
-	reasonAndAccount(t, f.app.Get(t, "/api/households/"+f.household+"/imported-transactions/"+
+	reasonAndAccount(t, f.app.Get(t, apitest.RealmPath+"/households/"+f.household+"/imported-transactions/"+
 		f.pending["Rent"].ImportedTransactionID+"/transfer-suggestions?account_id="+loan.account, f.token),
 		"ACCOUNT_KIND_NOT_SUPPORTED", loan.account)
-	reasonAndAccount(t, f.app.Get(t, "/api/households/"+f.household+"/imported-transactions/"+
+	reasonAndAccount(t, f.app.Get(t, apitest.RealmPath+"/households/"+f.household+"/imported-transactions/"+
 		loan.pending["Loan in"].ImportedTransactionID+"/transfer-suggestions", f.token),
 		"ACCOUNT_KIND_NOT_SUPPORTED", loan.account)
 }
@@ -427,7 +427,7 @@ func TestPairAcceptingTwoPendingRows(t *testing.T) {
 	}
 
 	var m match
-	f.app.Get(t, "/api/households/"+f.household+"/matches/"+bank[0].MatchID, f.token).
+	f.app.Get(t, apitest.RealmPath+"/households/"+f.household+"/matches/"+bank[0].MatchID, f.token).
 		AssertJSON(t, http.StatusOK, &m)
 
 	if len(m.Legs) != 2 {

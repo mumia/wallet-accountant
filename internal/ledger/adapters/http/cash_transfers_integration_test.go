@@ -28,7 +28,7 @@ func legsOn(t *testing.T, app *apitest.App, token, household, account string) []
 		Items []cashLeg `json:"items"`
 	}
 
-	app.Get(t, "/api/households/"+household+"/accounts/"+account+"/transactions", token).
+	app.Get(t, apitest.RealmPath+"/households/"+household+"/accounts/"+account+"/transactions", token).
 		AssertJSON(t, http.StatusOK, &page)
 
 	var legs []cashLeg
@@ -78,7 +78,7 @@ func TestMovingMoneyBetweenTwoCashAccounts(t *testing.T) {
 		} `json:"legs"`
 	}
 
-	app.Get(t, "/api/households/"+household+"/matches/"+sent.MatchID, token).AssertJSON(t, http.StatusOK, &m)
+	app.Get(t, apitest.RealmPath+"/households/"+household+"/matches/"+sent.MatchID, token).AssertJSON(t, http.StatusOK, &m)
 
 	legs := map[string]string{}
 	for _, l := range m.Legs {
@@ -96,7 +96,7 @@ func TestMovingMoneyBetweenTwoCashAccounts(t *testing.T) {
 	}
 
 	// Reversing the purse's leg reverses the wallet's too.
-	app.Post(t, "/api/households/"+household+"/transactions/"+received[0].TransactionID+"/reverse", token, nil).
+	app.Post(t, apitest.RealmPath+"/households/"+household+"/transactions/"+received[0].TransactionID+"/reverse", token, nil).
 		AssertJSON(t, http.StatusCreated, &transaction{})
 
 	for _, account := range []string{wallet.AccountID, purse.AccountID} {
@@ -112,7 +112,7 @@ func TestMovingMoneyBetweenTwoCashAccounts(t *testing.T) {
 		t.Errorf("balances = %s and %s, want 40.00 and 10.00 again", w, p)
 	}
 
-	app.Get(t, "/api/households/"+household+"/matches/"+sent.MatchID, token).
+	app.Get(t, apitest.RealmPath+"/households/"+household+"/matches/"+sent.MatchID, token).
 		AssertProblem(t, http.StatusNotFound, "about:blank")
 }
 
@@ -126,7 +126,7 @@ func TestMovingCashIntoAClosedMonthIsRefused(t *testing.T) {
 	wallet := addWallet(t, app, token, household, "40.00")
 	purse := addWallet(t, app, token, household, "10.00")
 
-	app.Post(t, "/api/households/"+household+"/accounts/"+purse.AccountID+"/months/2026-01/close", token,
+	app.Post(t, apitest.RealmPath+"/households/"+household+"/accounts/"+purse.AccountID+"/months/2026-01/close", token,
 		map[string]any{"statement_balance": eur("10.00"), "counted_on": "2026-02-01"}).
 		AssertJSON(t, http.StatusOK, &map[string]any{})
 
@@ -169,7 +169,7 @@ func TestMovingCashBeforeTheCounterpartsStartDateIsRefused(t *testing.T) {
 	wallet := addWallet(t, app, token, household, "40.00")
 
 	var purse account
-	app.Post(t, "/api/households/"+household+"/accounts", token, map[string]any{
+	app.Post(t, apitest.RealmPath+"/households/"+household+"/accounts", token, map[string]any{
 		"name": "Purse", "kind": "CASH", "currency": "EUR", "start_date": "2026-02-01",
 		"opening_count": eur("10.00"), "opening_count_confirmation": eur("10.00"),
 	}).AssertJSON(t, http.StatusCreated, &purse)
