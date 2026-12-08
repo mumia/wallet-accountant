@@ -34,3 +34,7 @@ Every User now has a display name, typed by them when they register and changeab
 - Any member can let a stranger into the instance and can remove any other member. Both are trust choices a future hosted service (ADR-0005) should revisit.
 - An Invitation's events are split across scopes: the bootstrap Invitation's are instance-level, and every other Invitation's are Household events.
 - Requiring a display name on registration broke the UI's `/register` form until the UI added the field.
+
+*Amended by ADR-0030:* an Invitation to a Household admits its redeemer to the Household's **Realm**, not to the instance, so admission delegated to Members stops at the Realm boundary. Operators can also issue Invitations to the Realm alone.
+
+*Amended by ADR-0031:* an Invitation can be **claimed** by creating an account from it. After that, only the claiming identity can redeem it. A claim doesn't extend the expiry, and any Member can still revoke the Invitation.
