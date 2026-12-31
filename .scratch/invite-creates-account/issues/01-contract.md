@@ -12,8 +12,9 @@
   - never the Realm's or Household's name. An invalid code gets the existing uniform invitation problem.
 - [ ] `createInvitationAccount` (`POST /invitation-accounts`, no security):
   - request: `code`, `email`, `display_name`;
-  - response: `credential_setup_url`;
-  - calling it again while the Invitation is `CLAIMED_PENDING` is the resume, and answers the same way.
+  - response: 202 with no body: the email with the setup link is on its way. The link is never returned;
+  - calling it again while the Invitation is `CLAIMED_PENDING` is the resume, and answers the same way. The description says the email goes to the address given first.
+- [ ] `invitation_code` becomes optional in `RedemptionCreation` and `Registration`. Without it, the operation redeems the Invitation the caller's identity claimed, or answers 422 `/problems/invalid-invitation` if there is none. A claimed bootstrap Invitation still needs `realm_name`
 - [ ] New problem types:
   - `login-name-taken` (409): sign in instead;
   - `invitation-claimed` (409): claimed by an account that already has a credential;
@@ -21,7 +22,7 @@
   - `identity-provider-unavailable` (503): Zitadel failed, and the claim stands for a retry.
 - [ ] The code only ever appears in request bodies, never in paths or query strings
 - [ ] `make generate`, with the generated ogen code and Bruno collection committed
-- [ ] Both operations answer 501 `/problems/not-implemented` through `pending.go` stubs that name tickets 02 and 04
+- [ ] Both new operations, and the two existing ones when `invitation_code` is missing, answer 501 `/problems/not-implemented` through `pending.go` stubs that name tickets 02 and 04
 - [ ] `make lint` and `make test-integration` pass
 - [ ] After merge: annotated tag on the merge commit, then tell the UI repo (ticket 06)
 

@@ -2,26 +2,31 @@
 
 **What to build:** the Zitadel adapter for `IdentityProvisioner`, its configuration, and the chart values that turn it on. ADR-0031, "Zitadel: a users org with MFA required" and "Configuration".
 
-**Blocked by:** 02
+**Blocked by:** 02, and the test mailbox in 05
 
 **Status:** ready-for-agent
 
-- [ ] The adapter follows ticket 03's Answer:
-  - `AddHumanUser` with our ID and `email.returnCode`;
-  - `CreateInviteCode` with `returnCode`;
+- [ ] **First, try the emailed link** on the local cluster with a test mailbox. Ticket 03 only tried `returnCode`, and the rest here comes from reading Zitadel v4.20.5's code. Check that:
+  - `sendCode` with no `urlTemplate` emails a link to the v1 invite page, on the public issuer's address;
+  - setting the password marks the email as verified and redirects to `/invite/done`;
+  - `ORG_USER_MANAGER` can delete a user in the users org (for ticket 07).
+
+  If any of these fails, stop and record it here before building
+- [ ] The adapter follows ticket 03's Answer, except that the invite code is emailed:
+  - `AddHumanUser` with our ID and `email.returnCode`, so there's no separate verification email;
+  - `CreateInviteCode` with `sendCode` and `applicationName` "Wallet Accountant". Never `returnCode`: Zitadel would mark an unproven address as verified;
   - `GET …/authentication_methods` for `HasAuthMethod`;
   - the `loginNameQuery` search for `LoginNameExists`.
 
-  On a retry, a 400 `COMMAND-7yiox1isql` for our own ID counts as success once `GET /v2/users/{id}` confirms the login name. A 409 `V3-DKcYh` is a taken login name
+  On a retry, a 400 `COMMAND-7yiox1isql` for our own ID counts as success once `GET /v2/users/{id}` confirms the user is in the users org. A 409 `V3-DKcYh` is a taken login name
 - [ ] Configuration, off unless the token and the org ID are both set:
   - `WA_IDP_PROVISIONING_TOKEN`;
   - `WA_IDP_USERS_ORG_ID`;
-  - `WA_IDP_API_URL`, defaulting to the OIDC issuer;
-  - `WA_IDP_CREDENTIAL_SETUP_URL_TEMPLATE`.
+  - `WA_IDP_API_URL`, defaulting to the OIDC issuer. It must be the public address, because Zitadel builds the emailed link from the origin it's called at.
 
   When it's off, the disabled provisioner is used.
-- [ ] Chart: an `identityProvisioning` block with `enabled`, `usersOrgId`, `tokenSecret {name, key}`, `apiUrl` and `credentialSetupUrlTemplate`, which defaults to the v1 invite URL from ticket 03. Update the schema, README and helm tests
-- [ ] Local: `deploy/local` creates the users org, its login policy with forced MFA and a default redirect to the UI's `/invite/done`, and the provisioner machine user, mirroring ticket 05. `make local-smoke` covers "create an account, set a credential, redeem"
+- [ ] Chart: an `identityProvisioning` block with `enabled`, `usersOrgId`, `tokenSecret {name, key}` and `apiUrl`. The README says Zitadel needs an active SMTP provider. Update the schema, README and helm tests
+- [ ] Local: `deploy/local` creates the users org, its login policy with forced MFA and a default redirect to the UI's `/invite/done`, and the provisioner machine user, mirroring ticket 05. `make local-smoke` covers "create an account, open the link from the test mailbox, set a password, enroll TOTP, redeem without the code"
 - [ ] The token never appears in logs or telemetry
 - [ ] `make lint`, `make test-integration` and the helm tests pass
 

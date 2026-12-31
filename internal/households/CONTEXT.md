@@ -25,7 +25,7 @@ A single-use code that expires after 24 hours and admits one person to a Realm, 
 _Avoid_: Sign-up link, registration token
 
 **Claim**:
-What creating an account from an Invitation does to it: the Invitation is reserved for the new identity, so only that identity can redeem it after signing in. A claim doesn't extend the expiry or stop a revocation (ADR-0031).
+What creating an account from an Invitation does to it: the Invitation is reserved for the new identity, so only that identity can redeem it after signing in, without needing the code again. A claim doesn't extend the expiry or stop a revocation (ADR-0031).
 _Avoid_: Reservation, acceptance
 
 **Unregistered**:

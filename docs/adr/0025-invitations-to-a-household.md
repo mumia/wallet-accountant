@@ -37,4 +37,4 @@ Every User now has a display name, typed by them when they register and changeab
 
 *Amended by ADR-0030:* an Invitation to a Household admits its redeemer to the Household's **Realm**, not to the instance, so admission delegated to Members stops at the Realm boundary. Operators can also issue Invitations to the Realm alone.
 
-*Amended by ADR-0031:* an Invitation can be **claimed** by creating an account from it. After that, only the claiming identity can redeem it. A claim doesn't extend the expiry, and any Member can still revoke the Invitation.
+*Amended by ADR-0031:* an Invitation can be **claimed** by creating an account from it. After that, only the claiming identity can redeem it, and it needs no code to do so. A claim doesn't extend the expiry, and any Member can still revoke the Invitation.
