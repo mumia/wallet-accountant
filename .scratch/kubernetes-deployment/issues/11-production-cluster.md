@@ -4,14 +4,14 @@
 
 **Blocked by:** 05, 07, 09, 10
 
-**Status:** ready-for-human (code merged; applying it is the user's — see ## Comments)
+**Status:** resolved
 
-- [ ] cert-manager with the OVH DNS-01 webhook (check its maintenance first) and a wildcard certificate for `*.shire.migmar.eu`; staging issuer first, then production
-- [ ] `.sops.yaml` with the age recipient; every prod Secret encrypted. The list of what must also be in 1Password is in the env repo's README
-- [ ] Prod values: hostnames, sizes for 16 GB, the Grafana stack on, Zitadel at `auth.shire.migmar.eu`, the app's chart and image from GHCR
-- [ ] Flux image automation: `ImageRepository` and `ImagePolicy` (semver) for the image and the chart; `ImageUpdateAutomation` commits to `main` of the env repo
-- [ ] Flux alerts to an ntfy.sh topic with an unguessable name through the generic webhook; check the message is readable, and add a transform if not
-- [ ] First run: bootstrap the Instance administrator with `make prod-bootstrap` (kubeconfig over Tailscale) and redeem it from Bruno
+- [x] cert-manager with the OVH DNS-01 webhook (check its maintenance first) and a wildcard certificate for `*.shire.migmar.eu`; staging issuer first, then production
+- [x] `.sops.yaml` with the age recipient; every prod Secret encrypted. The list of what must also be in 1Password is in the env repo's README
+- [x] Prod values: hostnames, sizes for 16 GB, the Grafana stack on, Zitadel at `auth.shire.migmar.eu`, the app's chart and image from GHCR
+- [x] Flux image automation: `ImageRepository` and `ImagePolicy` (semver) for the image and the chart; `ImageUpdateAutomation` commits to `main` of the env repo
+- [x] Flux alerts to an ntfy.sh topic with an unguessable name through the generic webhook; check the message is readable, and add a transform if not
+- [x] First run: bootstrap the Instance administrator with `make prod-bootstrap` (kubeconfig over Tailscale) and redeem it from Bruno
 
 ## Comments
 
@@ -42,3 +42,5 @@
    - that the deploy key can push the automation's commits to `main` (branch protection).
 
 **Destroy-and-recreate check (2026-12-06, user with the agent).** Done, before `make prod-bootstrap`, so no data was lost. **15 minutes** from `tofu apply` (22:33 UTC) to every Flux Kustomization and HelmRelease Ready and `https://wallet.shire.migmar.eu` returning 200 (22:48). Flux was bootstrapped by 22:38. The longest wait was the new Let's Encrypt wildcard certificate's DNS-01 challenge (about 6 minutes), and every recreate issues a new one (limit: 5 duplicate certificates a week). The DNS record followed the new Tailscale IP. `infra/README.md` step 6 as written did not work: once the old machine is off the tailnet, the refresh and then the delete of the cluster-side resources fail on `no such host`, and the destroy of `flux_bootstrap_git` pushes an "Uninstall Flux" commit to `main` (bootstrap restores the files). The procedure that worked (remove the namespace and Secret from state, plan with `-refresh=false`) is now step 6.
+
+2026-12-31, closed: production runs on `letsencrypt-prod` with its Secrets encrypted, and Flux's image automation has been releasing to it (chart 0.18.0 on 2026-12-08). The first-run steps are ticked in `../../next-steps.md`, section 6.

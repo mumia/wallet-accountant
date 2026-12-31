@@ -4,20 +4,20 @@
 
 **Blocked by:** 03
 
-**Status:** ready-for-human (code merged; applying it is the user's — see ## Comments)
+**Status:** resolved
 
-- [ ] Runbook (written first), `infra/README.md`. Every manual step is listed in order, with the exact `op`/`garage` commands:
+- [x] Runbook (written first), `infra/README.md`. Every manual step is listed in order, with the exact `op`/`garage` commands:
   - **1Password vault and service account**: create a **dedicated vault** (e.g. `homelab-infra`) that holds only the infra secrets. Create a **service account** with **read-only** access to **that vault only**; check that service accounts are available on the user's plan. OpenTofu's 1Password provider reads through it and never writes. Its token goes in the user's personal vault, not the dedicated one, and is passed as `OP_SERVICE_ACCOUNT_TOKEN` in the shell that runs `tofu`
   - **Credentials into the dedicated vault**, each by hand: the Proxmox API user and token with least privilege; the OVH API keys limited to the `migmar.eu` zone; the Tailscale API key; the SOPS age private key (plus the printed copy); the OpenTofu state encryption passphrases
   - **Bootstrap state**: after each `tofu apply` in `infra/bootstrap`, the user uploads the encrypted state file to the dedicated vault as a document (`op document edit`, with their own account, because the service account is read-only). Before every `plan`/`apply` there, they download it (`op document get`). The runbook says to never apply from a stale copy. The state file is gitignored
   - **Garage keys**: after the bootstrap apply, the user creates buckets and keys on the Garage LXC with the `garage` CLI: `tofu-state`, `cnpg-zitadel-db`, `cnpg-apps-db`, `pg-dumps`, one key per consumer with access to its bucket only. Each key ID and secret goes into the dedicated vault as its own item, and the homelab stack and the SOPS-encrypted prod Secrets are filled from there. The Garage admin token and RPC secret go in the vault too. The runbook also covers rotating a key: create the new one, update the vault and the SOPS Secret, delete the old one
-- [ ] `infra/bootstrap`: the Garage LXC on the second array's storage pool, with Garage installed and configured (one zone for now, layout applied). Buckets and keys are **not** made by OpenTofu; they come from the runbook step above. Local state uses OpenTofu state encryption, and the runbook keeps it in 1Password
-- [ ] `infra/homelab`: S3 backend on Garage with `use_lockfile`, and state encryption
-- [ ] The k3s VM through `bpg/proxmox`: Debian cloud image downloaded by the provider, 4 cores, 16 GB, disks on the chosen pool, a node-count variable; cloud-init installs k3s (Traefik with Gateway API, pinned version) and Tailscale with a key from the Tailscale provider
-- [ ] OVH provider: wildcard A record `*.shire.migmar.eu` to the VM's Tailscale IP
-- [ ] Flux provider: `flux_bootstrap_git` against `clusters/prod` with a deploy key, and the SOPS age key Secret, read from 1Password
-- [ ] Existing host settings (pools, bridges) and existing VMs are only referenced, never imported
-- [ ] Destroy-and-recreate of the VM tested once: everything comes back through Flux
+- [x] `infra/bootstrap`: the Garage LXC on the second array's storage pool, with Garage installed and configured (one zone for now, layout applied). Buckets and keys are **not** made by OpenTofu; they come from the runbook step above. Local state uses OpenTofu state encryption, and the runbook keeps it in 1Password
+- [x] `infra/homelab`: S3 backend on Garage with `use_lockfile`, and state encryption
+- [x] The k3s VM through `bpg/proxmox`: Debian cloud image downloaded by the provider, 4 cores, 16 GB, disks on the chosen pool, a node-count variable; cloud-init installs k3s (Traefik with Gateway API, pinned version) and Tailscale with a key from the Tailscale provider
+- [x] OVH provider: wildcard A record `*.shire.migmar.eu` to the VM's Tailscale IP
+- [x] Flux provider: `flux_bootstrap_git` against `clusters/prod` with a deploy key, and the SOPS age key Secret, read from 1Password
+- [x] Existing host settings (pools, bridges) and existing VMs are only referenced, never imported
+- [x] Destroy-and-recreate of the VM tested once: everything comes back through Flux
 
 ## Comments
 
@@ -32,3 +32,5 @@
 - For ticket 11: `flux_bootstrap_git` commits `clusters/prod/flux-system/` itself, with a patch that adds SOPS decryption (`sops-age`) to the `flux-system` Kustomization. Don't write that directory by hand.
 
 - 2026-11-19 (orchestrator): code merged into both repos, so ticket 11 can be written. Marked `resolved` for the code only; it returns to `ready-for-human` at the end of the PR for the apply steps in `infra/README.md`. Known flaky test to fix in the review pass: `cloud_init_is_valid_yaml_with_pinned_versions` (infra/homelab/tests/homelab.tftest.hcl:131) greps the rendered cloud-init for "npm"/"nodejs", which can appear in unmocked random keys.
+
+2026-12-31, closed: both stacks are applied and the destroy-and-recreate check passed on 2026-12-06 (15 minutes; details in ticket 11's comments). The user confirmed that the printed copy of the age key is stored.

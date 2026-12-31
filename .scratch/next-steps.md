@@ -11,20 +11,20 @@
 - **Rules and Category suggestions** (`rules-and-suggestions/`): merged in PRs #58–#64 and released as **`v0.13.0`** (2026-12-01). Learned and similar Category suggestions on pending rows, Rules (Party, description, Account, direction) with Conflicts shown, a Category source on every Accepted row (ADR-0027), and a retroactive apply with a paginated preview and undo. `pg_trgm` is created by migration, so the env repo needs nothing.
   - **The contract is additive**: `v0.13.0` can be deployed ahead of the UI.
   - **Reset local clusters with Accepted rows from before `v0.13.0`**: there's no backfill, so those rows teach no suggestions and an old Transfer leg isn't marked as one, which a Rule application could pick up (see the tag's upgrade notes).
-  - **UI:** the hand-off note is `wallet-accountant-ui/.scratch/rules-and-suggestions/issues/01-backend-hand-off.md` (`needs-triage`); its spec isn't written yet.
+  - **UI:** built in `wallet-accountant-ui` (2026-12-01); spec and tickets in its `.scratch/rules-and-suggestions/`.
   - #62 and #63 were merged into their chained bases after #61 had already reached `main`, so tickets 04 and 05 only reached `main` through #64. Next time, retarget a chained PR to `main` before merging it.
 - **Budgets** (`budgets/`, ADR-0028): merged in PRs #67–#70 and released as **`v0.14.0`** (2026-12-02). Monthly or yearly Budgets on root Income and Expense Categories, Month overrides, month and year views, and the merge when a budgeted root is moved.
   - **The contract is additive**: `v0.14.0` can be deployed ahead of the UI.
-  - **UI:** the hand-off note is `wallet-accountant-ui/.scratch/budgets/issues/01-backend-hand-off.md` (`needs-triage`), in mumia/wallet-accountant-ui#87; its spec isn't written yet.
+  - **UI:** built in `wallet-accountant-ui` (2026-12-04); spec and tickets in its `.scratch/budgets/`.
   - The spec's Further Notes also hold every decision for spec B.
 - **Scheduled transactions, Matching and Forecasts** (`scheduled-transactions/`, Planning spec B, ADR-0029): merged in PRs #71–#78 and released as **`v0.15.0`** (2026-12-04). Scheduled transactions for a Category or as a Scheduled Transfer, with a tolerance and a recurrence; Occurrences worked out when read, Matched (suggested, confirmed one by one or all at once, Unmatched) or Skipped; a Match badge on Transactions; a 12-month daily Forecast; and an hourly worker sweep that raises a missing-payment Notification.
   - **The contract is additive**: `v0.15.0` can be deployed ahead of the UI.
   - **The worker now runs an hourly sweep** (`planning.missing-payments`). On its first run it raises a Notification for every Occurrence that's already Overdue (see the tag's upgrade notes).
   - The docs (#77) and the UI hand-off (#78) were merged after the tag, so they aren't in `v0.15.0`; neither changes code.
-  - **UI:** the hand-off note is `wallet-accountant-ui/.scratch/scheduled-transactions/issues/01-backend-hand-off.md` (`needs-triage`); its spec isn't written yet.
+  - **UI:** built in `wallet-accountant-ui` (2026-12-05, UI PRs #98–#104); spec and tickets in its `.scratch/scheduled-transactions/`.
 - **Matching and Unmatching Transfer legs directly** (`standalone-match/`, ADR-0026 amended): merged in PRs #80–#84. `POST /matches` Matches two In transit legs that name each other with opposite amounts, in any month and with no date window; `DELETE /matches/{id}` removes a Match without reversing, refused (409 `match-inseparable`) for an automatic cash leg or cash ↔ cash. `MatchRemoved` records a `reason` (`reversed` or `user`).
   - **The contract is additive**: released as **`v0.16.0`** (2026-12-06, the merge of #83), which can be deployed ahead of the UI.
-  - **UI:** the hand-off note is `wallet-accountant-ui/.scratch/standalone-match/issues/01-backend-hand-off.md` (`needs-triage`); its spec isn't written yet.
+  - **UI:** built in `wallet-accountant-ui` (2026-12-08, UI PRs #108–#116); spec and tickets in its `.scratch/standalone-match/`.
 
 ### Small backend items
 
@@ -69,7 +69,7 @@ Everything left after the implementation of `kubernetes-deployment/spec.md` (PRs
 ### 5. Infrastructure (ticket 10)
 
 - [x] Apply `infra/bootstrap` (Garage), then `infra/homelab` (k3s, Tailscale, OVH DNS, Flux bootstrap), following `infra/README.md`.
-- [ ] Keep the printed copy of the age key.
+- [x] Keep the printed copy of the age key (confirmed 2026-12-31).
 
 ### 6. Production (ticket 11)
 
