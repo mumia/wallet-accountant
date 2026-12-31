@@ -137,7 +137,7 @@ jobs:
         run: |
           version=$(make -s flux-version ENV_REPO=bin/env-repo)
           echo "version=${version#v}" >> "$GITHUB_OUTPUT"
-      - uses: fluxcd/flux2/action@23dcfe98fe672acdf44ecd9c60cbac41b57f5de8 # v2.10.1
+      - uses: fluxcd/flux2/action@efb8df68d7ecc2ad693d86f8472d27f6b65236ac # v2.10.2
         with:
           version: ${{ steps.flux.outputs.version }}
       - run: make images-lock-check ENV_REPO=bin/env-repo
