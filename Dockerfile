@@ -8,7 +8,7 @@
 # this empty stage stands in and the modules are downloaded.
 FROM scratch AS vendor
 
-FROM golang:1.27.4-alpine AS build
+FROM golang:1.27.5-alpine AS build
 WORKDIR /src
 COPY go.mod go.sum ./
 RUN --mount=type=bind,from=vendor,target=/vendor \
