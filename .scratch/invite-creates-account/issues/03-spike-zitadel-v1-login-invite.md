@@ -57,3 +57,5 @@ Run on 2026-12-08 against the local k3d cluster, Zitadel v4.20.5 with the v1 log
 - **`defaultRedirectUri` belongs to the users org's login policy**, so the deploy repo sets it per environment, pointing at the UI's `/invite/done` route.
 
 ## Comments
+
+2026-12-31: the invite code is now emailed (`sendCode`) instead of returned, so the parts of the Answer about `returnCode` for the invite code and `credentialSetupUrlTemplate` no longer apply. Using an invite code marks the email as verified even when it was returned to the caller (`VerifyInviteCodeSetPassword` in Zitadel v4.20.5). Ticket 04 starts by trying the emailed link.

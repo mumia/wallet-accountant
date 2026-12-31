@@ -14,9 +14,12 @@
   - no self-registration;
   - no external IdPs.
 - [ ] A machine user with `ORG_USER_MANAGER` on that org only, and a PAT stored SOPS-encrypted as a Secret in the app's namespace, and in 1Password
-- [ ] The app's values: `identityProvisioning.enabled`, `usersOrgId`, `tokenSecret`. The default `credentialSetupUrlTemplate` already fits the v1 login
+- [ ] The app's values: `identityProvisioning.enabled`, `usersOrgId`, `tokenSecret`
 - [ ] No project grant is needed: the Wallet Accountant project has no project check (ticket 03)
 - [ ] Check that the platform project keeps `authorizationRequired`, so users in the new org can't sign in to Grafana or Headlamp
+- [ ] Zitadel's SMTP provider is active (it is in production since 2026-12-09, ADR-0004 there), and a setup email sent from the users org arrives
+- [ ] The local cluster gets a test mailbox (Mailpit): an SMTP server for Zitadel and a web page and API to read the mail. Its image goes in `images.lock`, and Zitadel's local SMTP provider points at it. ADR-0004 there says the local cluster sends no mail, so amend it
+- [ ] The alert from ticket 07, once its metric exists
 - [ ] Runbook: where the provisioner PAT lives and how to rotate it
 
 ## Comments
