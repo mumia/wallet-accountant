@@ -154,11 +154,19 @@ type Logger interface {
 	ErrorContext(ctx context.Context, msg string, args ...any)
 }
 
-// NewError handles authentication failures and unexpected handler errors.
+// NewError handles authentication failures, requests that don't decode or
+// validate (ogen sends those here, not to HandleError, since the contract has
+// a default response) and unexpected handler errors.
 // ogen would send 200 if the status were left at 0, so it is always set.
 func (e Errors) NewError(ctx context.Context, err error) *oas.ProblemStatusCode {
 	if _, ok := errors.AsType[*ogenerrors.SecurityError](err); ok {
 		return problemStatus(http.StatusUnauthorized, "A valid bearer token is required.")
+	}
+
+	if isDecodeError(err) {
+		p := e.requestProblem(ctx, err)
+
+		return &oas.ProblemStatusCode{StatusCode: int(p.Status), Response: p}
 	}
 
 	if errors.Is(err, ErrNotImplemented) {
@@ -177,9 +185,8 @@ func (e Errors) NewError(ctx context.Context, err error) *oas.ProblemStatusCode 
 	return problemStatus(http.StatusInternalServerError, "")
 }
 
-// HandleError handles errors raised before a handler runs: decoding and
-// validating parameters and bodies. The details never repeat ogen's message,
-// which names internal operations and decode paths.
+// HandleError handles errors raised before a handler runs that ogen doesn't
+// send to NewError.
 func (e Errors) HandleError(ctx context.Context, w http.ResponseWriter, _ *http.Request, err error) {
 	if _, ok := errors.AsType[*ogenerrors.SecurityError](err); ok {
 		WriteProblem(w, Problem(http.StatusUnauthorized, "", "", "A valid bearer token is required."))
@@ -187,18 +194,35 @@ func (e Errors) HandleError(ctx context.Context, w http.ResponseWriter, _ *http.
 		return
 	}
 
+	WriteProblem(w, e.requestProblem(ctx, err))
+}
+
+// requestProblem is the problem of an error raised while decoding and
+// validating parameters and bodies. The details never repeat ogen's message,
+// which names internal operations and decode paths.
+func (e Errors) requestProblem(ctx context.Context, err error) oas.Problem {
 	status := ogenerrors.ErrorCode(err)
 	if status >= http.StatusInternalServerError {
 		if e.Logger != nil {
 			e.Logger.ErrorContext(ctx, "unexpected request error", "error", err)
 		}
 
-		WriteProblem(w, Problem(status, "", "", ""))
-
-		return
+		return Problem(status, "", "", "")
 	}
 
-	WriteProblem(w, Problem(status, "", "", requestErrorDetail(err)))
+	return Problem(status, "", "", requestErrorDetail(err))
+}
+
+// isDecodeError reports whether err is ogen's error for parameters or a body
+// that don't decode or validate.
+func isDecodeError(err error) bool {
+	if _, ok := errors.AsType[*ogenerrors.DecodeParamsError](err); ok {
+		return true
+	}
+
+	_, ok := errors.AsType[*ogenerrors.DecodeRequestError](err)
+
+	return ok
 }
 
 // NotFound answers a request for an unknown route.

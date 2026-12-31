@@ -88,6 +88,16 @@ func TestRequestErrorsAreCleanProblemDetails(t *testing.T) {
 					t.Errorf("body leaks %q: %s", leak, w.Body)
 				}
 			}
+
+			// ogen sends decode errors to NewError: the answer must be the same.
+			got := httpapi.Errors{}.NewError(t.Context(), tc.err)
+			if got.StatusCode != tc.wantStatus || int(got.Response.Status) != tc.wantStatus {
+				t.Errorf("NewError status = %d (body %d), want %d", got.StatusCode, got.Response.Status, tc.wantStatus)
+			}
+
+			if detail := got.Response.Detail.Or(""); detail != tc.wantDetail {
+				t.Errorf("NewError detail = %q, want %q", detail, tc.wantDetail)
+			}
 		})
 	}
 }
