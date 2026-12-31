@@ -37,18 +37,22 @@ func newIssuer(t *testing.T) *issuer {
 	iss := &issuer{key: key}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /.well-known/openid-configuration", func(w http.ResponseWriter, _ *http.Request) {
-		_ = json.NewEncoder(w).Encode(map[string]any{
+		if err := json.NewEncoder(w).Encode(map[string]any{
 			"issuer":                                iss.url,
 			"jwks_uri":                              iss.url + "/keys",
 			"authorization_endpoint":                iss.url + "/authorize",
 			"token_endpoint":                        iss.url + "/token",
 			"id_token_signing_alg_values_supported": []string{"ES256"},
-		})
+		}); err != nil {
+			t.Errorf("encode the discovery document: %v", err)
+		}
 	})
 	mux.HandleFunc("GET /keys", func(w http.ResponseWriter, _ *http.Request) {
-		_ = json.NewEncoder(w).Encode(jose.JSONWebKeySet{Keys: []jose.JSONWebKey{
+		if err := json.NewEncoder(w).Encode(jose.JSONWebKeySet{Keys: []jose.JSONWebKey{
 			{Key: &key.PublicKey, KeyID: "k1", Algorithm: "ES256", Use: "sig"},
-		}})
+		}}); err != nil {
+			t.Errorf("encode the key set: %v", err)
+		}
 	})
 
 	srv := httptest.NewServer(mux)
