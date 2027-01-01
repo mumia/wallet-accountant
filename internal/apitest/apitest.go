@@ -26,6 +26,7 @@ import (
 	sdkmetric "go.opentelemetry.io/otel/sdk/metric"
 	"go.opentelemetry.io/otel/sdk/trace/tracetest"
 
+	"github.com/mumia/wallet-accountant/internal/households/adapters/idp/idptest"
 	householdsapp "github.com/mumia/wallet-accountant/internal/households/app"
 	"github.com/mumia/wallet-accountant/internal/platform/authn"
 	"github.com/mumia/wallet-accountant/internal/platform/authn/authntest"
@@ -45,6 +46,11 @@ const RealmID = "019b0000-0000-7000-8000-00000000a001"
 
 // RealmPath is RealmID's path, under which its Households are.
 const RealmPath = "/api/realms/" + RealmID
+
+// Issuer is the OpenID Connect issuer the application is configured with,
+// and so that of the identities it creates from Invitations. Other issuers'
+// tokens work too: the harness's Authenticator accepts any it handed out.
+const Issuer = "https://issuer.example"
 
 // App is a running application.
 type App struct {
@@ -66,6 +72,9 @@ type App struct {
 	// the application can't, such as events from before a change.
 	ownerURL string
 
+	// IdentityProvider is where the application creates accounts from
+	// Invitations, unless WithoutAccountCreation turned that off.
+	IdentityProvider *idptest.Provider
 	// Logs holds every JSON log record written to stdout.
 	Logs *Buffer
 	// OTLPLogs holds every log record sent through the OpenTelemetry bridge.
@@ -86,6 +95,12 @@ func WithClock(now func() time.Time) Option {
 	return func(o *wiring.Options) { o.Now = now }
 }
 
+// WithoutAccountCreation runs the application with no identity provisioning
+// configured.
+func WithoutAccountCreation() Option {
+	return func(o *wiring.Options) { o.IdentityProvisioner = nil }
+}
+
 // WithSweepInterval makes the worker run its sweeps, such as
 // planning.missing-payments, at start and then every interval. Without it
 // the worker runs none, and a test sweeps when it chooses
@@ -100,12 +115,13 @@ func Start(t testing.TB, opts ...Option) *App {
 
 	app := &App{
 		// Its own connections, so stopping the app can close them.
-		client:   &http.Client{Transport: http.DefaultTransport.(*http.Transport).Clone()},
-		auth:     authntest.New(),
-		Logs:     &Buffer{},
-		OTLPLogs: &LogRecorder{},
-		Spans:    tracetest.NewInMemoryExporter(),
-		Metrics:  sdkmetric.NewManualReader(),
+		client:           &http.Client{Transport: http.DefaultTransport.(*http.Transport).Clone()},
+		auth:             authntest.New(),
+		IdentityProvider: idptest.New(),
+		Logs:             &Buffer{},
+		OTLPLogs:         &LogRecorder{},
+		Spans:            tracetest.NewInMemoryExporter(),
+		Metrics:          sdkmetric.NewManualReader(),
 	}
 
 	ctx, cancel := context.WithCancel(context.WithoutCancel(t.Context()))
@@ -132,6 +148,7 @@ func Start(t testing.TB, opts ...Option) *App {
 		HTTPAddr:          ln.Addr().String(),
 		DatabaseURL:       urls.App,
 		ReaderDatabaseURL: urls.Reader,
+		OIDCIssuer:        Issuer,
 		ShutdownTimeout:   5 * time.Second,
 	}
 
@@ -163,10 +180,11 @@ func Start(t testing.TB, opts ...Option) *App {
 	done := make(chan error, 1)
 
 	runOpts := wiring.Options{
-		Authenticator: app.auth,
-		Listener:      ln,
-		PollInterval:  10 * time.Millisecond,
-		SweepInterval: -1,
+		Authenticator:       app.auth,
+		IdentityProvisioner: app.IdentityProvider,
+		Listener:            ln,
+		PollInterval:        10 * time.Millisecond,
+		SweepInterval:       -1,
 	}
 	for _, o := range opts {
 		o(&runOpts)
@@ -447,6 +465,24 @@ func (a *App) EventActors(t testing.TB, eventType string) []string {
 	}
 
 	return actors
+}
+
+// AllEvents returns every event in the event store as JSON, envelope and
+// data, so a test can check that something was never recorded.
+func (a *App) AllEvents(t testing.TB) []string {
+	t.Helper()
+
+	rows, err := a.reader.Query(t.Context(), "SELECT row_to_json(e)::text FROM event_store e")
+	if err != nil {
+		t.Fatalf("read events: %v", err)
+	}
+
+	events, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil {
+		t.Fatalf("read events: %v", err)
+	}
+
+	return events
 }
 
 // EventData returns the data of each event of the type, oldest first, so a

@@ -15,6 +15,10 @@ const (
 	InvitationReissuedType = "io.walletaccountant.households.invitation.reissued.v1"
 	InvitationRedeemedType = "io.walletaccountant.households.invitation.redeemed.v1"
 	InvitationRevokedType  = "io.walletaccountant.households.invitation.revoked.v1"
+	InvitationClaimedType  = "io.walletaccountant.households.invitation.claimed.v1"
+	// InvitationClaimReleasedType is for a claim given up because its
+	// identity could not be created (ADR-0031).
+	InvitationClaimReleasedType = "io.walletaccountant.households.invitation.claimreleased.v1"
 
 	UserStreamType     = "households.user"
 	UserRegisteredType = "io.walletaccountant.households.user.registered.v1"
@@ -111,13 +115,15 @@ func NewInvitationAggregate(folds eventstore.FoldStore[domain.InvitationState]) 
 	eventstore.Register[domain.InvitationEvent, domain.InvitationReissued](codec, InvitationReissuedType)
 	eventstore.Register[domain.InvitationEvent, domain.InvitationRedeemed](codec, InvitationRedeemedType)
 	eventstore.Register[domain.InvitationEvent, domain.InvitationRevoked](codec, InvitationRevokedType)
+	eventstore.Register[domain.InvitationEvent, domain.InvitationClaimed](codec, InvitationClaimedType)
+	eventstore.Register[domain.InvitationEvent, domain.InvitationClaimReleased](codec, InvitationClaimReleasedType)
 
 	return InvitationAggregate{
 		StreamType:        InvitationStreamType,
 		Decider:           domain.Invitation,
 		Codec:             codec,
 		Folds:             folds,
-		FoldSchemaVersion: 1,
+		FoldSchemaVersion: 2, // 2: the claim
 	}
 }
 

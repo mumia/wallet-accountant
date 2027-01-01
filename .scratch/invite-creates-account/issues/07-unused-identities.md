@@ -24,3 +24,7 @@
 - [ ] Hand-off to the deploy repo (ticket 05): a Prometheus rule that fires while the gauge is above 0, sent to ntfy about once a week instead of every 12 hours, and a runbook entry: find the user, then delete them in Zitadel or send a new Invitation
 
 ## Comments
+
+- 2027-01-01, from ticket 02: two gaps to close here.
+  - The fold keeps the claim's issuer and subject but not its time, which the 7 and 30 days need: add it, with a `FoldSchemaVersion` bump.
+  - Reissuing a bootstrap or recovery Invitation ends its claim, so the fold forgets that identity and the sweep can't find it. Keep superseded claims somewhere the sweep reads, or decide to leave those to the operator.

@@ -58,11 +58,15 @@ type Lookups interface {
 	// InvitationByCode returns the Invitation whose current code has hash,
 	// with the Realm and Household it admits to.
 	InvitationByCode(ctx context.Context, tx *eventstore.Tx, hash domain.CodeHash) (InvitationCode, bool, error)
+	// InvitationByClaim returns the Invitation the OIDC identity claimed,
+	// with the Realm and Household it admits to. It may have been redeemed,
+	// revoked or expired since.
+	InvitationByClaim(ctx context.Context, tx *eventstore.Tx, id authn.Identity) (InvitationCode, bool, error)
 	// UserByIdentity returns the User the OIDC identity registered as.
 	UserByIdentity(ctx context.Context, tx *eventstore.Tx, id authn.Identity) (User, bool, error)
 }
 
-// InvitationCode is an Invitation code's lookup row: the Invitation, the
+// InvitationCode is what an Invitation's lookup row leads to: the Invitation, the
 // Realm it admits to, and the Household, uuid.Nil for a Realm-level
 // Invitation such as the bootstrap one.
 type InvitationCode struct {
@@ -164,15 +168,14 @@ func (u *Users) Rename(ctx context.Context, id authn.Identity, displayName strin
 // back, so two concurrent redemptions of one code can't both succeed: the
 // loser retries and finds the Invitation redeemed (ADR-0017, ADR-0030). An
 // identity whose User is admitted to a Realm gets ErrAlreadyRegistered.
-// realmName names the Realm of a bootstrap Invitation; "" is none.
+// realmName names the Realm of a bootstrap Invitation; "" is none. An empty
+// code redeems the Invitation the identity claimed (ADR-0031).
 func (u *Users) Register(ctx context.Context, id authn.Identity, code, displayName, realmName string,
 ) (Redeemed, error) {
 	userID, err := uuid.NewV7()
 	if err != nil {
 		return Redeemed{}, fmt.Errorf("user id: %w", err)
 	}
-
-	hash := domain.HashCode(code)
 
 	var redeemed Redeemed
 
@@ -190,13 +193,9 @@ func (u *Users) Register(ctx context.Context, id authn.Identity, code, displayNa
 			}
 		}
 
-		found, ok, err := u.lookups.InvitationByCode(ctx, tx, hash)
+		found, hash, err := u.invitation(ctx, tx, id, code)
 		if err != nil {
-			return err //nolint:wrapcheck // the adapter's error
-		}
-
-		if !ok {
-			return ErrInvalidInvitation
+			return err
 		}
 
 		if exists {
@@ -220,7 +219,7 @@ func (u *Users) Register(ctx context.Context, id authn.Identity, code, displayNa
 			}
 		}
 
-		redeemed, err = u.redeem(ctx, tx, userID, hash, found, realmName)
+		redeemed, err = u.redeem(ctx, tx, u.redemption(id, userID, hash), found, realmName)
 
 		return err
 	})
@@ -237,10 +236,9 @@ func (u *Users) Register(ctx context.Context, id authn.Identity, code, displayNa
 // Realm and, for an Invitation to a Household, to that Household (ADR-0030).
 // An Unregistered identity gets ErrRegistrationRequired; any code that
 // can't be redeemed gets ErrInvalidInvitation. realmName names the Realm of
-// a bootstrap Invitation; "" is none.
+// a bootstrap Invitation; "" is none. An empty code redeems the Invitation
+// the identity claimed (ADR-0031).
 func (u *Users) Redeem(ctx context.Context, id authn.Identity, code, realmName string) (Redeemed, error) {
-	hash := domain.HashCode(code)
-
 	var redeemed Redeemed
 
 	err := u.store.InTx(ctx, eventstore.Scope{}, func(ctx context.Context, tx *eventstore.Tx) error {
@@ -249,18 +247,14 @@ func (u *Users) Redeem(ctx context.Context, id authn.Identity, code, realmName s
 			return err
 		}
 
-		found, ok, err := u.lookups.InvitationByCode(ctx, tx, hash)
+		found, hash, err := u.invitation(ctx, tx, id, code)
 		if err != nil {
-			return err //nolint:wrapcheck // the adapter's error
-		}
-
-		if !ok {
-			return ErrInvalidInvitation
+			return err
 		}
 
 		tx.SetActor(user.ID)
 
-		redeemed, err = u.redeem(ctx, tx, user.ID, hash, found, realmName)
+		redeemed, err = u.redeem(ctx, tx, u.redemption(id, user.ID, hash), found, realmName)
 
 		return err
 	})
@@ -271,7 +265,43 @@ func (u *Users) Redeem(ctx context.Context, id authn.Identity, code, realmName s
 	return redeemed, nil
 }
 
-// redeem redeems the code for the User, the transaction's actor, in scope
+// invitation finds the Invitation the code belongs to, and the code's hash,
+// or, for an empty code, the Invitation the identity claimed, with no hash.
+// ErrInvalidInvitation is none. The transaction must be in instance scope.
+func (u *Users) invitation(ctx context.Context, tx *eventstore.Tx, id authn.Identity, code string,
+) (InvitationCode, domain.CodeHash, error) {
+	var (
+		found InvitationCode
+		hash  domain.CodeHash
+		ok    bool
+		err   error
+	)
+
+	if code == "" {
+		found, ok, err = u.lookups.InvitationByClaim(ctx, tx, id)
+	} else {
+		hash = domain.HashCode(code)
+		found, ok, err = u.lookups.InvitationByCode(ctx, tx, hash)
+	}
+
+	if err != nil {
+		return InvitationCode{}, "", err //nolint:wrapcheck // the adapter's error
+	}
+
+	if !ok {
+		return InvitationCode{}, "", ErrInvalidInvitation
+	}
+
+	return found, hash, nil
+}
+
+// redemption is the command that redeems an Invitation for the User with
+// the identity; hash is empty for the one it claimed.
+func (u *Users) redemption(id authn.Identity, user uuid.UUID, hash domain.CodeHash) domain.RedeemInvitation {
+	return domain.RedeemInvitation{CodeHash: hash, Issuer: id.Issuer, Subject: id.Subject, UserID: user, At: u.now()}
+}
+
+// redeem redeems the Invitation for the User, the transaction's actor, in scope
 // order. The transaction must be in instance scope, with the User's
 // instance-level events recorded. In the code's Realm it checks that a
 // Realm-level code can be redeemed before recording anything, grants the
@@ -282,9 +312,11 @@ func (u *Users) Redeem(ctx context.Context, id authn.Identity, code, realmName s
 // admitted to it, and a recovery code ErrAlreadyOperator from one of the
 // Realm's Operators; the transaction's rollback leaves either unused. An Invitation to
 // a Household is then redeemed in that Household's scope (ADR-0025).
-func (u *Users) redeem(ctx context.Context, tx *eventstore.Tx, user uuid.UUID, hash domain.CodeHash, code InvitationCode,
+func (u *Users) redeem(ctx context.Context, tx *eventstore.Tx, redemption domain.RedeemInvitation, code InvitationCode,
 	realmName string,
 ) (Redeemed, error) {
+	user := redemption.UserID
+
 	if code.RealmID == uuid.Nil {
 		return Redeemed{}, ErrInvalidInvitation
 	}
@@ -307,8 +339,7 @@ func (u *Users) redeem(ctx context.Context, tx *eventstore.Tx, user uuid.UUID, h
 
 		// Only a code that can be redeemed may tell its redeemer anything
 		// else, such as that its Realm needs a name.
-		if _, err := domain.Invitation.Decide(fold.State,
-			domain.RedeemInvitation{CodeHash: hash, UserID: user, At: u.now()}); err != nil {
+		if _, err := domain.Invitation.Decide(fold.State, redemption); err != nil {
 			return Redeemed{}, asInvalidInvitation(err)
 		}
 
@@ -338,7 +369,7 @@ func (u *Users) redeem(ctx context.Context, tx *eventstore.Tx, user uuid.UUID, h
 		}
 	case domain.KindRealm:
 	case domain.KindHousehold:
-		joined, err := u.join(ctx, tx, user, hash, code)
+		joined, err := u.join(ctx, tx, redemption, code)
 		if err != nil {
 			return Redeemed{}, err
 		}
@@ -349,8 +380,7 @@ func (u *Users) redeem(ctx context.Context, tx *eventstore.Tx, user uuid.UUID, h
 	}
 
 	if kind != domain.KindHousehold {
-		if _, err := u.aggs.Invitations.Execute(ctx, tx, code.InvitationID,
-			domain.RedeemInvitation{CodeHash: hash, UserID: user, At: u.now()}); err != nil {
+		if _, err := u.aggs.Invitations.Execute(ctx, tx, code.InvitationID, redemption); err != nil {
 			return Redeemed{}, asInvalidInvitation(err)
 		}
 	}

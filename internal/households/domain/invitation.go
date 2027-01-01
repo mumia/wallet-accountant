@@ -59,6 +59,9 @@ var (
 	// already revoked. Redeeming a revoked one gets ErrWrongInvitationCode,
 	// so a revoked code can't be told from a wrong one.
 	ErrInvitationRevoked = errors.New("invitation revoked")
+	// ErrInvitationAlreadyClaimed is returned for claiming an Invitation
+	// that an identity already claimed.
+	ErrInvitationAlreadyClaimed = errors.New("invitation already claimed")
 )
 
 // CodeHash is the SHA-256 hash of an Invitation code, hex-encoded. Only the
@@ -104,6 +107,48 @@ type InvitationState struct {
 	// They are kept only for those two kinds.
 	IssuedBy sharedkernel.ID
 	IssuedAt time.Time
+
+	// ClaimedIssuer and ClaimedSubject are the OIDC identity the Invitation
+	// is claimed for (ADR-0031), or empty: only that identity can redeem it.
+	ClaimedIssuer  string
+	ClaimedSubject string
+}
+
+// Claimed reports whether the Invitation is claimed for an identity.
+func (s InvitationState) Claimed() bool { return s.ClaimedSubject != "" }
+
+// claimedBy reports whether the Invitation is claimed for this identity.
+func (s InvitationState) claimedBy(issuer, subject string) bool {
+	return s.Claimed() && s.ClaimedIssuer == issuer && s.ClaimedSubject == subject
+}
+
+// CheckCode returns why the holder of a code with this hash can't use the
+// Invitation at the given time, or nil. It doesn't judge a claim, which
+// only matters once the holder's identity is known.
+func (s InvitationState) CheckCode(hash CodeHash, at time.Time) error {
+	switch {
+	case !s.Issued:
+		return ErrInvitationNotIssued
+	case subtle.ConstantTimeCompare([]byte(s.CodeHash), []byte(hash)) != 1:
+		return ErrWrongInvitationCode
+	}
+
+	return s.checkOpen(at)
+}
+
+// checkOpen returns why nobody can redeem the issued Invitation at the
+// given time, or nil.
+func (s InvitationState) checkOpen(at time.Time) error {
+	switch {
+	case s.Revoked():
+		return ErrWrongInvitationCode
+	case s.Redeemed():
+		return ErrInvitationAlreadyRedeemed
+	case !at.Before(s.ExpiresAt):
+		return ErrInvitationExpired
+	}
+
+	return nil
 }
 
 // Redeemed reports whether the Invitation was redeemed.
@@ -147,12 +192,34 @@ type IssueRealmInvitation struct {
 	At       time.Time
 }
 
-// RedeemInvitation redeems the Invitation for a new User. At is the
-// command's timestamp, which judges expiry, so no expiry event is needed.
+// RedeemInvitation redeems the Invitation for the User with the OIDC
+// identity Issuer and Subject. At is the command's timestamp, which judges
+// expiry, so no expiry event is needed. CodeHash is empty for an identity
+// that redeems the Invitation it claimed, which needs no code (ADR-0031). A
+// claimed Invitation is refused to any other identity like a wrong code.
 type RedeemInvitation struct {
 	CodeHash CodeHash
+	Issuer   string
+	Subject  string
 	UserID   sharedkernel.ID
 	At       time.Time
+}
+
+// ClaimInvitation reserves the Invitation for the OIDC identity about to be
+// created from it (ADR-0031). It doesn't extend the expiry, which At
+// judges, or stop a revocation.
+type ClaimInvitation struct {
+	CodeHash CodeHash
+	Issuer   string
+	Subject  string
+	At       time.Time
+}
+
+// ReleaseInvitationClaim gives up the identity's claim, because it could
+// not be created. It records nothing if that identity holds no claim.
+type ReleaseInvitationClaim struct {
+	Issuer  string
+	Subject string
 }
 
 // RevokeInvitation revokes the Invitation while it is unredeemed, whichever
@@ -165,6 +232,8 @@ func (IssueHouseholdInvitation) isInvitationCommand() {}
 func (IssueRealmInvitation) isInvitationCommand()     {}
 func (RedeemInvitation) isInvitationCommand()         {}
 func (RevokeInvitation) isInvitationCommand()         {}
+func (ClaimInvitation) isInvitationCommand()          {}
+func (ReleaseInvitationClaim) isInvitationCommand()   {}
 
 type (
 	// InvitationEvent is an Invitation's event.
@@ -194,12 +263,27 @@ type (
 	// InvitationRevoked is recorded when a member revokes the Invitation.
 	// The member is the envelope's actor and the time its time.
 	InvitationRevoked struct{}
+
+	// InvitationClaimed is recorded when an account is about to be created
+	// from the Invitation: the OIDC identity it is reserved for. It has no
+	// actor, because that identity has no User yet, and never the email.
+	InvitationClaimed struct {
+		Issuer  string `json:"issuer"`
+		Subject string `json:"subject"`
+	}
+
+	// InvitationClaimReleased is recorded when the identity the Invitation
+	// was claimed for could not be created, so anyone with the code can use
+	// it again.
+	InvitationClaimReleased struct{}
 )
 
-func (InvitationIssued) isInvitationEvent()   {}
-func (InvitationReissued) isInvitationEvent() {}
-func (InvitationRedeemed) isInvitationEvent() {}
-func (InvitationRevoked) isInvitationEvent()  {}
+func (InvitationIssued) isInvitationEvent()        {}
+func (InvitationReissued) isInvitationEvent()      {}
+func (InvitationRedeemed) isInvitationEvent()      {}
+func (InvitationRevoked) isInvitationEvent()       {}
+func (InvitationClaimed) isInvitationEvent()       {}
+func (InvitationClaimReleased) isInvitationEvent() {}
 
 // Invitation is the Invitation Decider: the bootstrap Invitation of a Realm
 // in that Realm's scope (ADR-0030), and Invitations to a Household in that
@@ -237,20 +321,27 @@ func decideInvitation(s InvitationState, c InvitationCommand) ([]InvitationEvent
 
 		return []InvitationEvent{InvitationIssued{Kind: KindRealm, CodeHash: c.CodeHash, ExpiresAt: c.At.Add(CodeLifetime)}}, nil
 	case RedeemInvitation:
-		switch {
-		case !s.Issued:
-			return nil, ErrInvitationNotIssued
-		case subtle.ConstantTimeCompare([]byte(s.CodeHash), []byte(c.CodeHash)) != 1:
-			return nil, ErrWrongInvitationCode
-		case s.Revoked():
-			return nil, ErrWrongInvitationCode
-		case s.Redeemed():
-			return nil, ErrInvitationAlreadyRedeemed
-		case !c.At.Before(s.ExpiresAt):
-			return nil, ErrInvitationExpired
+		if err := checkRedeemer(s, c); err != nil {
+			return nil, err
 		}
 
 		return []InvitationEvent{InvitationRedeemed{UserID: c.UserID}}, nil
+	case ClaimInvitation:
+		if err := s.CheckCode(c.CodeHash, c.At); err != nil {
+			return nil, err
+		}
+
+		if s.Claimed() {
+			return nil, ErrInvitationAlreadyClaimed
+		}
+
+		return []InvitationEvent{InvitationClaimed{Issuer: c.Issuer, Subject: c.Subject}}, nil
+	case ReleaseInvitationClaim:
+		if s.Redeemed() || !s.claimedBy(c.Issuer, c.Subject) {
+			return nil, nil
+		}
+
+		return []InvitationEvent{InvitationClaimReleased{}}, nil
 	case RevokeInvitation:
 		switch {
 		case !s.Issued:
@@ -265,6 +356,27 @@ func decideInvitation(s InvitationState, c InvitationCommand) ([]InvitationEvent
 	default:
 		return nil, nil
 	}
+}
+
+// checkRedeemer returns why the command's identity can't redeem the
+// Invitation, or nil: it needs the code, unless it claimed the Invitation,
+// and nobody else can redeem a claimed one.
+func checkRedeemer(s InvitationState, c RedeemInvitation) error {
+	claimant := s.claimedBy(c.Issuer, c.Subject)
+
+	if c.CodeHash == "" && claimant {
+		return s.checkOpen(c.At)
+	}
+
+	if err := s.CheckCode(c.CodeHash, c.At); err != nil {
+		return err
+	}
+
+	if s.Claimed() && !claimant {
+		return ErrWrongInvitationCode
+	}
+
+	return nil
 }
 
 func evolveInvitation(s InvitationState, e decider.Envelope[InvitationEvent]) InvitationState {
@@ -282,13 +394,20 @@ func evolveInvitation(s InvitationState, e decider.Envelope[InvitationEvent]) In
 		}
 	case InvitationReissued:
 		// A reissued recovery Invitation is unredeemed again, with its new
-		// code.
+		// code. Whoever claimed the old code loses the claim with it, so a
+		// claim under a mistyped email doesn't block the Realm's only
+		// bootstrap or recovery Invitation.
 		s.CodeHash, s.ExpiresAt = ev.CodeHash, ev.ExpiresAt
 		s.RedeemedBy, s.RedeemedAt = sharedkernel.NilID, time.Time{}
+		s.ClaimedIssuer, s.ClaimedSubject = "", ""
 	case InvitationRedeemed:
 		s.RedeemedBy, s.RedeemedAt = ev.UserID, e.Time
 	case InvitationRevoked:
 		s.RevokedAt = e.Time
+	case InvitationClaimed:
+		s.ClaimedIssuer, s.ClaimedSubject = ev.Issuer, ev.Subject
+	case InvitationClaimReleased:
+		s.ClaimedIssuer, s.ClaimedSubject = "", ""
 	}
 
 	return s

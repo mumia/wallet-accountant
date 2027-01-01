@@ -35,12 +35,9 @@ func (h *Handler) CreateRedemption(ctx context.Context, req *oas.RedemptionCreat
 		return nil, errNoIdentity
 	}
 
-	code, ok := req.InvitationCode.Get()
-	if !ok {
-		return h.redeemClaimed()
-	}
-
-	redeemed, err := h.users.Redeem(ctx, id, string(code), string(req.RealmName.Or("")))
+	// Without a code, it redeems the Invitation the identity claimed: the
+	// contract refuses an empty one.
+	redeemed, err := h.users.Redeem(ctx, id, string(req.InvitationCode.Or("")), string(req.RealmName.Or("")))
 
 	switch {
 	case errors.Is(err, app.ErrRegistrationRequired):

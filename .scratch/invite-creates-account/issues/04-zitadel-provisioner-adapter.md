@@ -31,3 +31,9 @@
 - [ ] `make lint`, `make test-integration` and the helm tests pass
 
 ## Comments
+
+- 2027-01-01, from ticket 02: the adapter implements `app.IdentityProvisioner`, whose comments are the contract. To get right:
+  - On a 409 `V3-DKcYh`, check whether our own ID exists before returning `ErrLoginNameTaken`: two API processes can create the same user at once, and the loser may see the conflict on its own login name. `ErrLoginNameTaken` releases the claim.
+  - Its errors are logged, so they must never hold the email or the display name, including text copied from Zitadel's responses.
+  - Every call needs a timeout: the request waits for it.
+  - `wiring.Options.IdentityProvisioner` replaces it in tests; `runAPI` falls back to `idp.Disabled`.

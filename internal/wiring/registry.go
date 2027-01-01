@@ -36,6 +36,18 @@ func NewUsers(pool *pgxpool.Pool, now func() time.Time) *householdsapp.Users {
 	)
 }
 
+// NewInvitationAccounts builds the Households InvitationAccounts service on
+// pool, which connects as wa_app. provisioner creates identities at issuer,
+// the OpenID Connect issuer whose tokens the API accepts, and now is the
+// clock that judges Invitation expiry.
+func NewInvitationAccounts(pool *pgxpool.Pool, provisioner householdsapp.IdentityProvisioner, issuer string,
+	now func() time.Time,
+) *householdsapp.InvitationAccounts {
+	return householdsapp.NewInvitationAccounts(eventstore.NewStore(pool, eventstore.WithClock(now)),
+		householdsapp.NewInvitationAggregate(householdspg.InvitationFolds{}), householdspg.Lookups{},
+		provisioner, issuer, now)
+}
+
 // NewRealms builds the Households Realms service, which the bootstrap run
 // mode creates Realms with and the API lists, reads and renames them, and
 // manages their Admissions and Operators with,

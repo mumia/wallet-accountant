@@ -100,12 +100,9 @@ func (h *Handler) CreateRegistration(ctx context.Context, req *oas.Registration,
 		return nil, errNoIdentity
 	}
 
-	code, ok := req.InvitationCode.Get()
-	if !ok {
-		return h.registerClaimed()
-	}
-
-	redeemed, err := h.users.Register(ctx, id, string(code), string(req.DisplayName),
+	// Without a code, it redeems the Invitation the identity claimed: the
+	// contract refuses an empty one.
+	redeemed, err := h.users.Register(ctx, id, string(req.InvitationCode.Or("")), string(req.DisplayName),
 		string(req.RealmName.Or("")))
 
 	switch {

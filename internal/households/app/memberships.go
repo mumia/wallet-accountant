@@ -5,8 +5,6 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/google/uuid"
-
 	"github.com/mumia/wallet-accountant/internal/households/domain"
 	"github.com/mumia/wallet-accountant/internal/platform/eventstore"
 )
@@ -24,14 +22,14 @@ var ErrAlreadyAMember = errors.New("already a member of the household")
 // refusal never reveals a revoked, expired or redeemed code; a member with
 // a code that can be redeemed gets ErrAlreadyAMember, and the caller's
 // rollback leaves it unused.
-func (u *Users) join(ctx context.Context, tx *eventstore.Tx, user uuid.UUID, hash domain.CodeHash, code InvitationCode,
+func (u *Users) join(ctx context.Context, tx *eventstore.Tx, redemption domain.RedeemInvitation, code InvitationCode,
 ) (Household, error) {
 	if err := tx.SetHousehold(ctx, code.HouseholdID); err != nil {
 		return Household{}, err //nolint:wrapcheck // already wrapped by the runtime
 	}
 
 	added, err := u.aggs.Households.Execute(ctx, tx, code.HouseholdID,
-		domain.AddMember{UserID: user, InvitationID: code.InvitationID})
+		domain.AddMember{UserID: redemption.UserID, InvitationID: code.InvitationID})
 
 	member := errors.Is(err, domain.ErrAlreadyAMember)
 
@@ -45,8 +43,7 @@ func (u *Users) join(ctx context.Context, tx *eventstore.Tx, user uuid.UUID, has
 		return Household{}, err //nolint:wrapcheck // already wrapped by the runtime
 	}
 
-	if _, err := u.aggs.Invitations.Execute(ctx, tx, code.InvitationID,
-		domain.RedeemInvitation{CodeHash: hash, UserID: user, At: tx.Now()}); err != nil {
+	if _, err := u.aggs.Invitations.Execute(ctx, tx, code.InvitationID, redemption); err != nil {
 		return Household{}, asInvalidInvitation(err)
 	}
 

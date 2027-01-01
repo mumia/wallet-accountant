@@ -219,8 +219,10 @@ func TestTheCodeLookupRowOfAHouseholdInvitationIsOnlyInInstanceScope(t *testing.
 	urls := databasetest.New(t)
 
 	databasetest.AssertInstanceScopeOnly(t, urls, "invitation_codes", func(ctx context.Context, tx pgx.Tx) error {
-		_, err := tx.Exec(ctx, `INSERT INTO invitation_codes (code_hash, invitation_id, realm_id, household_id)
-			VALUES ($1, $2, $3, $4)`, uuid.NewString(), uuid.New(), uuid.New(), uuid.New())
+		_, err := tx.Exec(ctx, `INSERT INTO invitation_codes (code_hash, invitation_id, realm_id, household_id,
+			claimed_issuer, claimed_subject)
+			VALUES ($1, $2, $3, $4, 'https://issuer.example', $5)`, uuid.NewString(), uuid.New(), uuid.New(), uuid.New(),
+			uuid.NewString())
 
 		return err
 	})
