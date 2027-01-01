@@ -1,7 +1,7 @@
 info:
   name: Invite someone to the Realm
   type: http
-  seq: 1
+  seq: 3
 http:
   method: POST
   url: '{{baseUrl}}/realms/:realm_id/invitations'

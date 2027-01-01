@@ -4290,6 +4290,350 @@ func (s *Server) handleCreateInvitationRequest(args [2]string, argsEscaped bool,
 	}
 }
 
+// handleCreateInvitationAccountRequest handles createInvitationAccount operation.
+//
+// Claims an open Invitation of any kind for a new identity, creates that identity at the OpenID
+// Connect provider, and has the provider email the person a link to set their password (ADR-0031). It
+// needs no token. The answer is 202 with no body: the email is on its way, and the link is never
+// returned. Once the person has set a password and signed in, they redeem the Invitation with
+// `createRegistration`, without the code.
+//
+// Calling it again while the Invitation is `CLAIMED_PENDING` sends the email again and answers the
+// same way. The email goes to the address given first, whatever address this request has, unless the
+// account was never created. A new email invalidates the previous link. At most one email a minute is
+// sent for an Invitation; a call within that minute answers 202 and sends nothing.
+//
+// An unknown, expired, superseded, revoked or already used code gets 422
+// `/problems/invalid-invitation`, and a display name of only spaces 422 `/problems/invalid-user`. The
+// other refusals:
+//
+//   - 409 `/problems/login-name-taken`: the email already has an account. The Invitation isn't claimed:
+//     sign in and redeem the code instead;
+//   - 409 `/problems/invitation-claimed`: the account that claimed the Invitation already has a
+//     credential: sign in with it instead;
+//   - 409 `/problems/account-creation-unavailable`: this instance doesn't create accounts: sign in and
+//     redeem the code instead;
+//   - 503 `/problems/identity-provider-unavailable`: the provider failed. The claim stands, so the same
+//     request can be retried.
+//
+// POST /invitation-accounts
+func (s *Server) handleCreateInvitationAccountRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/invitation-accounts"
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("createInvitationAccount"),
+		semconv.HTTPRequestMethodKey.String("POST"),
+		semconv.HTTPRouteKey.String("/invitation-accounts"),
+	}
+	// Add attributes from config.
+	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
+
+	// Start a span for this request.
+	ctx, span := s.cfg.Tracer.Start(r.Context(), CreateInvitationAccountOperation,
+		trace.WithAttributes(otelAttrs...),
+		serverSpanKind,
+	)
+	defer span.End()
+
+	// Add Labeler to context.
+	labeler := &Labeler{attrs: otelAttrs}
+	ctx = contextWithLabeler(ctx, labeler)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		elapsedDuration := time.Since(startTime)
+
+		attrSet := labeler.AttributeSet()
+		attrs := attrSet.ToSlice()
+		code := statusWriter.status
+		if code != 0 {
+			codeAttr := semconv.HTTPResponseStatusCode(code)
+			attrs = append(attrs, codeAttr)
+			span.SetAttributes(attrs...)
+		}
+		attrOpt := metric.WithAttributes(attrs...)
+
+		// Increment request counter.
+		s.requests.Add(ctx, 1, attrOpt)
+
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		s.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), attrOpt)
+	}()
+
+	var (
+		recordError = func(stage string, err error) {
+			span.RecordError(err)
+
+			// https://opentelemetry.io/docs/specs/semconv/http/http-spans/#status
+			// Span Status MUST be left unset if HTTP status code was in the 1xx, 2xx or 3xx ranges,
+			// unless there was another error (e.g., network error receiving the response body; or 3xx codes with
+			// max redirects exceeded), in which case status MUST be set to Error.
+			code := statusWriter.status
+			if code < 100 || code >= 500 {
+				span.SetStatus(codes.Error, stage)
+			}
+
+			attrSet := labeler.AttributeSet()
+			attrs := attrSet.ToSlice()
+			if code != 0 {
+				attrs = append(attrs, semconv.HTTPResponseStatusCode(code))
+			}
+
+			s.errors.Add(ctx, 1, metric.WithAttributes(attrs...))
+		}
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: CreateInvitationAccountOperation,
+			ID:   "createInvitationAccount",
+		}
+	)
+
+	var rawBody []byte
+	request, rawBody, close, err := s.decodeCreateInvitationAccountRequest(r)
+	if err != nil {
+		err = &ogenerrors.DecodeRequestError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		if encodeErr := encodeErrorResponse(s.h.NewError(ctx, err), w, span); encodeErr != nil {
+			defer recordError("DecodeRequest", err)
+		}
+		return
+	}
+	defer func() {
+		if err := close(); err != nil {
+			recordError("CloseRequest", err)
+		}
+	}()
+
+	var response CreateInvitationAccountRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    CreateInvitationAccountOperation,
+			OperationSummary: "Create an account from an Invitation",
+			OperationID:      "createInvitationAccount",
+			Body:             request,
+			RawBody:          rawBody,
+			Params:           middleware.Parameters{},
+			ParamsStruct:     nil,
+			Raw:              r,
+		}
+
+		type (
+			Request  = *InvitationAccountCreation
+			Params   = struct{}
+			Response = CreateInvitationAccountRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			nil,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.CreateInvitationAccount(ctx, request)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.CreateInvitationAccount(ctx, request)
+	}
+	if err != nil {
+		if errRes, ok := errors.Into[*ProblemStatusCode](err); ok {
+			if err := encodeErrorResponse(errRes, w, span); err != nil {
+				defer recordError("Internal", err)
+			}
+			return
+		}
+		if errors.Is(err, ht.ErrNotImplemented) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+			return
+		}
+		if err := encodeErrorResponse(s.h.NewError(ctx, err), w, span); err != nil {
+			defer recordError("Internal", err)
+		}
+		return
+	}
+
+	if err := encodeCreateInvitationAccountResponse(response, w, span); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
+// handleCreateInvitationLookupRequest handles createInvitationLookup operation.
+//
+// Says what the holder of an Invitation code of any kind can do with it, for the invite page
+// (ADR-0031). It needs no token, and changes nothing. The code goes in the body, never in a URL.
+//
+// It never names the Realm or the Household. An unknown, expired, superseded, revoked or already used
+// code gets 422 `/problems/invalid-invitation`, one generic problem, so codes can't be probed.
+//
+// POST /invitation-lookups
+func (s *Server) handleCreateInvitationLookupRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/invitation-lookups"
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("createInvitationLookup"),
+		semconv.HTTPRequestMethodKey.String("POST"),
+		semconv.HTTPRouteKey.String("/invitation-lookups"),
+	}
+	// Add attributes from config.
+	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
+
+	// Start a span for this request.
+	ctx, span := s.cfg.Tracer.Start(r.Context(), CreateInvitationLookupOperation,
+		trace.WithAttributes(otelAttrs...),
+		serverSpanKind,
+	)
+	defer span.End()
+
+	// Add Labeler to context.
+	labeler := &Labeler{attrs: otelAttrs}
+	ctx = contextWithLabeler(ctx, labeler)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		elapsedDuration := time.Since(startTime)
+
+		attrSet := labeler.AttributeSet()
+		attrs := attrSet.ToSlice()
+		code := statusWriter.status
+		if code != 0 {
+			codeAttr := semconv.HTTPResponseStatusCode(code)
+			attrs = append(attrs, codeAttr)
+			span.SetAttributes(attrs...)
+		}
+		attrOpt := metric.WithAttributes(attrs...)
+
+		// Increment request counter.
+		s.requests.Add(ctx, 1, attrOpt)
+
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		s.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), attrOpt)
+	}()
+
+	var (
+		recordError = func(stage string, err error) {
+			span.RecordError(err)
+
+			// https://opentelemetry.io/docs/specs/semconv/http/http-spans/#status
+			// Span Status MUST be left unset if HTTP status code was in the 1xx, 2xx or 3xx ranges,
+			// unless there was another error (e.g., network error receiving the response body; or 3xx codes with
+			// max redirects exceeded), in which case status MUST be set to Error.
+			code := statusWriter.status
+			if code < 100 || code >= 500 {
+				span.SetStatus(codes.Error, stage)
+			}
+
+			attrSet := labeler.AttributeSet()
+			attrs := attrSet.ToSlice()
+			if code != 0 {
+				attrs = append(attrs, semconv.HTTPResponseStatusCode(code))
+			}
+
+			s.errors.Add(ctx, 1, metric.WithAttributes(attrs...))
+		}
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: CreateInvitationLookupOperation,
+			ID:   "createInvitationLookup",
+		}
+	)
+
+	var rawBody []byte
+	request, rawBody, close, err := s.decodeCreateInvitationLookupRequest(r)
+	if err != nil {
+		err = &ogenerrors.DecodeRequestError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		if encodeErr := encodeErrorResponse(s.h.NewError(ctx, err), w, span); encodeErr != nil {
+			defer recordError("DecodeRequest", err)
+		}
+		return
+	}
+	defer func() {
+		if err := close(); err != nil {
+			recordError("CloseRequest", err)
+		}
+	}()
+
+	var response CreateInvitationLookupRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    CreateInvitationLookupOperation,
+			OperationSummary: "Look up an Invitation code",
+			OperationID:      "createInvitationLookup",
+			Body:             request,
+			RawBody:          rawBody,
+			Params:           middleware.Parameters{},
+			ParamsStruct:     nil,
+			Raw:              r,
+		}
+
+		type (
+			Request  = *InvitationLookupCreation
+			Params   = struct{}
+			Response = CreateInvitationLookupRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			nil,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.CreateInvitationLookup(ctx, request)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.CreateInvitationLookup(ctx, request)
+	}
+	if err != nil {
+		if errRes, ok := errors.Into[*ProblemStatusCode](err); ok {
+			if err := encodeErrorResponse(errRes, w, span); err != nil {
+				defer recordError("Internal", err)
+			}
+			return
+		}
+		if errors.Is(err, ht.ErrNotImplemented) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+			return
+		}
+		if err := encodeErrorResponse(s.h.NewError(ctx, err), w, span); err != nil {
+			defer recordError("Internal", err)
+		}
+		return
+	}
+
+	if err := encodeCreateInvitationLookupResponse(response, w, span); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
 // handleCreateRealmInvitationRequest handles createRealmInvitation operation.
 //
 // Issues an Invitation to the Realm alone (ADR-0030). Whoever redeems its code is admitted to the
@@ -4506,8 +4850,13 @@ func (s *Server) handleCreateRealmInvitationRequest(args [1]string, argsEscaped 
 
 // handleCreateRedemptionRequest handles createRedemption operation.
 //
-// Redeems an Invitation code of any kind as a User, admitting them to the code's Realm unless they
-// already are (ADR-0030):
+// This always redeems an Invitation. `invitation_code` is required unless the caller's account was
+// created from an Invitation with `createInvitationAccount`: that account already claimed its
+// Invitation with the code, and redeems it without sending the code again (ADR-0031). Without a code
+// and without a claimed Invitation, the answer is 422 `/problems/invalid-invitation`.
+//
+// Redeems an Invitation of any kind as a User, admitting them to its Realm unless they already are
+// (ADR-0030):
 //
 //   - a bootstrap Invitation also makes them the Realm's first Operator, and needs `realm_name`, which
 //     names the Realm. Without it the answer is 422 `/problems/realm-name-required` and the code stays
@@ -4527,6 +4876,10 @@ func (s *Server) handleCreateRealmInvitationRequest(args [1]string, argsEscaped 
 // `/problems/already-admitted`, and an Operator of the Realm of its recovery Invitation 409
 // `/problems/already-operator`; either code stays unused too. An Unregistered caller gets 403
 // `/problems/registration-required`, and redeems the code with `createRegistration` instead.
+//
+// A claimed Invitation that has expired, been revoked or been used also gets 422
+// `/problems/invalid-invitation`, and so does its code when anyone but the claimant sends it. A
+// claimed bootstrap Invitation still needs `realm_name`.
 //
 // It replaces `createMembership` (`POST /memberships`).
 //
@@ -4749,9 +5102,14 @@ func (s *Server) handleCreateRedemptionRequest(args [0]string, argsEscaped bool,
 
 // handleCreateRegistrationRequest handles createRegistration operation.
 //
-// Redeems an Invitation code of any kind for an Unregistered caller, making the signed-in identity a
-// User with the display name it gives (ADR-0017), or giving that name to the User of one removed from
-// every Realm, and admitting them to the code's Realm (ADR-0030):
+// Registering always redeems an Invitation. `invitation_code` is required unless the caller's account
+// was created from an Invitation with `createInvitationAccount`: that account already claimed its
+// Invitation with the code, and redeems it without sending the code again (ADR-0031). Without a code
+// and without a claimed Invitation, the answer is 422 `/problems/invalid-invitation`.
+//
+// Redeems an Invitation of any kind for an Unregistered caller, making the signed-in identity a User
+// with the display name it gives (ADR-0017), or giving that name to the User of one removed from every
+// Realm, and admitting them to the code's Realm (ADR-0030):
 //
 //   - a bootstrap Invitation also makes them the Realm's first Operator, and needs `realm_name`, which
 //     names the Realm. Without it the answer is 422 `/problems/realm-name-required` and the code stays
@@ -4769,6 +5127,10 @@ func (s *Server) handleCreateRedemptionRequest(args [0]string, argsEscaped bool,
 // `/problems/invalid-invitation`, one generic problem, so codes can't be probed. A display name of
 // only spaces gets 422 `/problems/invalid-user`. A caller admitted to any Realm gets 409
 // `/problems/already-registered`, and redeems the code with `createRedemption` instead.
+//
+// A claimed Invitation that has expired, been revoked or been used also gets 422
+// `/problems/invalid-invitation`, and so does its code when anyone but the claimant sends it. A
+// claimed bootstrap Invitation still needs `realm_name`.
 //
 // `display_name` is required since `v0.4.0`.
 //

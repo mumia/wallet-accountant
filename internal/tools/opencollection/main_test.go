@@ -12,7 +12,7 @@ import (
 
 // Every operation of the contract becomes a request that signs in through
 // the collection: a request without `auth: inherit` would be sent with no
-// token at all.
+// token at all, which only the operations that need none are.
 func TestEveryOperationIsARequestThatInheritsSignIn(t *testing.T) {
 	t.Parallel()
 
@@ -29,6 +29,14 @@ func TestEveryOperationIsARequestThatInheritsSignIn(t *testing.T) {
 	files, err := collection(doc)
 	if err != nil {
 		t.Fatal(err)
+	}
+
+	public := map[string]bool{}
+
+	for _, op := range doc.operations {
+		if op.public() {
+			public[slug(op.Tags[0])+"/"+slug(op.OperationID)+".yml"] = true
+		}
 	}
 
 	requests := 0
@@ -62,6 +70,14 @@ func TestEveryOperationIsARequestThatInheritsSignIn(t *testing.T) {
 		}
 		if err := yaml.Unmarshal(content, &r); err != nil {
 			t.Fatalf("%s: %v", name, err)
+		}
+
+		if public[name] {
+			if r.HTTP.Auth != "" {
+				t.Errorf("%s: auth is %q, but the operation needs no token", name, r.HTTP.Auth)
+			}
+
+			continue
 		}
 
 		if r.HTTP.Auth != "inherit" {

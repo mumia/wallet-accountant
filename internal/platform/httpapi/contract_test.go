@@ -2,6 +2,7 @@ package httpapi_test
 
 import (
 	"os"
+	"slices"
 	"strings"
 	"testing"
 
@@ -40,6 +41,8 @@ func TestContractServerIsThePathPrefix(t *testing.T) {
 
 // The middleware honours Idempotency-Key on every POST whether or not the
 // contract says so; this keeps the contract saying so for every new POST.
+// A key belongs to the caller's identity, so a POST that needs no token has
+// none and must not promise one.
 func TestEveryPostDeclaresIdempotencyKey(t *testing.T) {
 	t.Parallel()
 
@@ -50,7 +53,8 @@ func TestEveryPostDeclaresIdempotencyKey(t *testing.T) {
 
 	var doc struct {
 		Paths map[string]map[string]struct {
-			OperationID string `yaml:"operationId"`
+			OperationID string                 `yaml:"operationId"`
+			Security    *[]map[string][]string `yaml:"security"`
 			Parameters  []struct {
 				Ref string `yaml:"$ref"`
 			} `yaml:"parameters"`
@@ -78,13 +82,62 @@ func TestEveryPostDeclaresIdempotencyKey(t *testing.T) {
 			}
 		}
 
-		if !declared {
+		public := op.Security != nil && len(*op.Security) == 0
+
+		switch {
+		case public && declared:
+			t.Errorf("POST %s (%s) declares the IdempotencyKey parameter, but has no caller for a key to belong to",
+				path, op.OperationID)
+		case !public && !declared:
 			t.Errorf("POST %s (%s) doesn't declare the IdempotencyKey parameter", path, op.OperationID)
 		}
 	}
 
 	if posts == 0 {
 		t.Fatal("no POST operations found: is the contract's path right?")
+	}
+}
+
+// Every operation needs a bearer token except the two the invite page calls
+// before anyone has signed in (ADR-0031). Overriding security on any other is
+// a decision to record here, not a slip.
+func TestOnlyTheInvitePageOperationsNeedNoToken(t *testing.T) {
+	t.Parallel()
+
+	raw, err := os.ReadFile("../../../api/openapi.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	var doc struct {
+		Security []map[string][]string `yaml:"security"`
+		Paths    map[string]map[string]struct {
+			OperationID string                 `yaml:"operationId"`
+			Security    *[]map[string][]string `yaml:"security"`
+		} `yaml:"paths"`
+	}
+	if err := yaml.Unmarshal(raw, &doc); err != nil {
+		t.Fatal(err)
+	}
+
+	if len(doc.Security) != 1 || doc.Security[0]["bearer_auth"] == nil {
+		t.Errorf("security = %v, want only bearer_auth", doc.Security)
+	}
+
+	var overriding []string
+
+	for _, ops := range doc.Paths {
+		for _, op := range ops {
+			if op.Security != nil {
+				overriding = append(overriding, op.OperationID)
+			}
+		}
+	}
+
+	slices.Sort(overriding)
+
+	if want := []string{"createInvitationAccount", "createInvitationLookup"}; !slices.Equal(overriding, want) {
+		t.Errorf("operations overriding security = %v, want %v", overriding, want)
 	}
 }
 

@@ -1,7 +1,7 @@
 info:
   name: The Household's open Invitations
   type: http
-  seq: 5
+  seq: 7
 http:
   method: GET
   url: '{{baseUrl}}/realms/:realm_id/households/:household_id/invitations'

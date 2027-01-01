@@ -35,7 +35,12 @@ func (h *Handler) CreateRedemption(ctx context.Context, req *oas.RedemptionCreat
 		return nil, errNoIdentity
 	}
 
-	redeemed, err := h.users.Redeem(ctx, id, string(req.InvitationCode), string(req.RealmName.Or("")))
+	code, ok := req.InvitationCode.Get()
+	if !ok {
+		return h.redeemClaimed()
+	}
+
+	redeemed, err := h.users.Redeem(ctx, id, string(code), string(req.RealmName.Or("")))
 
 	switch {
 	case errors.Is(err, app.ErrRegistrationRequired):

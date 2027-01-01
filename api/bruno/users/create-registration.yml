@@ -19,7 +19,14 @@ http:
       }
   auth: inherit
 docs: |-
-  Redeems an Invitation code of any kind for an Unregistered caller,
+  Registering always redeems an Invitation. `invitation_code` is
+  required unless the caller's account was created from an Invitation
+  with `createInvitationAccount`: that account already claimed its
+  Invitation with the code, and redeems it without sending the code
+  again (ADR-0031). Without a code and without a claimed Invitation,
+  the answer is 422 `/problems/invalid-invitation`.
+
+  Redeems an Invitation of any kind for an Unregistered caller,
   making the signed-in identity a User with the display name it
   gives (ADR-0017), or giving that name to the User of one removed
   from every Realm, and admitting them to the code's Realm
@@ -46,6 +53,11 @@ docs: |-
   `/problems/invalid-user`. A caller admitted to any Realm gets 409
   `/problems/already-registered`, and redeems the code with
   `createRedemption` instead.
+
+  A claimed Invitation that has expired, been revoked or been used
+  also gets 422 `/problems/invalid-invitation`, and so does its code
+  when anyone but the claimant sends it. A claimed bootstrap
+  Invitation still needs `realm_name`.
 
   `display_name` is required since `v0.4.0`.
 

@@ -1,7 +1,7 @@
 info:
   name: Invite someone to the Household
   type: http
-  seq: 4
+  seq: 6
 http:
   method: POST
   url: '{{baseUrl}}/realms/:realm_id/households/:household_id/invitations'

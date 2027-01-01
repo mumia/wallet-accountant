@@ -279,6 +279,44 @@ type Handler interface {
 	//
 	// POST /realms/{realm_id}/households/{household_id}/invitations
 	CreateInvitation(ctx context.Context, params CreateInvitationParams) (CreateInvitationRes, error)
+	// CreateInvitationAccount implements createInvitationAccount operation.
+	//
+	// Claims an open Invitation of any kind for a new identity, creates that identity at the OpenID
+	// Connect provider, and has the provider email the person a link to set their password (ADR-0031). It
+	// needs no token. The answer is 202 with no body: the email is on its way, and the link is never
+	// returned. Once the person has set a password and signed in, they redeem the Invitation with
+	// `createRegistration`, without the code.
+	//
+	// Calling it again while the Invitation is `CLAIMED_PENDING` sends the email again and answers the
+	// same way. The email goes to the address given first, whatever address this request has, unless the
+	// account was never created. A new email invalidates the previous link. At most one email a minute is
+	// sent for an Invitation; a call within that minute answers 202 and sends nothing.
+	//
+	// An unknown, expired, superseded, revoked or already used code gets 422
+	// `/problems/invalid-invitation`, and a display name of only spaces 422 `/problems/invalid-user`. The
+	// other refusals:
+	//
+	//  - 409 `/problems/login-name-taken`: the email already has an account. The Invitation isn't claimed:
+	//    sign in and redeem the code instead;
+	//  - 409 `/problems/invitation-claimed`: the account that claimed the Invitation already has a
+	//    credential: sign in with it instead;
+	//  - 409 `/problems/account-creation-unavailable`: this instance doesn't create accounts: sign in and
+	//    redeem the code instead;
+	//  - 503 `/problems/identity-provider-unavailable`: the provider failed. The claim stands, so the same
+	//    request can be retried.
+	//
+	// POST /invitation-accounts
+	CreateInvitationAccount(ctx context.Context, req *InvitationAccountCreation) (CreateInvitationAccountRes, error)
+	// CreateInvitationLookup implements createInvitationLookup operation.
+	//
+	// Says what the holder of an Invitation code of any kind can do with it, for the invite page
+	// (ADR-0031). It needs no token, and changes nothing. The code goes in the body, never in a URL.
+	//
+	// It never names the Realm or the Household. An unknown, expired, superseded, revoked or already used
+	// code gets 422 `/problems/invalid-invitation`, one generic problem, so codes can't be probed.
+	//
+	// POST /invitation-lookups
+	CreateInvitationLookup(ctx context.Context, req *InvitationLookupCreation) (CreateInvitationLookupRes, error)
 	// CreateRealmInvitation implements createRealmInvitation operation.
 	//
 	// Issues an Invitation to the Realm alone (ADR-0030). Whoever redeems its code is admitted to the
@@ -292,8 +330,13 @@ type Handler interface {
 	CreateRealmInvitation(ctx context.Context, params CreateRealmInvitationParams) (CreateRealmInvitationRes, error)
 	// CreateRedemption implements createRedemption operation.
 	//
-	// Redeems an Invitation code of any kind as a User, admitting them to the code's Realm unless they
-	// already are (ADR-0030):
+	// This always redeems an Invitation. `invitation_code` is required unless the caller's account was
+	// created from an Invitation with `createInvitationAccount`: that account already claimed its
+	// Invitation with the code, and redeems it without sending the code again (ADR-0031). Without a code
+	// and without a claimed Invitation, the answer is 422 `/problems/invalid-invitation`.
+	//
+	// Redeems an Invitation of any kind as a User, admitting them to its Realm unless they already are
+	// (ADR-0030):
 	//
 	//  - a bootstrap Invitation also makes them the Realm's first Operator, and needs `realm_name`, which
 	//    names the Realm. Without it the answer is 422 `/problems/realm-name-required` and the code stays
@@ -314,15 +357,24 @@ type Handler interface {
 	// `/problems/already-operator`; either code stays unused too. An Unregistered caller gets 403
 	// `/problems/registration-required`, and redeems the code with `createRegistration` instead.
 	//
+	// A claimed Invitation that has expired, been revoked or been used also gets 422
+	// `/problems/invalid-invitation`, and so does its code when anyone but the claimant sends it. A
+	// claimed bootstrap Invitation still needs `realm_name`.
+	//
 	// It replaces `createMembership` (`POST /memberships`).
 	//
 	// POST /redemptions
 	CreateRedemption(ctx context.Context, req *RedemptionCreation, params CreateRedemptionParams) (CreateRedemptionRes, error)
 	// CreateRegistration implements createRegistration operation.
 	//
-	// Redeems an Invitation code of any kind for an Unregistered caller, making the signed-in identity a
-	// User with the display name it gives (ADR-0017), or giving that name to the User of one removed from
-	// every Realm, and admitting them to the code's Realm (ADR-0030):
+	// Registering always redeems an Invitation. `invitation_code` is required unless the caller's account
+	// was created from an Invitation with `createInvitationAccount`: that account already claimed its
+	// Invitation with the code, and redeems it without sending the code again (ADR-0031). Without a code
+	// and without a claimed Invitation, the answer is 422 `/problems/invalid-invitation`.
+	//
+	// Redeems an Invitation of any kind for an Unregistered caller, making the signed-in identity a User
+	// with the display name it gives (ADR-0017), or giving that name to the User of one removed from every
+	// Realm, and admitting them to the code's Realm (ADR-0030):
 	//
 	//  - a bootstrap Invitation also makes them the Realm's first Operator, and needs `realm_name`, which
 	//    names the Realm. Without it the answer is 422 `/problems/realm-name-required` and the code stays
@@ -340,6 +392,10 @@ type Handler interface {
 	// `/problems/invalid-invitation`, one generic problem, so codes can't be probed. A display name of
 	// only spaces gets 422 `/problems/invalid-user`. A caller admitted to any Realm gets 409
 	// `/problems/already-registered`, and redeems the code with `createRedemption` instead.
+	//
+	// A claimed Invitation that has expired, been revoked or been used also gets 422
+	// `/problems/invalid-invitation`, and so does its code when anyone but the claimant sends it. A
+	// claimed bootstrap Invitation still needs `realm_name`.
 	//
 	// `display_name` is required since `v0.4.0`.
 	//

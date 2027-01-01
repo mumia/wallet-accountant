@@ -1,0 +1,24 @@
+info:
+  name: Look up an Invitation code
+  type: http
+  seq: 1
+http:
+  method: POST
+  url: '{{baseUrl}}/invitation-lookups'
+  body:
+    type: json
+    data: |-
+      {
+        "code": "string"
+      }
+docs: |-
+  Says what the holder of an Invitation code of any kind can do with
+  it, for the invite page (ADR-0031). It needs no token, and changes
+  nothing. The code goes in the body, never in a URL.
+
+  It never names the Realm or the Household. An unknown, expired,
+  superseded, revoked or already used code gets 422
+  `/problems/invalid-invitation`, one generic problem, so codes can't
+  be probed.
+
+  Operation `createInvitationLookup`.
