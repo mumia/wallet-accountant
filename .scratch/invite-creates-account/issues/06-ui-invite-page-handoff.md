@@ -14,7 +14,7 @@
   - **Invalid:** the existing uniform message;
   - **503 `identity-provider-unavailable`:** offer retry. Only a claimed code gets it, when the provider is down.
 - [ ] Create an account:
-  - collect the email and display name, call `createInvitationAccount`, and show "check your email" with the address typed and "send it again";
+  - collect the email and display name, call `createInvitationAccount`, and show "check your email" with the address typed and "send it again", and say the email comes from "Shire";
   - say that a mistyped address needs a new Invitation;
   - handle `login-name-taken` with "sign in instead", and `identity-provider-unavailable` with retry;
   - on `invitation-claimed`, run the lookup again and show its state. Of two people claiming at once, the loser gets it while the account may still have no credential.
@@ -28,3 +28,4 @@
 ## Comments
 
 - 2027-01-01, from ticket 02: added what the built behaviour means for the page: the lookup's 503, `invitation-claimed` for the loser of a race, `CLAIMED_PENDING` with account creation off, reissuing ending a claim, resuming after a reload, and a claimant who is already a User. The contract is unchanged, so `v0.19.0` stays the tag to pin.
+- 2027-01-01, from the deploy repo: `/invite/done` is the users org's default redirect, so a password reset probably ends there too (not tried yet). It must work for someone who is already a User and has no claimed Invitation: sign them in and open the app as usual, without asking for a code.

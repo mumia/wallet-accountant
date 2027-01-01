@@ -256,9 +256,11 @@ if [ -n "$pat" ] && zitadel_api /admin/v1/policies/login >/dev/null 2>&1; then
 else
 	fail "the machine user's token (zitadel/platform-setup-pat, key pat) works on the admin API"
 fi
-check "the machine user's token is copied to wallet-accountant/zitadel-setup-pat for the app's setup Job" sh -c '
+check "no Secret in wallet-accountant holds the machine user's token (the env repo's ADR-0010)" sh -c '
 	[ -n "$1" ] &&
-	[ "$(kubectl --context "$2" -n wallet-accountant get secret zitadel-setup-pat -o jsonpath="{.data.pat}" | base64 -d)" = "$1" ]' _ "$pat" "$CTX"
+	kubectl --context "$2" -n wallet-accountant get secrets -o json |
+		jq -e --arg pat "$(printf %s "$1" | base64 | tr -d "\n=" | sed "s/.$//")" \
+			"(.items | length > 0) and ([.items[].data // {} | .[] | select(startswith(\$pat))] == [])"' _ "$pat" "$CTX"
 policy=$(zitadel_api /admin/v1/policies/login 2>/dev/null) || policy=
 if [ -n "$policy" ] && ! echo "$policy" | grep -q '"allowRegister":true'; then
 	pass "self-registration is off"
@@ -283,12 +285,13 @@ fi
 wallet="https://wallet.localhost$port_suffix"
 NS=wallet-accountant
 release=$($KUBECTL -n $NS get helmrelease wallet-accountant -o json 2>/dev/null) || release=
-check "HelmRelease wallet-accountant is ready: external database on apps-db, Zitadel setup on, UI off, at wallet.localhost" sh -c '
+check "HelmRelease wallet-accountant is ready: external database on apps-db, client IDs from Zitadel's namespace, UI off, at wallet.localhost" sh -c '
 	echo "$1" | jq -e "
 		(.status.conditions[] | select(.type == \"Ready\") | .status == \"True\") and
 		.spec.values.database.mode == \"external\" and
 		.spec.values.database.external.ownerUrl.secretName == \"wallet-accountant-db-owner\" and
-		.spec.values.oidc.zitadelSetup.enabled == true and
+		(.spec.values.oidc.zitadelSetup.enabled // false) == false and
+		(.spec.valuesFrom | any(.kind == \"ConfigMap\" and .name == \"wallet-accountant-zitadel-clients\")) and
 		(.spec.values.ui.enabled // false) == false and
 		.spec.values.route.hostname == \"wallet.localhost\""' _ "$release"
 
@@ -311,7 +314,7 @@ check "the app's pod is ready" sh -c '
 check "$wallet/api/me answers 401 without a token" sh -c '
 	[ "$(curl -sS --cacert "$1" -o /dev/null -w "%{http_code}" "$2/api/me")" = 401 ]' _ "$CA" "$wallet"
 
-# The setup Job's work in Zitadel.
+# The work in Zitadel of the env repo's Job zitadel/zitadel-public-clients.
 web_app=$(zitadel_api /management/v1/projects/wallet-accountant/apps/_search '{}' 2>/dev/null |
 	jq -c '.result[]? | select(.name == "web")') || web_app=
 if echo "$web_app" | jq -e --arg u "$wallet/auth/callback" --arg l "$wallet/" \
@@ -324,7 +327,7 @@ check "access tokens last 15 minutes" sh -c '
 	curl -fsS --cacert "$1" -H "Authorization: Bearer $2" "$3/admin/v1/settings/oidc" |
 		jq -e ".settings.accessTokenLifetime == \"900s\""' _ "$CA" "$pat" "$issuer"
 api_clients_id=$($KUBECTL -n $NS get configmap wallet-accountant-oidc -o jsonpath='{.data.api-clients-client-id}' 2>/dev/null) || api_clients_id=
-check "api/bruno/.env has the api-clients client ID from the setup Job's ConfigMap (${api_clients_id:-none})" sh -c '
+check "api/bruno/.env has the api-clients client ID from the OIDC ConfigMap (${api_clients_id:-none})" sh -c '
 	[ -n "$1" ] && grep -qx "WA_OAUTH_CLIENT_ID=$1" api/bruno/.env' _ "$api_clients_id"
 check "the Bruno environment local points at $wallet/api and $issuer" sh -c '
 	f=api/bruno/environments/local.yml &&
