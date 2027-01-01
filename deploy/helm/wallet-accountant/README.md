@@ -178,7 +178,7 @@ identityProvisioning:
 
 The app reads the token when it starts, so restart it after changing the Secret.
 
-Once an hour the worker deletes the users it created who never set a password, 7 days after they asked for the account. Those who set one but never joined are kept: after 30 days the gauge `households.identities.never_joined` counts them (`households_identities_never_joined` in Prometheus), and the worker logs their Zitadel user IDs. Alert on it being above 0, then delete the user in Zitadel or send the person a new Invitation.
+Once an hour the worker deletes the users it created who never set a password, 7 days after they asked for the account. Those who set one but never joined are kept: after 30 days the gauge `households.identities.never_joined` counts them (`households_identities_never_joined` in Prometheus), and the worker logs their Zitadel user IDs. Alert on it being above 0, then delete the user in Zitadel or send the person a new Invitation. The gauge `households.identities.last_successful_sweep` is the Unix time of the last run with no failure, or 0 if there was none since the worker started: alert when it is more than a day old.
 
 ## Managed database
 

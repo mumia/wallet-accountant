@@ -35,4 +35,8 @@
   - **The rule:** `max(max_over_time(households_identities_never_joined[3h])) > 0`. The range covers a restart while Zitadel is down, when the gauge is missing until a sweep succeeds. The alert then resolves up to 3 hours after the last user is dealt with.
   - **Repeat:** every 4 days (`repeat_interval: 96h`) on a child route for this alert, instead of every 12 hours.
   - **Runbook:** find the log line "identity has a credential but never joined" of the last hour. Its `identity_id` is the Zitadel user ID. Delete that user in Zitadel, or send the person a new Invitation. Once the user is deleted, the next sweep records it and the count goes down. The new Invitation has to be redeemed by signing in with the account they have; the count goes down once they join.
+  - **A second alert, for a sweep that keeps failing.** The gauge `households.identities.last_successful_sweep` is the Unix time of the last run with no failure, and 0 from the worker's start until the first one. In Prometheus it should be `households_identities_last_successful_sweep_seconds`; check that name too.
+    - Rule: `time() - max(max_over_time(households_identities_last_successful_sweep_seconds[1d])) > 86400`, with `for: 1h`. The range keeps a restart during an outage from firing it early. The usual repeat is fine.
+    - Runbook: the worker's log line "periodic task failed" with `task=households.unused-identities` says why. Look at whether Zitadel is up and whether the provisioner's token still works.
+    - It doesn't fire when the worker sends no metrics at all.
   - With `app.runModes: [api, worker]` both Deployments now get the provisioner's token, so both need a restart after rotating it.

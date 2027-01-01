@@ -3,6 +3,7 @@ package wiring
 import (
 	"context"
 	"fmt"
+	"log/slog"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -52,46 +53,87 @@ func sweeps(contexts Contexts, unused *householdsapp.UnusedIdentities, tel *tele
 	return tasks, nil
 }
 
-// NeverJoinedMetric is the gauge of the identities the last
-// households.unused-identities sweep kept: their owners set a password and
-// never joined. An alert fires while it is above 0 (ADR-0031), so renaming
-// it breaks that alert, in the env repo.
-const NeverJoinedMetric = "households.identities.never_joined"
+// The metrics of the households.unused-identities sweep (ADR-0031). Alerts
+// in the env repo read them, so renaming one breaks its alert.
+const (
+	// NeverJoinedMetric is the gauge of the identities the last sweep kept:
+	// their owners set a password and never joined.
+	NeverJoinedMetric = "households.identities.never_joined"
+	// LastSweepMetric is the gauge of when a sweep last succeeded in full,
+	// in Unix seconds, or 0 if none has since the worker started.
+	LastSweepMetric = "households.identities.last_successful_sweep"
+)
 
-// unusedIdentities runs the sweep and reports it. The logs name the
-// identities by their ID at the provider, so that the operator can find
-// them there, and the metric only counts them.
+// unusedIdentities runs the sweep and reports it.
 func unusedIdentities(sweep *householdsapp.UnusedIdentities, tel *telemetry.Telemetry) (func(context.Context) error, error) {
-	gauge, err := tel.MeterProvider.Meter("github.com/mumia/wallet-accountant/internal/wiring").
-		Int64Gauge(NeverJoinedMetric, metric.WithUnit("{identity}"),
-			metric.WithDescription("Identities created from an Invitation that have a credential but never joined"))
+	report, err := newUnusedIdentitiesReport(tel)
+	if err != nil {
+		return nil, err
+	}
+
+	return func(ctx context.Context) error {
+		swept, err := sweep.Sweep(ctx)
+		report.add(ctx, swept, err)
+
+		return err //nolint:wrapcheck // already wrapped by Households
+	}, nil
+}
+
+// unusedIdentitiesReport logs and measures sweeps. The logs name the
+// identities by their ID at the provider, so that the operator can find
+// them there, and the metrics hold no ID.
+type unusedIdentitiesReport struct {
+	logger      *slog.Logger
+	neverJoined metric.Int64Gauge
+	lastSweep   metric.Float64Gauge
+	// reported is what neverJoined says now. The runner never overlaps two
+	// runs.
+	reported int
+}
+
+func newUnusedIdentitiesReport(tel *telemetry.Telemetry) (*unusedIdentitiesReport, error) {
+	meter := tel.MeterProvider.Meter("github.com/mumia/wallet-accountant/internal/wiring")
+
+	neverJoined, err := meter.Int64Gauge(NeverJoinedMetric, metric.WithUnit("{identity}"),
+		metric.WithDescription("Identities created from an Invitation that have a credential but never joined"))
 	if err != nil {
 		return nil, fmt.Errorf("create metric %s: %w", NeverJoinedMetric, err)
 	}
 
-	// What the gauge says now. The runner never overlaps two runs.
-	reported := 0
+	lastSweep, err := meter.Float64Gauge(LastSweepMetric, metric.WithUnit("s"),
+		metric.WithDescription("When the sweep of unused identities last succeeded, in Unix time; 0 if not since the start"))
+	if err != nil {
+		return nil, fmt.Errorf("create metric %s: %w", LastSweepMetric, err)
+	}
 
-	return func(ctx context.Context) error {
-		swept, err := sweep.Sweep(ctx)
+	// Without it, a worker whose sweeps have all failed would report nothing.
+	lastSweep.Record(context.Background(), 0)
 
-		for _, id := range swept.Deleted {
-			tel.Logger.InfoContext(ctx, "unused identity deleted", "identity_id", id)
-		}
+	return &unusedIdentitiesReport{logger: tel.Logger, neverJoined: neverJoined, lastSweep: lastSweep}, nil
+}
 
-		for _, id := range swept.NeverJoined {
-			tel.Logger.WarnContext(ctx, "identity has a credential but never joined", "identity_id", id)
-		}
+// add reports one sweep and its error.
+func (r *unusedIdentitiesReport) add(ctx context.Context, swept householdsapp.SweptIdentities, err error) {
+	for _, id := range swept.Deleted {
+		r.logger.InfoContext(ctx, "unused identity deleted", "identity_id", id)
+	}
 
-		// A sweep that failed may have missed some, and a lower count would
-		// resolve the alert.
-		if n := len(swept.NeverJoined); err == nil || n > reported {
-			reported = n
-			gauge.Record(ctx, int64(n))
-		}
+	for _, id := range swept.NeverJoined {
+		r.logger.WarnContext(ctx, "identity has a credential but never joined", "identity_id", id)
+	}
 
-		return err //nolint:wrapcheck // already wrapped by Households
-	}, nil
+	// A sweep that failed may have missed some, and a lower count would
+	// resolve the alert.
+	if n := len(swept.NeverJoined); err == nil || n > r.reported {
+		r.reported = n
+		r.neverJoined.Record(ctx, int64(n))
+	}
+
+	if err == nil {
+		// The real time, whatever clock the sweep judges by: alerts compare
+		// it with Prometheus's.
+		r.lastSweep.Record(ctx, float64(time.Now().UnixMilli())/1000)
+	}
 }
 
 // SweepUnusedIdentities runs the households.unused-identities sweep once,

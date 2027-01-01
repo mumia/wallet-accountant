@@ -67,7 +67,7 @@ A Zitadel user is left behind when someone claims and never finishes, or when th
 
 By 7 days every link is dead: the last one can be sent when the Invitation expires, 24 hours after it was issued, and lives 72 hours. An identity with a password is kept because its owner may be waiting for a new Invitation. Anyone who ever joined has a User, so losing every Admission doesn't delete or report them.
 
-The Zitadel calls run outside any database transaction. If recording fails after a deletion, the next run finds the user gone and records it. The sweep covers Invitations in Realm and in Household scope: the code lookup row marks those with such claims, so it finds them in instance scope and enters only their scopes. It doesn't run when provisioning is off. When a run fails partly, the metric never goes down, so a Zitadel that is down doesn't resolve the alert.
+The Zitadel calls run outside any database transaction. If recording fails after a deletion, the next run finds the user gone and records it. The sweep covers Invitations in Realm and in Household scope: the code lookup row marks those with such claims, so it finds them in instance scope and enters only their scopes. It doesn't run when provisioning is off. When a run fails partly, the metric never goes down, so a Zitadel that is down doesn't resolve the alert. A second metric, the time of the last run that succeeded in full, raises an alert when runs keep failing.
 
 ## Configuration
 

@@ -333,6 +333,33 @@ func neverJoined(t *testing.T, app *apitest.App) (int64, bool) {
 	return 0, false
 }
 
+// awaitASuccessfulSweep waits for the time of one, which is the real time.
+func awaitASuccessfulSweep(t *testing.T, app *apitest.App) {
+	t.Helper()
+
+	for deadline := time.Now().Add(10 * time.Second); time.Now().Before(deadline); time.Sleep(10 * time.Millisecond) {
+		var all metricdata.ResourceMetrics
+		if err := app.Metrics.Collect(t.Context(), &all); err != nil {
+			t.Fatal(err)
+		}
+
+		for _, scope := range all.ScopeMetrics {
+			for _, m := range scope.Metrics {
+				if m.Name != wiring.LastSweepMetric {
+					continue
+				}
+
+				at := m.Data.(metricdata.Gauge[float64]).DataPoints[0].Value
+				if age := float64(time.Now().Unix()) - at; age < 60 {
+					return
+				}
+			}
+		}
+	}
+
+	t.Fatal("no successful sweep was reported")
+}
+
 func awaitNeverJoined(t *testing.T, app *apitest.App, want int64) {
 	t.Helper()
 
@@ -361,6 +388,7 @@ func TestTheWorkerReportsIdentitiesThatNeverJoined(t *testing.T) {
 	bea := lastIdentity(t, app)
 	app.IdentityProvider.SetCredential(bea)
 	awaitNeverJoined(t, app, 0)
+	awaitASuccessfulSweep(t, app)
 
 	clock.set(start.Add(30 * day))
 	awaitNeverJoined(t, app, 1)

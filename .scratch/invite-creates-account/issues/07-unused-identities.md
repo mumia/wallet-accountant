@@ -36,6 +36,7 @@
   - **Claims of another issuer are left alone.** After a change of issuer, the new Zitadel would say their users don't exist, and the sweep would record deletions that never happened.
   - **"Already gone" waits for the 7 days too.** Before that, a request still creating the user could finish after the record.
   - **A failed run never lowers the gauge.** Otherwise a Zitadel that is down would resolve the alert.
+  - **A second gauge**, `households.identities.last_successful_sweep`, added at the user's request: without it, a sweep that keeps failing raises no alert.
   - The chart now gives the provisioner's token to the `worker` Deployment as well.
   - Migration 44 and fold schema 3. Claims from `v0.20.0` are picked up without a rebuild, except one that a reissue had already ended by then, which needs `rebuild`.
   - **Not tried against a real Zitadel.** The adapter's tests use the answers ticket 04 recorded from v4.20.5, deletion included.
