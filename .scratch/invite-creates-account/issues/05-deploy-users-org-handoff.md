@@ -13,13 +13,20 @@
   - `defaultRedirectUri` set to the UI's `/invite/done`, so someone who has just set a password comes back to the app;
   - no self-registration;
   - no external IdPs.
-- [ ] A machine user with `ORG_USER_MANAGER` on that org only, and a PAT stored SOPS-encrypted as a Secret in the app's namespace, and in 1Password
+- [ ] A machine user with `ORG_USER_MANAGER` on that org only, and a PAT in a Secret in the app's namespace. The setup Job creates both, in both clusters
 - [ ] The app's values: `identityProvisioning.enabled`, `usersOrgId`, `tokenSecret`
 - [ ] No project grant is needed: the Wallet Accountant project has no project check (ticket 03)
 - [ ] Check that the platform project keeps `authorizationRequired`, so users in the new org can't sign in to Grafana or Headlamp
 - [ ] Zitadel's SMTP provider is active (it is in production since 2026-12-09, ADR-0004 there), and a setup email sent from the users org arrives
 - [ ] The local cluster gets a test mailbox (Mailpit): an SMTP server for Zitadel and a web page and API to read the mail. Its image goes in `images.lock`, and Zitadel's local SMTP provider points at it. ADR-0004 there says the local cluster sends no mail, so amend it
 - [ ] The alert from ticket 07, once its metric exists
-- [ ] Runbook: where the provisioner PAT lives and how to rotate it
+- [ ] Runbook: where the provisioner PAT lives and how to rotate it, and how to reset a lost second factor
+- [ ] MFA for everyone in the production Zitadel, through its default login policy, not only for the users org
 
 ## Comments
+
+- 2027-01-01, decided with the user. Details are in the deploy repo's `docs/invite-account-creation-handoff.md`:
+  - The PAT is not in SOPS or 1Password: the Job can always create a new one. It expires in 2099 and is rotated by hand.
+  - The one Job also sets up the local cluster, so ticket 04 doesn't.
+  - MFA is forced for every user of the production Zitadel. Locally only the users org forces it, because the automated sign-ins skip the prompt.
+  - The alert from ticket 07 repeats every 4 days, not weekly.
