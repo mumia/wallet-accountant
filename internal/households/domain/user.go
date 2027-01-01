@@ -84,6 +84,17 @@ var User = decider.Decider[UserState, UserCommand, UserEvent]{
 	Evolve: evolveUser,
 }
 
+// NormalizeDisplayName trims a display name as a User's is stored, or
+// returns ErrDisplayNameRequired for one of only spaces.
+func NormalizeDisplayName(name string) (string, error) {
+	name = strings.TrimSpace(name)
+	if name == "" {
+		return "", ErrDisplayNameRequired
+	}
+
+	return name, nil
+}
+
 func decideUser(s UserState, c UserCommand) ([]UserEvent, error) {
 	switch c := c.(type) {
 	case RegisterUser:
@@ -91,9 +102,9 @@ func decideUser(s UserState, c UserCommand) ([]UserEvent, error) {
 			return nil, ErrUserAlreadyRegistered
 		}
 
-		name := strings.TrimSpace(c.DisplayName)
-		if name == "" {
-			return nil, ErrDisplayNameRequired
+		name, err := NormalizeDisplayName(c.DisplayName)
+		if err != nil {
+			return nil, err
 		}
 
 		c.DisplayName = name
@@ -104,9 +115,9 @@ func decideUser(s UserState, c UserCommand) ([]UserEvent, error) {
 			return nil, ErrUserNotRegistered
 		}
 
-		name := strings.TrimSpace(c.DisplayName)
-		if name == "" {
-			return nil, ErrDisplayNameRequired
+		name, err := NormalizeDisplayName(c.DisplayName)
+		if err != nil {
+			return nil, err
 		}
 
 		if name == s.DisplayName {

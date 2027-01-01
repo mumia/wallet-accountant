@@ -21,6 +21,7 @@ import (
 	"golang.org/x/sync/errgroup"
 
 	householdshttp "github.com/mumia/wallet-accountant/internal/households/adapters/http"
+	"github.com/mumia/wallet-accountant/internal/households/adapters/idp"
 	householdsapp "github.com/mumia/wallet-accountant/internal/households/app"
 	ingestionhttp "github.com/mumia/wallet-accountant/internal/ingestion/adapters/http"
 	ledgerhttp "github.com/mumia/wallet-accountant/internal/ledger/adapters/http"
@@ -76,6 +77,9 @@ func ParseMode(name string) (Mode, error) {
 type Options struct {
 	// Authenticator replaces the OpenID Connect adapter.
 	Authenticator authn.Authenticator
+	// IdentityProvisioner replaces creating identities at the OpenID
+	// Connect provider (ADR-0031), which is off without it.
+	IdentityProvisioner householdsapp.IdentityProvisioner
 	// Listener replaces listening on cfg.HTTPAddr.
 	Listener net.Listener
 	// PollInterval replaces how often the worker looks for new events when
@@ -153,18 +157,25 @@ func runAPI(ctx context.Context, cfg config.Config, tel *telemetry.Telemetry, op
 		now = time.Now
 	}
 
+	provisioner := opts.IdentityProvisioner
+	if provisioner == nil {
+		provisioner = idp.Disabled{}
+	}
+
 	contexts := NewContexts(pool, now)
 
 	handler, err := httpapi.NewHandler(apiHandler{
 		Handler:             householdshttp.NewHandler(contexts.Users, contexts.Households, contexts.Realms),
 		NotificationHandler: householdshttp.NewNotificationHandler(contexts.Notifications),
 		InvitationHandler:   householdshttp.NewInvitationHandler(contexts.Invitations),
-		ledgerHandler:       ledgerhttp.NewHandler(contexts.Categories),
-		AccountHandler:      ledgerhttp.NewAccountHandler(contexts.Accounts),
-		ConnectionHandler:   ingestionhttp.NewConnectionHandler(contexts.Connections),
-		RuleHandler:         ingestionhttp.NewRuleHandler(contexts.Rules, contexts.RuleApplications),
-		TransactionHandler:  ledgerhttp.NewTransactionHandler(contexts.Transactions),
-		MonthHandler:        ledgerhttp.NewMonthHandler(contexts.Months),
+		InvitationAccountHandler: householdshttp.NewInvitationAccountHandler(
+			NewInvitationAccounts(pool, provisioner, cfg.OIDCIssuer, now), tel.Logger),
+		ledgerHandler:      ledgerhttp.NewHandler(contexts.Categories),
+		AccountHandler:     ledgerhttp.NewAccountHandler(contexts.Accounts),
+		ConnectionHandler:  ingestionhttp.NewConnectionHandler(contexts.Connections),
+		RuleHandler:        ingestionhttp.NewRuleHandler(contexts.Rules, contexts.RuleApplications),
+		TransactionHandler: ledgerhttp.NewTransactionHandler(contexts.Transactions),
+		MonthHandler:       ledgerhttp.NewMonthHandler(contexts.Months),
 		StatementImportHandler: ingestionhttp.NewStatementImportHandler(contexts.StatementImports,
 			contexts.ImportedTransactions),
 		BudgetHandler:    planninghttp.NewBudgetHandler(contexts.Budgets),
@@ -461,6 +472,7 @@ type apiHandler struct {
 	*householdshttp.Handler
 	*householdshttp.NotificationHandler
 	*householdshttp.InvitationHandler
+	*householdshttp.InvitationAccountHandler
 	*ledgerHandler
 	*ledgerhttp.AccountHandler
 	*ingestionhttp.ConnectionHandler

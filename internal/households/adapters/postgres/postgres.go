@@ -48,10 +48,10 @@ func (InvitationFolds) Load(ctx context.Context, tx *eventstore.Tx, id uuid.UUID
 	)
 
 	err := tx.QueryRow(ctx, `SELECT kind, code_hash, expires_at, redeemed_by, redeemed_at, issued_by, issued_at,
-		revoked_at, version, schema_version
+		revoked_at, COALESCE(claimed_issuer, ''), COALESCE(claimed_subject, ''), version, schema_version
 		FROM invitations WHERE realm_id = $1 AND id = $2`, tx.RealmID(), id).
 		Scan(&f.State.Kind, &f.State.CodeHash, &f.State.ExpiresAt, &redeemedBy, &redeemedAt, &issuedBy, &issuedAt,
-			&revokedAt, &f.Version, &f.SchemaVersion)
+			&revokedAt, &f.State.ClaimedIssuer, &f.State.ClaimedSubject, &f.Version, &f.SchemaVersion)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return eventstore.Fold[domain.InvitationState]{}, false, nil
 	}
@@ -126,17 +126,18 @@ func (InvitationFolds) Save(ctx context.Context, tx *eventstore.Tx, id uuid.UUID
 
 	args := []any{
 		id, s.Kind, s.CodeHash, s.ExpiresAt, redeemedBy, redeemedAt, f.Version, f.SchemaVersion, realm,
-		issuedBy, issuedAt, revokedAt,
+		issuedBy, issuedAt, revokedAt, nullText(s.ClaimedIssuer), nullText(s.ClaimedSubject),
 	}
 	q := `INSERT INTO invitations (id, kind, code_hash, expires_at, redeemed_by, redeemed_at, version, schema_version,
-	      realm_id, issued_by, issued_at, revoked_at)
-	      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12) ON CONFLICT (id) DO NOTHING`
+	      realm_id, issued_by, issued_at, revoked_at, claimed_issuer, claimed_subject)
+	      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14) ON CONFLICT (id) DO NOTHING`
 
 	if expected != 0 {
 		args = append(args, expected)
 		q = `UPDATE invitations SET kind = $2, code_hash = $3, expires_at = $4, redeemed_by = $5, redeemed_at = $6,
-		     version = $7, schema_version = $8, issued_by = $10, issued_at = $11, revoked_at = $12
-		     WHERE id = $1 AND realm_id = $9 AND version = $13`
+		     version = $7, schema_version = $8, issued_by = $10, issued_at = $11, revoked_at = $12,
+		     claimed_issuer = $13, claimed_subject = $14
+		     WHERE id = $1 AND realm_id = $9 AND version = $15`
 	}
 
 	tag, err := tx.Exec(ctx, q, args...)
@@ -149,22 +150,24 @@ func (InvitationFolds) Save(ctx context.Context, tx *eventstore.Tx, id uuid.UUID
 	}
 
 	return inInstanceScope(ctx, tx, func() error {
-		return saveInvitationCode(ctx, tx, id, s.CodeHash, realm, nil)
+		return saveInvitationCode(ctx, tx, id, s, realm, nil)
 	})
 }
 
-// saveInvitationCode replaces the Invitation's code lookup row. The
-// transaction must be in instance scope. realm is the Realm the Invitation
+// saveInvitationCode replaces the Invitation's lookup row, which its code
+// leads to, and the identity that claimed it, if any. The transaction must be in instance scope. realm is the Realm the Invitation
 // admits to, and household its Household, nil for a Realm-level Invitation.
-func saveInvitationCode(ctx context.Context, tx *eventstore.Tx, id uuid.UUID, hash domain.CodeHash, realm uuid.UUID,
+func saveInvitationCode(ctx context.Context, tx *eventstore.Tx, id uuid.UUID, s domain.InvitationState, realm uuid.UUID,
 	household *uuid.UUID,
 ) error {
 	if _, err := tx.Exec(ctx, `DELETE FROM invitation_codes WHERE invitation_id = $1`, id); err != nil {
 		return fmt.Errorf("replace invitation code: %w", err)
 	}
 
-	if _, err := tx.Exec(ctx, `INSERT INTO invitation_codes (code_hash, invitation_id, realm_id, household_id)
-		VALUES ($1, $2, $3, $4)`, hash, id, realm, household); err != nil {
+	if _, err := tx.Exec(ctx, `INSERT INTO invitation_codes (code_hash, invitation_id, realm_id, household_id,
+		claimed_issuer, claimed_subject)
+		VALUES ($1, $2, $3, $4, $5, $6)`, s.CodeHash, id, realm, household, nullText(s.ClaimedIssuer),
+		nullText(s.ClaimedSubject)); err != nil {
 		return fmt.Errorf("save invitation code: %w", err)
 	}
 
@@ -180,10 +183,10 @@ func loadHouseholdInvitation(ctx context.Context, tx *eventstore.Tx, id uuid.UUI
 	)
 
 	err := tx.QueryRow(ctx, `SELECT code_hash, issued_by, issued_at, expires_at, redeemed_by, redeemed_at, revoked_at,
-		version, schema_version
+		COALESCE(claimed_issuer, ''), COALESCE(claimed_subject, ''), version, schema_version
 		FROM household_invitations WHERE household_id = $1 AND id = $2`, tx.HouseholdID(), id).
 		Scan(&f.State.CodeHash, &f.State.IssuedBy, &f.State.IssuedAt, &f.State.ExpiresAt, &redeemedBy, &redeemedAt,
-			&revokedAt, &f.Version, &f.SchemaVersion)
+			&revokedAt, &f.State.ClaimedIssuer, &f.State.ClaimedSubject, &f.Version, &f.SchemaVersion)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return eventstore.Fold[domain.InvitationState]{}, false, nil
 	}
@@ -238,17 +241,18 @@ func saveHouseholdInvitation(ctx context.Context, tx *eventstore.Tx, id uuid.UUI
 
 	args := []any{
 		household, id, s.CodeHash, s.IssuedBy, s.IssuedAt, s.ExpiresAt, redeemedBy, redeemedAt,
-		f.Version, f.SchemaVersion, revokedAt,
+		f.Version, f.SchemaVersion, revokedAt, nullText(s.ClaimedIssuer), nullText(s.ClaimedSubject),
 	}
 	q := `INSERT INTO household_invitations (household_id, id, code_hash, issued_by, issued_at, expires_at,
-	      redeemed_by, redeemed_at, version, schema_version, revoked_at)
-	      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) ON CONFLICT (id) DO NOTHING`
+	      redeemed_by, redeemed_at, version, schema_version, revoked_at, claimed_issuer, claimed_subject)
+	      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13) ON CONFLICT (id) DO NOTHING`
 
 	if expected != 0 {
 		args = append(args, expected)
 		q = `UPDATE household_invitations SET code_hash = $3, issued_by = $4, issued_at = $5, expires_at = $6,
-		     redeemed_by = $7, redeemed_at = $8, version = $9, schema_version = $10, revoked_at = $11
-		     WHERE household_id = $1 AND id = $2 AND version = $12`
+		     redeemed_by = $7, redeemed_at = $8, version = $9, schema_version = $10, revoked_at = $11,
+		     claimed_issuer = $12, claimed_subject = $13
+		     WHERE household_id = $1 AND id = $2 AND version = $14`
 	}
 
 	tag, err := tx.Exec(ctx, q, args...)
@@ -263,7 +267,7 @@ func saveHouseholdInvitation(ctx context.Context, tx *eventstore.Tx, id uuid.UUI
 	realm := tx.RealmID()
 
 	return inInstanceScope(ctx, tx, func() error {
-		return saveInvitationCode(ctx, tx, id, s.CodeHash, realm, &household)
+		return saveInvitationCode(ctx, tx, id, s, realm, &household)
 	})
 }
 
@@ -299,7 +303,7 @@ func (UserFolds) Load(ctx context.Context, tx *eventstore.Tx, id uuid.UUID) (eve
 func (UserFolds) Save(ctx context.Context, tx *eventstore.Tx, id uuid.UUID, f eventstore.Fold[domain.UserState], expected int64) error {
 	s := f.State
 
-	args := []any{id, s.Issuer, s.Subject, s.InvitationID, f.Version, f.SchemaVersion, displayName(s.DisplayName)}
+	args := []any{id, s.Issuer, s.Subject, s.InvitationID, f.Version, f.SchemaVersion, nullText(s.DisplayName)}
 	q := `INSERT INTO users (id, oidc_issuer, oidc_subject, invitation_id, version, schema_version, display_name)
 	      VALUES ($1, $2, $3, $4, $5, $6, $7) ON CONFLICT (id) DO NOTHING`
 
@@ -334,13 +338,14 @@ func (UserFolds) Save(ctx context.Context, tx *eventstore.Tx, id uuid.UUID, f ev
 	return nil
 }
 
-// displayName stores a User without a display name as NULL.
-func displayName(name string) *string {
-	if name == "" {
+// nullText stores an empty string, such as the display name of a User who
+// has none, as NULL.
+func nullText(s string) *string {
+	if s == "" {
 		return nil
 	}
 
-	return &name
+	return &s
 }
 
 // Lookups implements app.Lookups.
@@ -351,19 +356,31 @@ var _ app.Lookups = Lookups{}
 // InvitationByCode implements app.Lookups.
 // The transaction must be in instance scope.
 func (Lookups) InvitationByCode(ctx context.Context, tx *eventstore.Tx, hash domain.CodeHash) (app.InvitationCode, bool, error) {
+	return findInvitation(tx.QueryRow(ctx,
+		`SELECT invitation_id, realm_id, household_id FROM invitation_codes WHERE code_hash = $1`, hash))
+}
+
+// InvitationByClaim implements app.Lookups.
+// The transaction must be in instance scope.
+func (Lookups) InvitationByClaim(ctx context.Context, tx *eventstore.Tx, id authn.Identity) (app.InvitationCode, bool, error) {
+	return findInvitation(tx.QueryRow(ctx, `SELECT invitation_id, realm_id, household_id FROM invitation_codes
+		WHERE claimed_issuer = $1 AND claimed_subject = $2`, id.Issuer, id.Subject))
+}
+
+// findInvitation reads the lookup row of an Invitation, if there is one.
+func findInvitation(row pgx.Row) (app.InvitationCode, bool, error) {
 	var (
 		found            app.InvitationCode
 		realm, household *uuid.UUID
 	)
 
-	err := tx.QueryRow(ctx, `SELECT invitation_id, realm_id, household_id FROM invitation_codes WHERE code_hash = $1`, hash).
-		Scan(&found.InvitationID, &realm, &household)
+	err := row.Scan(&found.InvitationID, &realm, &household)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return app.InvitationCode{}, false, nil
 	}
 
 	if err != nil {
-		return app.InvitationCode{}, false, fmt.Errorf("find invitation by code: %w", err)
+		return app.InvitationCode{}, false, fmt.Errorf("find invitation: %w", err)
 	}
 
 	if realm != nil {
