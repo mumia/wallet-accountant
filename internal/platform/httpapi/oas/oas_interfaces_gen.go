@@ -69,6 +69,14 @@ type CreateHouseholdRes interface {
 	createHouseholdRes()
 }
 
+type CreateInvitationAccountRes interface {
+	createInvitationAccountRes()
+}
+
+type CreateInvitationLookupRes interface {
+	createInvitationLookupRes()
+}
+
 type CreateInvitationRes interface {
 	createInvitationRes()
 }

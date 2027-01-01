@@ -1,0 +1,46 @@
+info:
+  name: Create an account from an Invitation
+  type: http
+  seq: 2
+http:
+  method: POST
+  url: '{{baseUrl}}/invitation-accounts'
+  body:
+    type: json
+    data: |-
+      {
+        "code": "string",
+        "email": "ana@example.com",
+        "display_name": "Ana"
+      }
+docs: |-
+  Claims an open Invitation of any kind for a new identity, creates
+  that identity at the OpenID Connect provider, and has the provider
+  email the person a link to set their password (ADR-0031). It needs
+  no token. The answer is 202 with no body: the email is on its way,
+  and the link is never returned. Once the person has set a password
+  and signed in, they redeem the Invitation with `createRegistration`,
+  without the code.
+
+  Calling it again while the Invitation is `CLAIMED_PENDING` sends the
+  email again and answers the same way. The email goes to the address
+  given first, whatever address this request has, unless the account
+  was never created. A new email invalidates the previous link. At
+  most one email a minute is sent for an Invitation; a call within
+  that minute answers 202 and sends nothing.
+
+  An unknown, expired, superseded, revoked or already used code gets
+  422 `/problems/invalid-invitation`, and a display name of only
+  spaces 422 `/problems/invalid-user`. The other refusals:
+
+  - 409 `/problems/login-name-taken`: the email already has an
+    account. The Invitation isn't claimed: sign in and redeem the code
+    instead;
+  - 409 `/problems/invitation-claimed`: the account that claimed the
+    Invitation already has a credential: sign in with it instead;
+  - 409 `/problems/account-creation-unavailable`: this instance
+    doesn't create accounts: sign in and redeem the code instead;
+  - 503 `/problems/identity-provider-unavailable`: the provider
+    failed. The claim stands, so the same request can be retried.
+
+  Operation `createInvitationAccount`.

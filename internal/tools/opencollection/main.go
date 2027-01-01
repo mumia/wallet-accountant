@@ -3,12 +3,13 @@
 // that Bruno 3 opens. `make generate` runs it.
 //
 // The collection signs in to the instance's OpenID Connect provider with the
-// authorization code flow and PKCE, and every request inherits that. There is
-// one folder per tag and one request per operation, with path parameters
-// taken from collection variables of the same name, a fresh Idempotency-Key
-// on every POST, and a request body built from the schema's examples. A
-// request that creates a resource stores the new ID in the variable that
-// names it, so the next request can use it.
+// authorization code flow and PKCE, and every request inherits that, except
+// those of operations that need no token (`security: []`). There is one
+// folder per tag and one request per operation, with path parameters taken
+// from collection variables of the same name, a fresh Idempotency-Key on
+// every POST that takes one, and a request body built from the schema's
+// examples. A request that creates a resource stores the new ID in the
+// variable that names it, so the next request can use it.
 //
 // It owns opencollection.yml and the tag folders: anything
 // changed there in Bruno is overwritten on the next run.
@@ -129,6 +130,9 @@ type operation struct {
 	Description string `yaml:"description"`
 	Tags        []string
 	Parameters  []parameter `yaml:"parameters"`
+	// Security is nil when the operation inherits the contract's bearer
+	// token, and empty (`security: []`) when it needs none.
+	Security    *[]map[string][]string `yaml:"security"`
 	RequestBody *struct {
 		Content map[string]struct {
 			Schema *schema `yaml:"schema"`
@@ -140,6 +144,9 @@ type operation struct {
 		} `yaml:"content"`
 	} `yaml:"responses"`
 }
+
+// public reports whether the operation needs no token.
+func (o operation) public() bool { return o.Security != nil && len(*o.Security) == 0 }
 
 type parameter struct {
 	Ref         string  `yaml:"$ref"`
@@ -342,7 +349,7 @@ type http struct {
 	Params  []param    `yaml:"params,omitempty"`
 	Headers []keyValue `yaml:"headers,omitempty"`
 	Body    any        `yaml:"body,omitempty"`
-	Auth    string     `yaml:"auth"`
+	Auth    string     `yaml:"auth,omitempty"` // absent means no authentication
 }
 
 type param struct {
@@ -563,6 +570,10 @@ func (d *document) request(op operation, seq int, ids []parameter) (request, err
 			Auth:   "inherit",
 		},
 		Docs: strings.TrimSpace(op.Description) + "\n\nOperation `" + op.OperationID + "`.",
+	}
+
+	if op.public() {
+		req.HTTP.Auth = ""
 	}
 
 	for _, p := range op.Parameters {

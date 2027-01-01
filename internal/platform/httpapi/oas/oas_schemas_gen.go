@@ -2256,6 +2256,23 @@ type CreateHouseholdUnprocessableEntity Problem
 
 func (*CreateHouseholdUnprocessableEntity) createHouseholdRes() {}
 
+// CreateInvitationAccountAccepted is response for CreateInvitationAccount operation.
+type CreateInvitationAccountAccepted struct{}
+
+func (*CreateInvitationAccountAccepted) createInvitationAccountRes() {}
+
+type CreateInvitationAccountConflict Problem
+
+func (*CreateInvitationAccountConflict) createInvitationAccountRes() {}
+
+type CreateInvitationAccountServiceUnavailable Problem
+
+func (*CreateInvitationAccountServiceUnavailable) createInvitationAccountRes() {}
+
+type CreateInvitationAccountUnprocessableEntity Problem
+
+func (*CreateInvitationAccountUnprocessableEntity) createInvitationAccountRes() {}
+
 type CreateInvitationNotFound Problem
 
 func (*CreateInvitationNotFound) createInvitationRes() {}
@@ -3630,6 +3647,45 @@ func (s *Invitation) SetExpiresAt(val time.Time) {
 	s.ExpiresAt = val
 }
 
+// The Invitation code to claim, and the person the account is for.
+// Ref: #/components/schemas/InvitationAccountCreation
+type InvitationAccountCreation struct {
+	Code InvitationCode `json:"code"`
+	// Where the link to set a password is sent, and the account's login name.
+	Email       string      `json:"email"`
+	DisplayName DisplayName `json:"display_name"`
+}
+
+// GetCode returns the value of Code.
+func (s *InvitationAccountCreation) GetCode() InvitationCode {
+	return s.Code
+}
+
+// GetEmail returns the value of Email.
+func (s *InvitationAccountCreation) GetEmail() string {
+	return s.Email
+}
+
+// GetDisplayName returns the value of DisplayName.
+func (s *InvitationAccountCreation) GetDisplayName() DisplayName {
+	return s.DisplayName
+}
+
+// SetCode sets the value of Code.
+func (s *InvitationAccountCreation) SetCode(val InvitationCode) {
+	s.Code = val
+}
+
+// SetEmail sets the value of Email.
+func (s *InvitationAccountCreation) SetEmail(val string) {
+	s.Email = val
+}
+
+// SetDisplayName sets the value of DisplayName.
+func (s *InvitationAccountCreation) SetDisplayName(val DisplayName) {
+	s.DisplayName = val
+}
+
 type InvitationCode string
 
 // A Realm's or a Household's open Invitations.
@@ -3651,6 +3707,56 @@ func (s *InvitationList) SetItems(val []Invitation) {
 
 func (*InvitationList) listInvitationsRes()      {}
 func (*InvitationList) listRealmInvitationsRes() {}
+
+// What the holder of an Invitation code can do with it.
+// Ref: #/components/schemas/InvitationLookup
+type InvitationLookup struct {
+	// `OPEN`: nobody claimed it, so it can be redeemed after signing in, or an account created from it.
+	// `CLAIMED_PENDING`: an account was created from it and has no credential yet, so the email can be
+	// sent again. `CLAIMED_ACTIVE`: that account has a credential, so its owner signs in.
+	State string `json:"state"`
+	// Whether this instance can create accounts from Invitations; when false, the invite page offers only
+	// signing in.
+	AccountCreationAvailable bool `json:"account_creation_available"`
+}
+
+// GetState returns the value of State.
+func (s *InvitationLookup) GetState() string {
+	return s.State
+}
+
+// GetAccountCreationAvailable returns the value of AccountCreationAvailable.
+func (s *InvitationLookup) GetAccountCreationAvailable() bool {
+	return s.AccountCreationAvailable
+}
+
+// SetState sets the value of State.
+func (s *InvitationLookup) SetState(val string) {
+	s.State = val
+}
+
+// SetAccountCreationAvailable sets the value of AccountCreationAvailable.
+func (s *InvitationLookup) SetAccountCreationAvailable(val bool) {
+	s.AccountCreationAvailable = val
+}
+
+func (*InvitationLookup) createInvitationLookupRes() {}
+
+// The Invitation code to look up.
+// Ref: #/components/schemas/InvitationLookupCreation
+type InvitationLookupCreation struct {
+	Code InvitationCode `json:"code"`
+}
+
+// GetCode returns the value of Code.
+func (s *InvitationLookupCreation) GetCode() InvitationCode {
+	return s.Code
+}
+
+// SetCode sets the value of Code.
+func (s *InvitationLookupCreation) SetCode(val InvitationCode) {
+	s.Code = val
+}
 
 // A new Invitation to a Realm or to a Household, with the code only this response carries.
 // Ref: #/components/schemas/IssuedInvitation
@@ -6365,6 +6471,52 @@ func (o OptRealmName) Or(d RealmName) RealmName {
 	return d
 }
 
+// NewOptRedeemedInvitationCode returns new OptRedeemedInvitationCode with value set to v.
+func NewOptRedeemedInvitationCode(v RedeemedInvitationCode) OptRedeemedInvitationCode {
+	return OptRedeemedInvitationCode{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptRedeemedInvitationCode is optional RedeemedInvitationCode.
+type OptRedeemedInvitationCode struct {
+	Value RedeemedInvitationCode
+	Set   bool
+}
+
+// IsSet returns true if OptRedeemedInvitationCode was set.
+func (o OptRedeemedInvitationCode) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptRedeemedInvitationCode) Reset() {
+	var v RedeemedInvitationCode
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptRedeemedInvitationCode) SetTo(v RedeemedInvitationCode) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptRedeemedInvitationCode) Get() (v RedeemedInvitationCode, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptRedeemedInvitationCode) Or(d RedeemedInvitationCode) RedeemedInvitationCode {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptResembledImportedTransaction returns new OptResembledImportedTransaction with value set to v.
 func NewOptResembledImportedTransaction(v ResembledImportedTransaction) OptResembledImportedTransaction {
 	return OptResembledImportedTransaction{
@@ -7080,7 +7232,8 @@ func (s *Problem) SetInstance(val OptString) {
 	s.Instance = val
 }
 
-func (*Problem) listCurrenciesRes() {}
+func (*Problem) createInvitationLookupRes() {}
+func (*Problem) listCurrenciesRes()         {}
 
 // ProblemStatusCode wraps Problem with StatusCode.
 type ProblemStatusCode struct {
@@ -7277,6 +7430,8 @@ func (s *Recurrence) SetDayOfMonth(val OptInt32) {
 
 type RecurrenceKind string
 
+type RedeemedInvitationCode string
+
 // What redeeming an Invitation admitted the User to.
 // Ref: #/components/schemas/Redemption
 type Redemption struct {
@@ -7307,15 +7462,15 @@ func (s *Redemption) SetHousehold(val OptHousehold) {
 func (*Redemption) createRedemptionRes()   {}
 func (*Redemption) createRegistrationRes() {}
 
-// An Invitation code redeemed by a User and, for a bootstrap code, the Realm's name.
+// The Invitation a User redeems and, for a bootstrap Invitation, the Realm's name.
 // Ref: #/components/schemas/RedemptionCreation
 type RedemptionCreation struct {
-	InvitationCode InvitationCode `json:"invitation_code"`
-	RealmName      OptRealmName   `json:"realm_name"`
+	InvitationCode OptRedeemedInvitationCode `json:"invitation_code"`
+	RealmName      OptRealmName              `json:"realm_name"`
 }
 
 // GetInvitationCode returns the value of InvitationCode.
-func (s *RedemptionCreation) GetInvitationCode() InvitationCode {
+func (s *RedemptionCreation) GetInvitationCode() OptRedeemedInvitationCode {
 	return s.InvitationCode
 }
 
@@ -7325,7 +7480,7 @@ func (s *RedemptionCreation) GetRealmName() OptRealmName {
 }
 
 // SetInvitationCode sets the value of InvitationCode.
-func (s *RedemptionCreation) SetInvitationCode(val InvitationCode) {
+func (s *RedemptionCreation) SetInvitationCode(val OptRedeemedInvitationCode) {
 	s.InvitationCode = val
 }
 
@@ -7334,17 +7489,17 @@ func (s *RedemptionCreation) SetRealmName(val OptRealmName) {
 	s.RealmName = val
 }
 
-// An Invitation code to redeem, the new User's display name and, for a bootstrap code, the Realm's
+// The Invitation to redeem, the new User's display name and, for a bootstrap Invitation, the Realm's
 // name.
 // Ref: #/components/schemas/Registration
 type Registration struct {
-	InvitationCode InvitationCode `json:"invitation_code"`
-	DisplayName    DisplayName    `json:"display_name"`
-	RealmName      OptRealmName   `json:"realm_name"`
+	InvitationCode OptRedeemedInvitationCode `json:"invitation_code"`
+	DisplayName    DisplayName               `json:"display_name"`
+	RealmName      OptRealmName              `json:"realm_name"`
 }
 
 // GetInvitationCode returns the value of InvitationCode.
-func (s *Registration) GetInvitationCode() InvitationCode {
+func (s *Registration) GetInvitationCode() OptRedeemedInvitationCode {
 	return s.InvitationCode
 }
 
@@ -7359,7 +7514,7 @@ func (s *Registration) GetRealmName() OptRealmName {
 }
 
 // SetInvitationCode sets the value of InvitationCode.
-func (s *Registration) SetInvitationCode(val InvitationCode) {
+func (s *Registration) SetInvitationCode(val OptRedeemedInvitationCode) {
 	s.InvitationCode = val
 }
 

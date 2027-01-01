@@ -120,7 +120,14 @@ paths:
       operationId: createRegistration
       summary: Redeem an Invitation to register
       description: |
-        Redeems an Invitation code of any kind for an Unregistered caller,
+        Registering always redeems an Invitation. `invitation_code` is
+        required unless the caller's account was created from an Invitation
+        with `createInvitationAccount`: that account already claimed its
+        Invitation with the code, and redeems it without sending the code
+        again (ADR-0031). Without a code and without a claimed Invitation,
+        the answer is 422 `/problems/invalid-invitation`.
+
+        Redeems an Invitation of any kind for an Unregistered caller,
         making the signed-in identity a User with the display name it
         gives (ADR-0017), or giving that name to the User of one removed
         from every Realm, and admitting them to the code's Realm
@@ -147,6 +154,11 @@ paths:
         `/problems/invalid-user`. A caller admitted to any Realm gets 409
         `/problems/already-registered`, and redeems the code with
         `createRedemption` instead.
+
+        A claimed Invitation that has expired, been revoked or been used
+        also gets 422 `/problems/invalid-invitation`, and so does its code
+        when anyone but the claimant sends it. A claimed bootstrap
+        Invitation still needs `realm_name`.
 
         `display_name` is required since `v0.4.0`.
       tags:
@@ -179,8 +191,15 @@ paths:
       operationId: createRedemption
       summary: Redeem an Invitation as a User
       description: |
-        Redeems an Invitation code of any kind as a User, admitting them to
-        the code's Realm unless they already are (ADR-0030):
+        This always redeems an Invitation. `invitation_code` is
+        required unless the caller's account was created from an Invitation
+        with `createInvitationAccount`: that account already claimed its
+        Invitation with the code, and redeems it without sending the code
+        again (ADR-0031). Without a code and without a claimed Invitation,
+        the answer is 422 `/problems/invalid-invitation`.
+
+        Redeems an Invitation of any kind as a User, admitting them to
+        its Realm unless they already are (ADR-0030):
 
         - a bootstrap Invitation also makes them the Realm's first
           Operator, and needs `realm_name`, which names the Realm. Without
@@ -208,6 +227,11 @@ paths:
         An Unregistered caller gets 403 `/problems/registration-required`,
         and redeems the code with `createRegistration` instead.
 
+        A claimed Invitation that has expired, been revoked or been used
+        also gets 422 `/problems/invalid-invitation`, and so does its code
+        when anyone but the claimant sends it. A claimed bootstrap
+        Invitation still needs `realm_name`.
+
         It replaces `createMembership` (`POST /memberships`).
       tags:
         - Users
@@ -234,6 +258,92 @@ paths:
           $ref: '#/components/responses/Conflict'
         '422':
           $ref: '#/components/responses/UnprocessableEntity'
+        default:
+          $ref: '#/components/responses/Problem'
+  /invitation-lookups:
+    post:
+      operationId: createInvitationLookup
+      summary: Look up an Invitation code
+      description: |
+        Says what the holder of an Invitation code of any kind can do with
+        it, for the invite page (ADR-0031). It needs no token, and changes
+        nothing. The code goes in the body, never in a URL.
+
+        It never names the Realm or the Household. An unknown, expired,
+        superseded, revoked or already used code gets 422
+        `/problems/invalid-invitation`, one generic problem, so codes can't
+        be probed.
+      tags:
+        - Invitations
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InvitationLookupCreation'
+      responses:
+        '200':
+          description: The Invitation's state, and whether an account can be created from it
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvitationLookup'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        default:
+          $ref: '#/components/responses/Problem'
+  /invitation-accounts:
+    post:
+      operationId: createInvitationAccount
+      summary: Create an account from an Invitation
+      description: |
+        Claims an open Invitation of any kind for a new identity, creates
+        that identity at the OpenID Connect provider, and has the provider
+        email the person a link to set their password (ADR-0031). It needs
+        no token. The answer is 202 with no body: the email is on its way,
+        and the link is never returned. Once the person has set a password
+        and signed in, they redeem the Invitation with `createRegistration`,
+        without the code.
+
+        Calling it again while the Invitation is `CLAIMED_PENDING` sends the
+        email again and answers the same way. The email goes to the address
+        given first, whatever address this request has, unless the account
+        was never created. A new email invalidates the previous link. At
+        most one email a minute is sent for an Invitation; a call within
+        that minute answers 202 and sends nothing.
+
+        An unknown, expired, superseded, revoked or already used code gets
+        422 `/problems/invalid-invitation`, and a display name of only
+        spaces 422 `/problems/invalid-user`. The other refusals:
+
+        - 409 `/problems/login-name-taken`: the email already has an
+          account. The Invitation isn't claimed: sign in and redeem the code
+          instead;
+        - 409 `/problems/invitation-claimed`: the account that claimed the
+          Invitation already has a credential: sign in with it instead;
+        - 409 `/problems/account-creation-unavailable`: this instance
+          doesn't create accounts: sign in and redeem the code instead;
+        - 503 `/problems/identity-provider-unavailable`: the provider
+          failed. The claim stands, so the same request can be retried.
+      tags:
+        - Invitations
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InvitationAccountCreation'
+      responses:
+        '202':
+          description: The email with the link to set a password is on its way
+        '409':
+          $ref: '#/components/responses/InvitationAccountConflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '503':
+          $ref: '#/components/responses/IdentityProviderUnavailable'
         default:
           $ref: '#/components/responses/Problem'
   /currencies:
@@ -3801,6 +3911,26 @@ components:
         application/problem+json:
           schema:
             $ref: '#/components/schemas/Problem'
+    InvitationAccountConflict:
+      description: |
+        No account can be created from the Invitation: the email already has
+        one (`/problems/login-name-taken`), the account that claimed the
+        Invitation already has a credential
+        (`/problems/invitation-claimed`), or this instance doesn't create
+        accounts (`/problems/account-creation-unavailable`)
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    IdentityProviderUnavailable:
+      description: |
+        The OpenID Connect provider failed
+        (`/problems/identity-provider-unavailable`). The Invitation stays
+        claimed, so the same request can be retried.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
     NotFound:
       description: The resource doesn't exist, or the caller may not know it does
       content:
@@ -3966,13 +4096,14 @@ components:
           $ref: '#/components/schemas/DisplayName'
     Registration:
       type: object
-      description: An Invitation code to redeem, the new User's display name and, for a bootstrap code, the Realm's name
+      description: |
+        The Invitation to redeem, the new User's display name and, for a
+        bootstrap Invitation, the Realm's name
       required:
-        - invitation_code
         - display_name
       properties:
         invitation_code:
-          $ref: '#/components/schemas/InvitationCode'
+          $ref: '#/components/schemas/RedeemedInvitationCode'
         display_name:
           $ref: '#/components/schemas/DisplayName'
         realm_name:
@@ -3982,16 +4113,74 @@ components:
       minLength: 1
       maxLength: 256
       description: The Invitation code, exactly as it was handed out
+    RedeemedInvitationCode:
+      type: string
+      minLength: 1
+      maxLength: 256
+      description: |
+        The Invitation code, exactly as it was handed out. Required unless
+        the caller's account was created from an Invitation with
+        `createInvitationAccount`, which already claimed it.
     RedemptionCreation:
       type: object
-      description: An Invitation code redeemed by a User and, for a bootstrap code, the Realm's name
-      required:
-        - invitation_code
+      description: |
+        The Invitation a User redeems and, for a bootstrap Invitation, the
+        Realm's name
       properties:
         invitation_code:
-          $ref: '#/components/schemas/InvitationCode'
+          $ref: '#/components/schemas/RedeemedInvitationCode'
         realm_name:
           $ref: '#/components/schemas/RealmName'
+    InvitationLookupCreation:
+      type: object
+      description: The Invitation code to look up
+      required:
+        - code
+      properties:
+        code:
+          $ref: '#/components/schemas/InvitationCode'
+    InvitationLookup:
+      type: object
+      description: What the holder of an Invitation code can do with it
+      required:
+        - state
+        - account_creation_available
+      properties:
+        state:
+          type: string
+          description: |
+            `OPEN`: nobody claimed it, so it can be redeemed after signing
+            in, or an account created from it. `CLAIMED_PENDING`: an account
+            was created from it and has no credential yet, so the email can
+            be sent again. `CLAIMED_ACTIVE`: that account has a credential,
+            so its owner signs in.
+          x-extensible-enum:
+            - OPEN
+            - CLAIMED_PENDING
+            - CLAIMED_ACTIVE
+          example: OPEN
+        account_creation_available:
+          type: boolean
+          description: Whether this instance can create accounts from Invitations; when false, the invite page offers only signing in
+          example: true
+    InvitationAccountCreation:
+      type: object
+      description: The Invitation code to claim, and the person the account is for
+      required:
+        - code
+        - email
+        - display_name
+      properties:
+        code:
+          $ref: '#/components/schemas/InvitationCode'
+        email:
+          type: string
+          format: email
+          maxLength: 200
+          description: Where the link to set a password is sent, and the account's login name
+          example: ana@example.com
+        display_name:
+          $ref: '#/components/schemas/DisplayName'
     Redemption:
       type: object
       description: What redeeming an Invitation admitted the User to

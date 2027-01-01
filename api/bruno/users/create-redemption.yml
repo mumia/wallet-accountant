@@ -18,8 +18,15 @@ http:
       }
   auth: inherit
 docs: |-
-  Redeems an Invitation code of any kind as a User, admitting them to
-  the code's Realm unless they already are (ADR-0030):
+  This always redeems an Invitation. `invitation_code` is
+  required unless the caller's account was created from an Invitation
+  with `createInvitationAccount`: that account already claimed its
+  Invitation with the code, and redeems it without sending the code
+  again (ADR-0031). Without a code and without a claimed Invitation,
+  the answer is 422 `/problems/invalid-invitation`.
+
+  Redeems an Invitation of any kind as a User, admitting them to
+  its Realm unless they already are (ADR-0030):
 
   - a bootstrap Invitation also makes them the Realm's first
     Operator, and needs `realm_name`, which names the Realm. Without
@@ -46,6 +53,11 @@ docs: |-
   either code stays unused too.
   An Unregistered caller gets 403 `/problems/registration-required`,
   and redeems the code with `createRegistration` instead.
+
+  A claimed Invitation that has expired, been revoked or been used
+  also gets 422 `/problems/invalid-invitation`, and so does its code
+  when anyone but the claimant sends it. A claimed bootstrap
+  Invitation still needs `realm_name`.
 
   It replaces `createMembership` (`POST /memberships`).
 

@@ -100,7 +100,12 @@ func (h *Handler) CreateRegistration(ctx context.Context, req *oas.Registration,
 		return nil, errNoIdentity
 	}
 
-	redeemed, err := h.users.Register(ctx, id, string(req.InvitationCode), string(req.DisplayName),
+	code, ok := req.InvitationCode.Get()
+	if !ok {
+		return h.registerClaimed()
+	}
+
+	redeemed, err := h.users.Register(ctx, id, string(code), string(req.DisplayName),
 		string(req.RealmName.Or("")))
 
 	switch {

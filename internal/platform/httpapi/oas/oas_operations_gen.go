@@ -24,6 +24,8 @@ const (
 	CreateConnectionOperation                    OperationName = "CreateConnection"
 	CreateHouseholdOperation                     OperationName = "CreateHousehold"
 	CreateInvitationOperation                    OperationName = "CreateInvitation"
+	CreateInvitationAccountOperation             OperationName = "CreateInvitationAccount"
+	CreateInvitationLookupOperation              OperationName = "CreateInvitationLookup"
 	CreateRealmInvitationOperation               OperationName = "CreateRealmInvitation"
 	CreateRedemptionOperation                    OperationName = "CreateRedemption"
 	CreateRegistrationOperation                  OperationName = "CreateRegistration"
