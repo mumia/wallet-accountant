@@ -136,6 +136,21 @@ oidc:
     backoffLimit: 5
     resources: {}
 
+# Creating accounts from Invitations (ADR-0031): the app creates the person's
+# user in Zitadel, which emails them a link to set a password. Zitadel only,
+# and it needs an active SMTP provider there (README.md, "Creating accounts").
+identityProvisioning:
+  enabled: false
+  # The Zitadel organisation users are created in.
+  usersOrgId: ""
+  # A personal access token of a machine user that is ORG_USER_MANAGER of
+  # that organisation, and nothing else.
+  tokenSecret:
+    name: ""
+    key: pat
+  # Zitadel's public address. Defaults to the issuer.
+  apiUrl: ""
+
 # An extra CA certificate (PEM) trusted by the app, migrate and the Zitadel
 # setup Job, such as the local mkcert CA, so they reach an issuer whose
 # certificate it signed. The setup Job trusts only this CA when it is set.

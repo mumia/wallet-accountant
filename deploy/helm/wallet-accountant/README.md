@@ -8,7 +8,8 @@ Installs Wallet Accountant (ADR-0020):
 - a Gateway API `HTTPRoute` for the app's host: `/api` to the app, every other path to the UI (ADR-0021);
 - optionally, the UI (`ui.enabled`, `docs/architecture/ui-contract.md`), with a writable `/tmp` emptyDir under its read-only root filesystem;
 - optionally, a single-tenant CloudNativePG database (`database.mode: managed`, ADR-0023);
-- optionally, a Job that sets Zitadel up for the app (`oidc.zitadelSetup.enabled`, ADR-0022).
+- optionally, a Job that sets Zitadel up for the app (`oidc.zitadelSetup.enabled`, ADR-0022);
+- optionally, creating accounts in Zitadel for people with an Invitation (`identityProvisioning.enabled`, ADR-0031).
 
 `values.schema.json` rejects bad values at install. `make lint-chart` runs `helm lint`, `helm template` with every combination of database mode, Zitadel setup and UI slot, the schema's rejections, and kubeconform (`test/`). `test/stand-in-ui/` is a test fixture for the UI slot (`make local-smoke`); `.helmignore` keeps all of `test/` out of the package.
 
@@ -114,6 +115,10 @@ The other images the chart runs (the collector's, `collector.image.*`, and the Z
 | `oidc.zitadelSetup.apiClients.redirectUris` | Bruno's callbacks | The redirect URIs of `api-clients` |
 | `oidc.zitadelSetup.tokenLifetimes.*` | access `900s`, ID `43200s`, refresh idle `2592000s`, refresh `7776000s` | The instance's token lifetimes, in seconds |
 | `oidc.zitadelSetup.image.*` | `curlimages/curl:8.17.0` | The Job's image |
+| `identityProvisioning.enabled` | `false` | Let people with an Invitation create an account ("Creating accounts", below) |
+| `identityProvisioning.usersOrgId` | `""` | The Zitadel organisation users are created in (`WA_IDP_USERS_ORG_ID`). Required with it. Quote an ID that is all digits |
+| `identityProvisioning.tokenSecret.name`, `.key` | `""`, `pat` | The Secret with the machine user's personal access token (`WA_IDP_PROVISIONING_TOKEN`). Required with it. Only the Deployment that serves the API gets it |
+| `identityProvisioning.apiUrl` | the issuer | Zitadel's API (`WA_IDP_API_URL`). It must be the public address: Zitadel builds the emailed link from the address it is called at |
 | `trust.caConfigMap.name`, `.key` | `""`, `ca.crt` | A ConfigMap with an extra CA certificate that the app, `migrate` and the setup Job trust, such as a local mkcert CA |
 | `collector.enabled` | `true` | Run the OpenTelemetry Collector |
 | `collector.exporters` | `{nop: {}}` | Collector exporters, as in its configuration |
@@ -155,6 +160,23 @@ It runs `files/zitadel-setup.sh` after every install and upgrade. It is idempote
 5. writes the client IDs to the OIDC ConfigMap.
 
 Its ServiceAccount may create that ConfigMap, patch it, and patch the UI Deployment, nothing else.
+
+## Creating accounts
+
+With `identityProvisioning.enabled`, someone with an Invitation and no account can create one (ADR-0031): the app creates their user in Zitadel, and Zitadel emails them a link to set a password. Without it they sign in with an account they already have. It works with Zitadel only, and the chart sets none of this up there:
+
+- **An active SMTP provider.** Without one the email never arrives, and the app can't tell.
+- **An organisation for app users**, apart from the one whose users administer anything else. Its login policy should force MFA, allow no self-registration, and set `defaultRedirectUri` to `https://<route.hostname>/invite/done`, where people land after setting their password.
+- **A machine user** whose only role is `ORG_USER_MANAGER` of that organisation, and a personal access token of it in a Secret.
+
+```yaml
+identityProvisioning:
+  enabled: true
+  usersOrgId: "123456789012345678"
+  tokenSecret: { name: wallet-accountant-provisioner }
+```
+
+The app reads the token when it starts, so restart it after changing the Secret.
 
 ## Managed database
 

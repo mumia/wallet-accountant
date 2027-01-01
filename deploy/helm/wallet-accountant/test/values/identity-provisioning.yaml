@@ -1,0 +1,5 @@
+identityProvisioning:
+  enabled: true
+  usersOrgId: "406578388988330017"
+  tokenSecret:
+    name: wa-provisioner

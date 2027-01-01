@@ -47,6 +47,9 @@ spec:
           env:
             {{- include "wa.appEnv" $ | nindent 12 }}
           {{- if $serves }}
+            {{- with (include "wa.identityProvisioningEnv" $) }}
+            {{- . | nindent 12 }}
+            {{- end }}
           ports:
             - name: http
               containerPort: 8080

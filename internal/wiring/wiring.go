@@ -78,7 +78,8 @@ type Options struct {
 	// Authenticator replaces the OpenID Connect adapter.
 	Authenticator authn.Authenticator
 	// IdentityProvisioner replaces creating identities at the OpenID
-	// Connect provider (ADR-0031), which is off without it.
+	// Connect provider (ADR-0031), which is otherwise Zitadel's when the
+	// configuration has a token and a users org, and off when not.
 	IdentityProvisioner householdsapp.IdentityProvisioner
 	// Listener replaces listening on cfg.HTTPAddr.
 	Listener net.Listener
@@ -159,7 +160,7 @@ func runAPI(ctx context.Context, cfg config.Config, tel *telemetry.Telemetry, op
 
 	provisioner := opts.IdentityProvisioner
 	if provisioner == nil {
-		provisioner = idp.Disabled{}
+		provisioner = newIdentityProvisioner(ctx, cfg, tel)
 	}
 
 	contexts := NewContexts(pool, now)
@@ -223,6 +224,23 @@ func runAPI(ctx context.Context, cfg config.Config, tel *telemetry.Telemetry, op
 	tel.Logger.InfoContext(ctx, "api stopped")
 
 	return nil
+}
+
+// newIdentityProvisioner returns Zitadel's provisioner when it is configured,
+// and the disabled one when not.
+func newIdentityProvisioner(ctx context.Context, cfg config.Config, tel *telemetry.Telemetry) householdsapp.IdentityProvisioner {
+	if cfg.IdentityProvisioning() {
+		tel.Logger.InfoContext(ctx, "identity provisioning on", "api_url", cfg.IDPAPIURL, "users_org_id", cfg.IDPUsersOrgID)
+
+		return idp.NewZitadel(cfg.IDPAPIURL, string(cfg.IDPProvisioningToken), cfg.IDPUsersOrgID)
+	}
+
+	if cfg.IDPProvisioningToken != "" || cfg.IDPUsersOrgID != "" {
+		tel.Logger.WarnContext(ctx,
+			"identity provisioning off: it needs both WA_IDP_PROVISIONING_TOKEN and WA_IDP_USERS_ORG_ID")
+	}
+
+	return idp.Disabled{}
 }
 
 // runWorker forwards events to every deferred handler, and runs every
