@@ -28,7 +28,12 @@ func (Disabled) LoginNameExists(context.Context, string) (bool, error) { return 
 func (Disabled) CreateUser(context.Context, string, string, string) error { return ErrDisabled }
 
 // HasAuthMethod implements app.IdentityProvisioner.
-func (Disabled) HasAuthMethod(context.Context, string) (bool, error) { return false, ErrDisabled }
+func (Disabled) HasAuthMethod(context.Context, string) (has, exists bool, err error) {
+	return false, false, ErrDisabled
+}
 
 // SendSetupEmail implements app.IdentityProvisioner.
 func (Disabled) SendSetupEmail(context.Context, string) error { return ErrDisabled }
+
+// DeleteUser implements app.IdentityProvisioner.
+func (Disabled) DeleteUser(context.Context, string) error { return ErrDisabled }

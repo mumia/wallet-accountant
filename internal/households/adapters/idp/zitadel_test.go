@@ -51,6 +51,7 @@ const (
 	get     = "GET /v2/users/" + userID
 	methods = "GET /v2/users/" + userID + "/authentication_methods"
 	invite  = "POST /v2/users/" + userID + "/invite_code"
+	remove  = "DELETE /v2/users/" + userID
 )
 
 // zitadel is a server that gives each operation its canned answer and keeps
@@ -203,13 +204,17 @@ func TestZitadelHasAuthMethod(t *testing.T) {
 	t.Parallel()
 
 	for _, tc := range []struct {
-		name    string
-		answer  answer
-		want    bool
-		wantErr bool
+		name       string
+		answer     answer
+		want       bool
+		wantExists bool
+		wantErr    bool
 	}{
-		{name: "none", answer: answer{http.StatusOK, `{"details":{}}`}},
-		{name: "password", answer: answer{http.StatusOK, `{"authMethodTypes":["AUTHENTICATION_METHOD_TYPE_PASSWORD"]}`}, want: true},
+		{name: "none", answer: answer{http.StatusOK, `{"details":{}}`}, wantExists: true},
+		{
+			name: "password", answer: answer{http.StatusOK, `{"authMethodTypes":["AUTHENTICATION_METHOD_TYPE_PASSWORD"]}`},
+			want: true, wantExists: true,
+		},
 		{name: "no such user", answer: notFound},
 		{name: "a token without rights", answer: noMembership, wantErr: true},
 		{name: "not JSON", answer: answer{http.StatusOK, "<html>" + email}, wantErr: true},
@@ -217,9 +222,36 @@ func TestZitadelHasAuthMethod(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 
-			got, err := newZitadel(t, map[string]answer{methods: tc.answer}).HasAuthMethod(t.Context(), userID)
-			if got != tc.want || (err != nil) != tc.wantErr {
-				t.Errorf("HasAuthMethod = %t, %v, want %t, error %t", got, err, tc.want, tc.wantErr)
+			got, exists, err := newZitadel(t, map[string]answer{methods: tc.answer}).HasAuthMethod(t.Context(), userID)
+			if got != tc.want || exists != tc.wantExists || (err != nil) != tc.wantErr {
+				t.Errorf("HasAuthMethod = %t, %t, %v, want %t, %t, error %t", got, exists, err,
+					tc.want, tc.wantExists, tc.wantErr)
+			}
+		})
+	}
+}
+
+// A 404 alone doesn't say the user is gone: a token without rights gets one
+// too, and so does everyone while the Gateway has no Zitadel behind it.
+func TestZitadelDeletesAUser(t *testing.T) {
+	t.Parallel()
+
+	for _, tc := range []struct {
+		name    string
+		answer  answer
+		wantErr bool
+	}{
+		{name: "deleted", answer: answer{http.StatusOK, `{"details":{}}`}},
+		{name: "already gone", answer: failure(http.StatusNotFound, "COMMAND-bd4ir1mblj")},
+		{name: "a token without rights", answer: noMembership, wantErr: true},
+		{name: "no Zitadel", answer: answer{http.StatusNotFound, "404 page not found"}, wantErr: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			err := newZitadel(t, map[string]answer{remove: tc.answer}).DeleteUser(t.Context(), userID)
+			if (err != nil) != tc.wantErr {
+				t.Errorf("DeleteUser = %v, want error %t", err, tc.wantErr)
 			}
 		})
 	}
@@ -250,20 +282,21 @@ func TestZitadelErrorsHoldNothingPersonalOrSecret(t *testing.T) {
 	gone.Close()
 
 	for name, z := range map[string]app.IdentityProvisioner{
-		"refused": newZitadel(t, map[string]answer{search: refused, create: refused, methods: refused, invite: refused}),
-		"odd ID":  newZitadel(t, map[string]answer{search: odd, create: odd, methods: odd, invite: odd}),
+		"refused": newZitadel(t, map[string]answer{search: refused, create: refused, methods: refused, invite: refused, remove: refused}),
+		"odd ID":  newZitadel(t, map[string]answer{search: odd, create: odd, methods: odd, invite: odd, remove: odd}),
 		"redirect": newZitadel(t, map[string]answer{
-			search: redirect, create: redirect, methods: redirect, invite: redirect,
+			search: redirect, create: redirect, methods: redirect, invite: redirect, remove: redirect,
 		}),
 		"unreachable": idp.NewZitadel(gone.URL, token, org),
 	} {
 		_, searchErr := z.LoginNameExists(t.Context(), email)
-		_, methodsErr := z.HasAuthMethod(t.Context(), userID)
+		_, _, methodsErr := z.HasAuthMethod(t.Context(), userID)
 
 		for op, err := range map[string]error{
 			"LoginNameExists": searchErr, "HasAuthMethod": methodsErr,
 			"CreateUser":     z.CreateUser(t.Context(), userID, email, "Ana Silva Costa"),
 			"SendSetupEmail": z.SendSetupEmail(t.Context(), userID),
+			"DeleteUser":     z.DeleteUser(t.Context(), userID),
 		} {
 			if err == nil {
 				t.Errorf("%s: %s succeeded", name, op)

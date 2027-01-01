@@ -7,6 +7,7 @@ import (
 	"encoding/base64"
 	"encoding/hex"
 	"errors"
+	"slices"
 	"time"
 
 	"github.com/mumia/wallet-accountant/internal/sharedkernel"
@@ -110,9 +111,25 @@ type InvitationState struct {
 
 	// ClaimedIssuer and ClaimedSubject are the OIDC identity the Invitation
 	// is claimed for (ADR-0031), or empty: only that identity can redeem it.
+	// ClaimedAt is when it was claimed.
 	ClaimedIssuer  string
 	ClaimedSubject string
+	ClaimedAt      time.Time
+
+	// SupersededClaims are the claims a reissue ended, oldest first, until
+	// their identities are deleted. Nothing can be redeemed with them: they
+	// are kept so that the identities can be found (ADR-0031).
+	SupersededClaims []Claim
 }
+
+// Claim is an identity an Invitation is or was claimed for, and when.
+type Claim struct {
+	Issuer  string    `json:"issuer"`
+	Subject string    `json:"subject"`
+	At      time.Time `json:"at"`
+}
+
+func (c Claim) of(issuer, subject string) bool { return c.Issuer == issuer && c.Subject == subject }
 
 // Claimed reports whether the Invitation is claimed for an identity.
 func (s InvitationState) Claimed() bool { return s.ClaimedSubject != "" }
@@ -120,6 +137,28 @@ func (s InvitationState) Claimed() bool { return s.ClaimedSubject != "" }
 // claimedBy reports whether the Invitation is claimed for this identity.
 func (s InvitationState) claimedBy(issuer, subject string) bool {
 	return s.Claimed() && s.ClaimedIssuer == issuer && s.ClaimedSubject == subject
+}
+
+// UnsettledClaims returns the claims that were neither redeemed nor
+// released and whose identity was not deleted, oldest first.
+func (s InvitationState) UnsettledClaims() []Claim {
+	claims := slices.Clone(s.SupersededClaims)
+	if s.Claimed() && !s.Redeemed() {
+		claims = append(claims, Claim{Issuer: s.ClaimedIssuer, Subject: s.ClaimedSubject, At: s.ClaimedAt})
+	}
+
+	return claims
+}
+
+// EndedClaims returns the unsettled claims that nobody can redeem the
+// Invitation with any more at the given time: it expired or was revoked, or
+// a reissue replaced the code they were made with.
+func (s InvitationState) EndedClaims(at time.Time) []Claim {
+	if s.checkOpen(at) == nil {
+		return slices.Clone(s.SupersededClaims)
+	}
+
+	return s.UnsettledClaims()
 }
 
 // CheckCode returns why the holder of a code with this hash can't use the
@@ -222,6 +261,14 @@ type ReleaseInvitationClaim struct {
 	Subject string
 }
 
+// RecordIdentityDeleted records that the identity of an unsettled claim no
+// longer exists at the OpenID Connect provider. It records nothing if that
+// identity holds no such claim, for example because it was recorded before.
+type RecordIdentityDeleted struct {
+	Issuer  string
+	Subject string
+}
+
 // RevokeInvitation revokes the Invitation while it is unredeemed, whichever
 // member issued it. It judges no expiry: revoking an expired code does no
 // harm.
@@ -234,6 +281,7 @@ func (RedeemInvitation) isInvitationCommand()         {}
 func (RevokeInvitation) isInvitationCommand()         {}
 func (ClaimInvitation) isInvitationCommand()          {}
 func (ReleaseInvitationClaim) isInvitationCommand()   {}
+func (RecordIdentityDeleted) isInvitationCommand()    {}
 
 type (
 	// InvitationEvent is an Invitation's event.
@@ -276,14 +324,24 @@ type (
 	// was claimed for could not be created, so anyone with the code can use
 	// it again.
 	InvitationClaimReleased struct{}
+
+	// InvitationIdentityDeleted is recorded when the identity of a claim
+	// that nobody can redeem any more is gone from the OpenID Connect
+	// provider. It names the identity, because a reissued Invitation can
+	// have had several.
+	InvitationIdentityDeleted struct {
+		Issuer  string `json:"issuer"`
+		Subject string `json:"subject"`
+	}
 )
 
-func (InvitationIssued) isInvitationEvent()        {}
-func (InvitationReissued) isInvitationEvent()      {}
-func (InvitationRedeemed) isInvitationEvent()      {}
-func (InvitationRevoked) isInvitationEvent()       {}
-func (InvitationClaimed) isInvitationEvent()       {}
-func (InvitationClaimReleased) isInvitationEvent() {}
+func (InvitationIssued) isInvitationEvent()          {}
+func (InvitationReissued) isInvitationEvent()        {}
+func (InvitationRedeemed) isInvitationEvent()        {}
+func (InvitationRevoked) isInvitationEvent()         {}
+func (InvitationClaimed) isInvitationEvent()         {}
+func (InvitationClaimReleased) isInvitationEvent()   {}
+func (InvitationIdentityDeleted) isInvitationEvent() {}
 
 // Invitation is the Invitation Decider: the bootstrap Invitation of a Realm
 // in that Realm's scope (ADR-0030), and Invitations to a Household in that
@@ -342,6 +400,12 @@ func decideInvitation(s InvitationState, c InvitationCommand) ([]InvitationEvent
 		}
 
 		return []InvitationEvent{InvitationClaimReleased{}}, nil
+	case RecordIdentityDeleted:
+		if !slices.ContainsFunc(s.UnsettledClaims(), func(cl Claim) bool { return cl.of(c.Issuer, c.Subject) }) {
+			return nil, nil
+		}
+
+		return []InvitationEvent{InvitationIdentityDeleted(c)}, nil
 	case RevokeInvitation:
 		switch {
 		case !s.Issued:
@@ -396,19 +460,35 @@ func evolveInvitation(s InvitationState, e decider.Envelope[InvitationEvent]) In
 		// A reissued recovery Invitation is unredeemed again, with its new
 		// code. Whoever claimed the old code loses the claim with it, so a
 		// claim under a mistyped email doesn't block the Realm's only
-		// bootstrap or recovery Invitation.
+		// bootstrap or recovery Invitation. A claim that was not redeemed is
+		// kept aside, because its identity may be left unused.
+		s.SupersededClaims = s.UnsettledClaims()
 		s.CodeHash, s.ExpiresAt = ev.CodeHash, ev.ExpiresAt
 		s.RedeemedBy, s.RedeemedAt = sharedkernel.NilID, time.Time{}
-		s.ClaimedIssuer, s.ClaimedSubject = "", ""
+		s = s.unclaimed()
 	case InvitationRedeemed:
 		s.RedeemedBy, s.RedeemedAt = ev.UserID, e.Time
 	case InvitationRevoked:
 		s.RevokedAt = e.Time
 	case InvitationClaimed:
-		s.ClaimedIssuer, s.ClaimedSubject = ev.Issuer, ev.Subject
+		s.ClaimedIssuer, s.ClaimedSubject, s.ClaimedAt = ev.Issuer, ev.Subject, e.Time
 	case InvitationClaimReleased:
-		s.ClaimedIssuer, s.ClaimedSubject = "", ""
+		s = s.unclaimed()
+	case InvitationIdentityDeleted:
+		if s.claimedBy(ev.Issuer, ev.Subject) {
+			s = s.unclaimed()
+		}
+
+		s.SupersededClaims = slices.DeleteFunc(slices.Clone(s.SupersededClaims),
+			func(c Claim) bool { return c.of(ev.Issuer, ev.Subject) })
 	}
+
+	return s
+}
+
+// unclaimed returns the state with no current claim.
+func (s InvitationState) unclaimed() InvitationState {
+	s.ClaimedIssuer, s.ClaimedSubject, s.ClaimedAt = "", "", time.Time{}
 
 	return s
 }

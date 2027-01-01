@@ -31,6 +31,9 @@ const (
 	zitadelUserIDExists   = "COMMAND-7yiox1isql"
 	zitadelLoginNameTaken = "V3-DKcYh"
 	zitadelUserNotFound   = "QUERY-Dfbg2"
+	// zitadelNoUserToDelete is what deleting answers instead of
+	// zitadelUserNotFound.
+	zitadelNoUserToDelete = "COMMAND-bd4ir1mblj"
 )
 
 // errOtherOrg is returned when a user with the ID the app chose is in an
@@ -125,18 +128,28 @@ func (z *Zitadel) CreateUser(ctx context.Context, id, email, displayName string)
 }
 
 // HasAuthMethod implements app.IdentityProvisioner.
-func (z *Zitadel) HasAuthMethod(ctx context.Context, id string) (bool, error) {
+func (z *Zitadel) HasAuthMethod(ctx context.Context, id string) (has, exists bool, err error) {
 	var methods struct {
 		Types []string `json:"authMethodTypes"`
 	}
 
-	err := z.call(ctx, "list authentication methods", http.MethodGet,
+	err = z.call(ctx, "list authentication methods", http.MethodGet,
 		"/v2/users/"+url.PathEscape(id)+"/authentication_methods", nil, &methods)
 	if isZitadelError(err, zitadelUserNotFound) {
-		return false, nil
+		return false, false, nil
 	}
 
-	return len(methods.Types) > 0, err
+	return len(methods.Types) > 0, err == nil, err
+}
+
+// DeleteUser implements app.IdentityProvisioner.
+func (z *Zitadel) DeleteUser(ctx context.Context, id string) error {
+	err := z.call(ctx, "delete user", http.MethodDelete, "/v2/users/"+url.PathEscape(id), nil, nil)
+	if isZitadelError(err, zitadelNoUserToDelete) {
+		return nil
+	}
+
+	return err
 }
 
 // SendSetupEmail implements app.IdentityProvisioner. It never asks for the

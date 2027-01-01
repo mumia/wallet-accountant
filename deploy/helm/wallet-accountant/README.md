@@ -117,7 +117,7 @@ The other images the chart runs (the collector's, `collector.image.*`, and the Z
 | `oidc.zitadelSetup.image.*` | `curlimages/curl:8.17.0` | The Job's image |
 | `identityProvisioning.enabled` | `false` | Let people with an Invitation create an account ("Creating accounts", below) |
 | `identityProvisioning.usersOrgId` | `""` | The Zitadel organisation users are created in (`WA_IDP_USERS_ORG_ID`). Required with it. Quote an ID that is all digits |
-| `identityProvisioning.tokenSecret.name`, `.key` | `""`, `pat` | The Secret with the machine user's personal access token (`WA_IDP_PROVISIONING_TOKEN`). Required with it. Only the Deployment that serves the API gets it |
+| `identityProvisioning.tokenSecret.name`, `.key` | `""`, `pat` | The Secret with the machine user's personal access token (`WA_IDP_PROVISIONING_TOKEN`). Required with it. Only the app's Deployments get it, not `migrate` or the operator pods |
 | `identityProvisioning.apiUrl` | the issuer | Zitadel's API (`WA_IDP_API_URL`). It must be the public address: Zitadel builds the emailed link from the address it is called at |
 | `trust.caConfigMap.name`, `.key` | `""`, `ca.crt` | A ConfigMap with an extra CA certificate that the app, `migrate` and the setup Job trust, such as a local mkcert CA |
 | `collector.enabled` | `true` | Run the OpenTelemetry Collector |
@@ -177,6 +177,8 @@ identityProvisioning:
 ```
 
 The app reads the token when it starts, so restart it after changing the Secret.
+
+Once an hour the worker deletes the users it created who never set a password, 7 days after they asked for the account. Those who set one but never joined are kept: after 30 days the gauge `households.identities.never_joined` counts them (`households_identities_never_joined` in Prometheus), and the worker logs their Zitadel user IDs. Alert on it being above 0, then delete the user in Zitadel or send the person a new Invitation.
 
 ## Managed database
 

@@ -122,6 +122,15 @@ func (a Aggregate[S, C, E]) Execute(ctx context.Context, tx *Tx, streamID uuid.U
 	return res, nil
 }
 
+// Load returns the stream's current state, or false when it has no fold. A
+// fold built with an older schema version is rebuilt from the stream, and
+// saved only by the next command.
+func (a Aggregate[S, C, E]) Load(ctx context.Context, tx *Tx, streamID uuid.UUID) (S, bool, error) {
+	fold, stored, err := a.load(ctx, tx, streamID)
+
+	return fold.State, stored > 0, err
+}
+
 // load returns the current fold and the version of the stored row, which
 // the save is conditional on. A fold built with an older schema version is
 // rebuilt from the stream first.

@@ -48,6 +48,18 @@ func NewInvitationAccounts(pool *pgxpool.Pool, provisioner householdsapp.Identit
 		provisioner, issuer, now)
 }
 
+// NewUnusedIdentities builds the worker's households.unused-identities sweep
+// on pool, which connects as wa_app. provisioner and issuer are those
+// NewInvitationAccounts gets, and now is the clock that judges how old a
+// claim is.
+func NewUnusedIdentities(pool *pgxpool.Pool, provisioner householdsapp.IdentityProvisioner, issuer string,
+	now func() time.Time,
+) *householdsapp.UnusedIdentities {
+	return householdsapp.NewUnusedIdentities(eventstore.NewStore(pool, eventstore.WithClock(now)),
+		householdsapp.NewInvitationAggregate(householdspg.InvitationFolds{}), householdspg.Lookups{},
+		provisioner, issuer, now)
+}
+
 // NewRealms builds the Households Realms service, which the bootstrap run
 // mode creates Realms with and the API lists, reads and renames them, and
 // manages their Admissions and Operators with,

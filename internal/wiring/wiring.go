@@ -113,6 +113,11 @@ func Run(ctx context.Context, mode Mode, cfg config.Config, tel *telemetry.Telem
 		return fmt.Errorf("%w for run mode %s: %v", ErrUnexpectedArguments, mode, opts.Args)
 	}
 
+	// Once for both halves of the all run mode.
+	if opts.IdentityProvisioner == nil && slices.Contains([]Mode{ModeAPI, ModeWorker, ModeAll}, mode) {
+		opts.IdentityProvisioner = newIdentityProvisioner(ctx, cfg, tel)
+	}
+
 	switch mode {
 	case ModeAPI:
 		return runAPI(ctx, cfg, tel, opts)
@@ -158,11 +163,6 @@ func runAPI(ctx context.Context, cfg config.Config, tel *telemetry.Telemetry, op
 		now = time.Now
 	}
 
-	provisioner := opts.IdentityProvisioner
-	if provisioner == nil {
-		provisioner = newIdentityProvisioner(ctx, cfg, tel)
-	}
-
 	contexts := NewContexts(pool, now)
 
 	handler, err := httpapi.NewHandler(apiHandler{
@@ -170,7 +170,7 @@ func runAPI(ctx context.Context, cfg config.Config, tel *telemetry.Telemetry, op
 		NotificationHandler: householdshttp.NewNotificationHandler(contexts.Notifications),
 		InvitationHandler:   householdshttp.NewInvitationHandler(contexts.Invitations),
 		InvitationAccountHandler: householdshttp.NewInvitationAccountHandler(
-			NewInvitationAccounts(pool, provisioner, cfg.OIDCIssuer, now), tel.Logger),
+			NewInvitationAccounts(pool, opts.IdentityProvisioner, cfg.OIDCIssuer, now), tel.Logger),
 		ledgerHandler:      ledgerhttp.NewHandler(contexts.Categories),
 		AccountHandler:     ledgerhttp.NewAccountHandler(contexts.Accounts),
 		ConnectionHandler:  ingestionhttp.NewConnectionHandler(contexts.Connections),
@@ -277,7 +277,16 @@ func runWorker(ctx context.Context, cfg config.Config, tel *telemetry.Telemetry,
 		now = time.Now
 	}
 
-	tasks := sweeps(NewContexts(pool, now), tel, opts.SweepInterval)
+	// Off with provisioning: nothing could say which identities are unused.
+	var unused *householdsapp.UnusedIdentities
+	if opts.IdentityProvisioner.Available() {
+		unused = NewUnusedIdentities(pool, opts.IdentityProvisioner, cfg.OIDCIssuer, now)
+	}
+
+	tasks, err := sweeps(NewContexts(pool, now), unused, tel, opts.SweepInterval)
+	if err != nil {
+		return err
+	}
 
 	tel.Logger.InfoContext(ctx, "worker started", "handlers", len(handlers()), "sweeps", len(tasks))
 

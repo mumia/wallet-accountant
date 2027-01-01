@@ -25,11 +25,15 @@ type IdentityProvisioner interface {
 	// returns ErrLoginNameTaken only when no user with id exists and the
 	// email is another user's.
 	CreateUser(ctx context.Context, id, email, displayName string) error
-	// HasAuthMethod reports whether the user has set a credential. A user
-	// who doesn't exist yet has none.
-	HasAuthMethod(ctx context.Context, id string) (bool, error)
+	// HasAuthMethod reports whether the user has set a credential, and
+	// whether the user exists at all. One who doesn't has none.
+	HasAuthMethod(ctx context.Context, id string) (has, exists bool, err error)
 	// SendSetupEmail has the provider email the user a new link to set a
 	// credential, which invalidates the previous one. The link is never
 	// returned.
 	SendSetupEmail(ctx context.Context, id string) error
+	// DeleteUser deletes the user. One who doesn't exist counts as deleted,
+	// but only when the provider says so: a provider that won't tell, for
+	// example because the credentials lack the rights, is an error.
+	DeleteUser(ctx context.Context, id string) error
 }

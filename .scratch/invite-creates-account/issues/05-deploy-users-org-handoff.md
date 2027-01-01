@@ -30,3 +30,9 @@
   - The one Job also sets up the local cluster, so ticket 04 doesn't.
   - MFA is forced for every user of the production Zitadel. Locally only the users org forces it, because the automated sign-ins skip the prompt.
   - The alert from ticket 07 repeats every 4 days, not weekly.
+- 2027-01-01, from ticket 07, **the alert's metric exists.** It needs a chart release with ticket 07.
+  - **The metric** is the gauge `households.identities.never_joined`, with no labels of its own. In Prometheus it should be `households_identities_never_joined`; check the name there first, because it was worked out from the OTLP naming rules and not seen in a cluster. It is sent from the first sweep on, at the worker's start, so 0 is a value and not a gap.
+  - **The rule:** `max(max_over_time(households_identities_never_joined[3h])) > 0`. The range covers a restart while Zitadel is down, when the gauge is missing until a sweep succeeds. The alert then resolves up to 3 hours after the last user is dealt with.
+  - **Repeat:** every 4 days (`repeat_interval: 96h`) on a child route for this alert, instead of every 12 hours.
+  - **Runbook:** find the log line "identity has a credential but never joined" of the last hour. Its `identity_id` is the Zitadel user ID. Delete that user in Zitadel, or send the person a new Invitation. Once the user is deleted, the next sweep records it and the count goes down. The new Invitation has to be redeemed by signing in with the account they have; the count goes down once they join.
+  - With `app.runModes: [api, worker]` both Deployments now get the provisioner's token, so both need a restart after rotating it.

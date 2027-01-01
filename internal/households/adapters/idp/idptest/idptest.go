@@ -25,13 +25,15 @@ type User struct {
 
 // Provider is an in-memory identity provider. It is safe for concurrent use.
 type Provider struct {
-	mu           sync.Mutex
-	users        []User
-	emails       []string
-	createCalls  int
-	failure      error
-	emailFailure error
-	beforeCreate func()
+	mu             sync.Mutex
+	users          []User
+	emails         []string
+	createCalls    int
+	failure        error
+	emailFailure   error
+	beforeCreate   func()
+	afterDelete    func()
+	deleteFailures map[string]error
 }
 
 var _ app.IdentityProvisioner = (*Provider)(nil)
@@ -62,6 +64,27 @@ func (p *Provider) BeforeCreate(fn func()) {
 	defer p.mu.Unlock()
 
 	p.beforeCreate = fn
+}
+
+// AfterDelete runs fn at the end of every successful DeleteUser call.
+func (p *Provider) AfterDelete(fn func()) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+
+	p.afterDelete = fn
+}
+
+// FailDeleting makes deleting the user return err, until it is called with
+// nil.
+func (p *Provider) FailDeleting(id string, err error) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+
+	if p.deleteFailures == nil {
+		p.deleteFailures = map[string]error{}
+	}
+
+	p.deleteFailures[id] = err
 }
 
 // AddUser adds a user the application didn't create.
@@ -147,13 +170,32 @@ func (p *Provider) CreateUser(_ context.Context, id, email, displayName string) 
 }
 
 // HasAuthMethod implements app.IdentityProvisioner.
-func (p *Provider) HasAuthMethod(_ context.Context, id string) (bool, error) {
+func (p *Provider) HasAuthMethod(_ context.Context, id string) (has, exists bool, err error) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 
 	i := p.index(id)
 
-	return i >= 0 && p.users[i].HasCredential, p.failure
+	return i >= 0 && p.users[i].HasCredential, i >= 0, p.failure
+}
+
+// DeleteUser implements app.IdentityProvisioner.
+func (p *Provider) DeleteUser(_ context.Context, id string) error {
+	p.mu.Lock()
+
+	err := errors.Join(p.failure, p.deleteFailures[id])
+	if err == nil {
+		p.users = slices.DeleteFunc(p.users, func(u User) bool { return u.ID == id })
+	}
+
+	after := p.afterDelete
+	p.mu.Unlock()
+
+	if err == nil && after != nil {
+		after()
+	}
+
+	return err
 }
 
 // SendSetupEmail implements app.IdentityProvisioner.
