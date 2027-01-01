@@ -404,7 +404,7 @@ RENOVATE_ENV_EXPECT := \
 	regex:k3s-io/k3s regex:tailscale/tailscale regex:fluxcd/flux2 regex:Deuxfleurs/garage \
 	terraform:flux terraform:http terraform:kubernetes terraform:onepassword terraform:ovh \
 	terraform:proxmox terraform:random terraform:tailscale terraform:tls \
-	flux:otel/opentelemetry-collector-contrib flux:curlimages/curl \
+	flux:otel/opentelemetry-collector-contrib \
 	$(RENOVATE_ENV_TOGETHER)
 
 renovate-check: ## Validate renovate.json here and in ENV_REPO, and dry-run Renovate's lookups in Docker
