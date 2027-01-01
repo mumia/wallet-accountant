@@ -62,6 +62,10 @@ type Lookups interface {
 	// with the Realm and Household it admits to. It may have been redeemed,
 	// revoked or expired since.
 	InvitationByClaim(ctx context.Context, tx *eventstore.Tx, id authn.Identity) (InvitationCode, bool, error)
+	// WithUnsettledClaims returns every Invitation that may have a claim
+	// that was neither redeemed nor released and whose identity was not
+	// deleted. It runs in instance scope.
+	WithUnsettledClaims(ctx context.Context, tx *eventstore.Tx) ([]InvitationCode, error)
 	// UserByIdentity returns the User the OIDC identity registered as.
 	UserByIdentity(ctx context.Context, tx *eventstore.Tx, id authn.Identity) (User, bool, error)
 }

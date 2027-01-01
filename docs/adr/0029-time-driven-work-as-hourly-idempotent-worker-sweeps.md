@@ -9,6 +9,8 @@ Some effects aren't caused by a command or an event, but by time passing: an Occ
 
 The first sweep is `planning.missing-payments` (scheduled-transactions spec): one missing-payment Notification per Overdue Occurrence with no suggested Match.
 
+The second is `households.unused-identities` (ADR-0031), which deletes identities at the OpenID Connect provider. It differs in two ways. It lists Invitations in instance scope and enters the scope of each, instead of visiting every Household. And it records into the Invitation's own stream, where the Decider refuses a second record, instead of a name-based one.
+
 We rejected a **timer per Occurrence** (a scheduled job, or a "due at" row the worker polls for each one): every change of a schedule, Match, Skip or Unskip would have to create, move or cancel timers, and the timers could drift from what the folds say. A sweep reads the folds as they are. We rejected an **external cron** (a Kubernetes CronJob calling the binary or an endpoint): it's one more thing to deploy and secure for self-hosters, and it wouldn't run in `all` or in the tests' harness. We rejected **sweeping more often**: nothing it raises needs to be quicker than an hour, since Occurrences are dated by day. An hour costs one read per Household.
 
 ## Consequences

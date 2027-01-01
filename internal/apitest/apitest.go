@@ -218,6 +218,10 @@ func Start(t testing.TB, opts ...Option) *App {
 	return app
 }
 
+// OwnerURL connects to the application's database as wa_owner, for the few
+// tests that must write what the application can't.
+func (a *App) OwnerURL() string { return a.ownerURL }
+
 // Drain waits until every deferred event handler has handled every event
 // recorded so far, so deferred effects can be asserted without sleeping.
 func (a *App) Drain(t testing.TB) {
@@ -244,6 +248,13 @@ func (a *App) SweepMissingPayments(t testing.TB) int {
 	}
 
 	return raised
+}
+
+// SweepUnusedIdentities runs the worker's households.unused-identities
+// sweep once, on the application's clock and against its IdentityProvider,
+// and returns what it did and its error.
+func (a *App) SweepUnusedIdentities(ctx context.Context) (householdsapp.SweptIdentities, error) {
+	return wiring.SweepUnusedIdentities(ctx, a.appPool, a.IdentityProvider, Issuer, a.now) //nolint:wrapcheck // for tests
 }
 
 // TokenFor returns a bearer token that authenticates as the OIDC identity.

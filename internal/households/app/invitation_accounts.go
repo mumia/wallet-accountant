@@ -98,7 +98,7 @@ func (a *InvitationAccounts) Lookup(ctx context.Context, code string) (Invitatio
 		return status, nil
 	}
 
-	active, err := a.provisioner.HasAuthMethod(ctx, invitation.ClaimedSubject)
+	active, _, err := a.provisioner.HasAuthMethod(ctx, invitation.ClaimedSubject)
 	if err != nil {
 		return InvitationStatus{}, providerFailed(err)
 	}
@@ -174,7 +174,7 @@ func (a *InvitationAccounts) Create(ctx context.Context, code, email, displayNam
 // resume sends the claimant another email, unless they have a credential or
 // were sent one within SetupEmailInterval.
 func (a *InvitationAccounts) resume(ctx context.Context, claimant authn.Identity, email, name string) error {
-	active, err := a.provisioner.HasAuthMethod(ctx, claimant.Subject)
+	active, _, err := a.provisioner.HasAuthMethod(ctx, claimant.Subject)
 	if err != nil {
 		return providerFailed(err)
 	}

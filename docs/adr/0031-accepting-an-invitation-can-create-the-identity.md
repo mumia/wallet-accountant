@@ -34,7 +34,7 @@ The database decides a race between two people who hold the same code, so the lo
 
 | Aggregate | New events (`io.walletaccountant.households.<aggregate>.<event>.v1`) |
 |---|---|
-| Invitation | `invitation.claimed` (OIDC issuer and subject), `invitation.claimreleased`, `invitation.identitydeleted` |
+| Invitation | `invitation.claimed` (OIDC issuer and subject), `invitation.claimreleased`, `invitation.identitydeleted` (OIDC issuer and subject) |
 
 These events are in the Invitation's own scope: Realm scope for bootstrap, recovery and Realm invitations, Household scope for Household invitations (ADR-0030). They carry no `actorid`, because the person who claims has no User yet. The Invitation fold gains the claimed issuer and subject. An instance-scope lookup from issuer and subject to the claimed Invitation, next to the code lookup, is what redeeming without the code reads.
 
@@ -57,17 +57,17 @@ The deploy repo creates the users org, its login policy and the machine user, be
 
 ## Unused identities
 
-A Zitadel user is left behind when someone claims and never finishes, or when the Invitation expires or is revoked after the claim. They can enter no Realm, but they hold a login name and personal data. Every user the app creates has an `invitation.claimed`, so an hourly sweep, `households.unused-identities` (ADR-0029), finds them from the folds. It never lists Zitadel's users, so it can't touch one the app didn't create. It considers claims that were neither redeemed nor released, whose Invitation has expired or been revoked, and whose identity has no User:
+A Zitadel user is left behind when someone claims and never finishes, or when the Invitation expires or is revoked after the claim. They can enter no Realm, but they hold a login name and personal data. Every user the app creates has an `invitation.claimed`, so an hourly sweep, `households.unused-identities` (ADR-0029), finds them from the folds. It never lists Zitadel's users, so it can't touch one the app didn't create. It considers claims that were neither redeemed nor released, whose Invitation has expired or been revoked, and whose identity has no User. A claim that a reissued bootstrap or recovery code ended counts as well: the fold keeps it aside until its identity is deleted. Claims of an issuer other than the configured one are left alone, because this Zitadel would say their users don't exist.
 
 | Zitadel user | What happens |
 |---|---|
 | No authentication method, 7 days after the claim | Deleted in Zitadel, then `invitation.identitydeleted` is recorded |
 | Has one, 30 days after the claim | Kept, and counted in a metric that raises an alert. The operator decides |
-| Already gone from Zitadel | `invitation.identitydeleted` is recorded |
+| Already gone from Zitadel, 7 days after the claim | `invitation.identitydeleted` is recorded |
 
 By 7 days every link is dead: the last one can be sent when the Invitation expires, 24 hours after it was issued, and lives 72 hours. An identity with a password is kept because its owner may be waiting for a new Invitation. Anyone who ever joined has a User, so losing every Admission doesn't delete or report them.
 
-The Zitadel calls run outside any database transaction. If recording fails after a deletion, the next run finds the user gone and records it. The sweep covers Invitations in Realm and in Household scope, and doesn't run when provisioning is off.
+The Zitadel calls run outside any database transaction. If recording fails after a deletion, the next run finds the user gone and records it. The sweep covers Invitations in Realm and in Household scope: the code lookup row marks those with such claims, so it finds them in instance scope and enters only their scopes. It doesn't run when provisioning is off. When a run fails partly, the metric never goes down, so a Zitadel that is down doesn't resolve the alert. A second metric, the time of the last run that succeeded in full, raises an alert when runs keep failing.
 
 ## Configuration
 

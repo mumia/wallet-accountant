@@ -140,8 +140,9 @@ reader URLs, OIDC, OpenTelemetry and extra CAs.
 {{- end }}
 
 {{/*
-Creating identities at the IdP (ADR-0031), for the containers that serve the
-API and no others: the token can create, change and delete app users.
+Creating identities at the IdP (ADR-0031), for the app's Deployments and no
+other pods: the token can create, change and delete app users. The API creates
+them, and the worker deletes those never used.
 */}}
 {{- define "wa.identityProvisioningEnv" -}}
 {{- with .Values.identityProvisioning }}

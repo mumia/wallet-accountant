@@ -49,15 +49,18 @@ func TestIdentityProvisioningConfiguresTheApp(t *testing.T) {
 	}
 }
 
-// The token can delete app users, so only what serves the API gets it.
-func TestOnlyTheAPIGetsTheProvisioningToken(t *testing.T) {
+// The token can delete app users, so only what uses it gets it: the API, and
+// the worker, which deletes the users nobody uses.
+func TestOnlyTheAppGetsTheProvisioningToken(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
 		sets []string
 		want []string
 	}{
 		{nil, []string{"Deployment/wa-wallet-accountant-all"}},
-		{[]string{"app.runModes={api,worker}"}, []string{"Deployment/wa-wallet-accountant-api"}},
+		{[]string{"app.runModes={api,worker}"}, []string{
+			"Deployment/wa-wallet-accountant-api", "Deployment/wa-wallet-accountant-worker",
+		}},
 		{[]string{"operatorPod.mode=bootstrap"}, []string{"Deployment/wa-wallet-accountant-all"}},
 	} {
 		var with []string

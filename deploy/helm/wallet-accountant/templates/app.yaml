@@ -1,7 +1,7 @@
 {{- /*
 The app's Deployments (ADR-0009, ADR-0020): one per run mode in
 app.runModes, by default a single `all`. `all` and `api` serve HTTP behind
-the Service; `worker` forwards events only.
+the Service; `worker` forwards events and runs the sweeps.
 */ -}}
 {{- range $mode := .Values.app.runModes }}
 {{- $serves := ne $mode "worker" }}
@@ -46,10 +46,10 @@ spec:
           args: [{{ $mode | quote }}]
           env:
             {{- include "wa.appEnv" $ | nindent 12 }}
-          {{- if $serves }}
             {{- with (include "wa.identityProvisioningEnv" $) }}
             {{- . | nindent 12 }}
             {{- end }}
+          {{- if $serves }}
           ports:
             - name: http
               containerPort: 8080

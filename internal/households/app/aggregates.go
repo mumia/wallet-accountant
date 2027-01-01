@@ -19,6 +19,9 @@ const (
 	// InvitationClaimReleasedType is for a claim given up because its
 	// identity could not be created (ADR-0031).
 	InvitationClaimReleasedType = "io.walletaccountant.households.invitation.claimreleased.v1"
+	// InvitationIdentityDeletedType is for the identity of a claim that is
+	// gone from the OpenID Connect provider (ADR-0031).
+	InvitationIdentityDeletedType = "io.walletaccountant.households.invitation.identitydeleted.v1"
 
 	UserStreamType     = "households.user"
 	UserRegisteredType = "io.walletaccountant.households.user.registered.v1"
@@ -117,13 +120,14 @@ func NewInvitationAggregate(folds eventstore.FoldStore[domain.InvitationState]) 
 	eventstore.Register[domain.InvitationEvent, domain.InvitationRevoked](codec, InvitationRevokedType)
 	eventstore.Register[domain.InvitationEvent, domain.InvitationClaimed](codec, InvitationClaimedType)
 	eventstore.Register[domain.InvitationEvent, domain.InvitationClaimReleased](codec, InvitationClaimReleasedType)
+	eventstore.Register[domain.InvitationEvent, domain.InvitationIdentityDeleted](codec, InvitationIdentityDeletedType)
 
 	return InvitationAggregate{
 		StreamType:        InvitationStreamType,
 		Decider:           domain.Invitation,
 		Codec:             codec,
 		Folds:             folds,
-		FoldSchemaVersion: 2, // 2: the claim
+		FoldSchemaVersion: 3, // 2: the claim; 3: its time, and superseded claims
 	}
 }
 
