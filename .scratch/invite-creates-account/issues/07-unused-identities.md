@@ -21,7 +21,7 @@
   - recording fails after the deletion, and the next run records it.
 - [ ] `docs/architecture/consistency.md` lists the sweep
 - [ ] `make lint` and `make test-integration` pass
-- [ ] Hand-off to the deploy repo (ticket 05): a Prometheus rule that fires while the gauge is above 0, sent to ntfy about once a week instead of every 12 hours, and a runbook entry: find the user, then delete them in Zitadel or send a new Invitation
+- [ ] Hand-off to the deploy repo (ticket 05): a Prometheus rule that fires while the gauge is above 0, sent to ntfy every 4 days instead of every 12 hours, and a runbook entry: find the user, then delete them in Zitadel or send a new Invitation
 
 ## Comments
 

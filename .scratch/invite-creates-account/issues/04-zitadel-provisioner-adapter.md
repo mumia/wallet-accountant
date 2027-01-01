@@ -26,12 +26,13 @@
 
   When it's off, the disabled provisioner is used.
 - [ ] Chart: an `identityProvisioning` block with `enabled`, `usersOrgId`, `tokenSecret {name, key}` and `apiUrl`. The README says Zitadel needs an active SMTP provider. Update the schema, README and helm tests
-- [ ] Local: `deploy/local` creates the users org, its login policy with forced MFA and a default redirect to the UI's `/invite/done`, and the provisioner machine user, mirroring ticket 05. `make local-smoke` covers "create an account, open the link from the test mailbox, set a password, enroll TOTP, redeem without the code"
+- [ ] Local: the deploy repo's setup Job creates the users org, its login policy, the provisioner machine user and its token's Secret, in the local cluster as in production (ticket 05), so `deploy/local` creates none of them. `make local-smoke` covers "create an account, open the link from the test mailbox, set a password, enroll TOTP, redeem without the code"
 - [ ] The token never appears in logs or telemetry
 - [ ] `make lint`, `make test-integration` and the helm tests pass
 
 ## Comments
 
+- 2027-01-01, decided with the user: one Job in the deploy repo sets up the users org in both clusters, so there is one version of its policy. The merge order between the two repos doesn't matter; a failing smoke run in between is accepted.
 - 2027-01-01, from ticket 02: the adapter implements `app.IdentityProvisioner`, whose comments are the contract. To get right:
   - On a 409 `V3-DKcYh`, check whether our own ID exists before returning `ErrLoginNameTaken`: two API processes can create the same user at once, and the loser may see the conflict on its own login name. `ErrLoginNameTaken` releases the claim.
   - Its errors are logged, so they must never hold the email or the display name, including text copied from Zitadel's responses.
