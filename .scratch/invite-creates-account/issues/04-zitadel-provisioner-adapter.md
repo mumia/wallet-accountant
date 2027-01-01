@@ -6,7 +6,7 @@
 
 **Status:** ready-for-agent
 
-- [ ] **First, try the emailed link** on the local cluster with a test mailbox. Ticket 03 only tried `returnCode`, and the rest here comes from reading Zitadel v4.20.5's code. Check that:
+- [x] **First, try the emailed link** on the local cluster with a test mailbox. Ticket 03 only tried `returnCode`, and the rest here comes from reading Zitadel v4.20.5's code. Check that:
   - `sendCode` with no `urlTemplate` emails a link to the v1 invite page, on the public issuer's address;
   - setting the password marks the email as verified and redirects to `/invite/done`;
   - `ORG_USER_MANAGER` can delete a user in the users org (for ticket 07).
@@ -37,3 +37,13 @@
   - Its errors are logged, so they must never hold the email or the display name, including text copied from Zitadel's responses.
   - Every call needs a timeout: the request waits for it.
   - `wiring.Options.IdentityProvisioner` replaces it in tests; `runAPI` falls back to `idp.Disabled`.
+- 2027-01-01, **the emailed link works: go ahead and build.** Tried on a new local cluster from wallet-accountant-deploy's `main` at `294a356`, which has Mailpit and Zitadel's SMTP provider, so this ticket's wait for the test mailbox is over. Zitadel v4.20.5. Setup as in ticket 05: an org with the fixed ID `wallet-accountant-users`, the login policy from that repo's `docs/invite-account-creation-handoff.md`, and a machine user with only `ORG_USER_MANAGER` there. That user's PAT made every call below, and the cluster was deleted afterwards.
+  - **The link:** `invite_code` with `{"sendCode":{"applicationName":"Wallet Accountant"}}` and no `urlTemplate` sent one email, "Invitation to Wallet Accountant", from "Shire". Its link is `https://auth.localhost:18443/ui/login/user/invite?authRequestID=&code=…&loginname=…&orgID=…&userID=…`. `AddHumanUser` with `email.returnCode` sent no email of its own.
+  - **The password:** setting it on that page answered 302 to `https://wallet.localhost:18443/invite/done`. The email went from unverified to `isVerified: true`, and the authentication methods from none to `PASSWORD`. Only the redirect was checked: nothing serves that page yet.
+  - **Deleting:** `DELETE /v2/users/{id}` answered 200 for a user without a password and for one with. The email and the ID can both be used again afterwards.
+  - **Sending again:** the second email's link works, and the first then says "Code is invalid". Once there is a password, `invite_code` answers 400 `COMMAND-EF34g`.
+  - **A user who doesn't exist:** `GET /v2/users/{id}` and `…/authentication_methods` both answer 404 `QUERY-Dfbg2`, which `HasAuthMethod` must turn into false. Deleting answers 404 `COMMAND-bd4ir1mblj`, which ticket 07's `DeleteUser` must count as success.
+  - **The search misses names taken in other orgs.** User names are unique across the instance, but this token can't see the platform org's users, so `LoginNameExists` answers false for them. `AddHumanUser` then answers 409 `V3-DKcYh`, so these people reach `login-name-taken` by way of a claim and its release, not the pre-check.
+  - **The token's reach:** in the platform org it could not read, create or delete a user (404 `AUTHZ-cdgFk`).
+  - **For the smoke test:** setting the password sends a second email, "Password of user has changed", so pick the message by subject, not the newest one. The invite page can be driven with curl: a GET for the CSRF token and cookie, then a form POST.
+  - **Not tried here:** enrolling the second factor at the first sign-in. Ticket 03 did that, with forced MFA.
