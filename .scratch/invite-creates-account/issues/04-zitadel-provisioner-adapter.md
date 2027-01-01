@@ -12,22 +12,22 @@
   - `ORG_USER_MANAGER` can delete a user in the users org (for ticket 07).
 
   If any of these fails, stop and record it here before building
-- [ ] The adapter follows ticket 03's Answer, except that the invite code is emailed:
+- [x] The adapter follows ticket 03's Answer, except that the invite code is emailed:
   - `AddHumanUser` with our ID and `email.returnCode`, so there's no separate verification email;
   - `CreateInviteCode` with `sendCode` and `applicationName` "Wallet Accountant". Never `returnCode`: Zitadel would mark an unproven address as verified;
   - `GET …/authentication_methods` for `HasAuthMethod`;
   - the `loginNameQuery` search for `LoginNameExists`.
 
   On a retry, a 400 `COMMAND-7yiox1isql` for our own ID counts as success once `GET /v2/users/{id}` confirms the user is in the users org. A 409 `V3-DKcYh` is a taken login name
-- [ ] Configuration, off unless the token and the org ID are both set:
+- [x] Configuration, off unless the token and the org ID are both set:
   - `WA_IDP_PROVISIONING_TOKEN`;
   - `WA_IDP_USERS_ORG_ID`;
   - `WA_IDP_API_URL`, defaulting to the OIDC issuer. It must be the public address, because Zitadel builds the emailed link from the origin it's called at.
 
   When it's off, the disabled provisioner is used.
-- [ ] Chart: an `identityProvisioning` block with `enabled`, `usersOrgId`, `tokenSecret {name, key}` and `apiUrl`. The README says Zitadel needs an active SMTP provider. Update the schema, README and helm tests
+- [x] Chart: an `identityProvisioning` block with `enabled`, `usersOrgId`, `tokenSecret {name, key}` and `apiUrl`. The README says Zitadel needs an active SMTP provider. Update the schema, README and helm tests
 - [ ] Local: `deploy/local` creates the users org, its login policy with forced MFA and a default redirect to the UI's `/invite/done`, and the provisioner machine user, mirroring ticket 05. `make local-smoke` covers "create an account, open the link from the test mailbox, set a password, enroll TOTP, redeem without the code"
-- [ ] The token never appears in logs or telemetry
+- [x] The token never appears in logs or telemetry
 - [ ] `make lint`, `make test-integration` and the helm tests pass
 
 ## Comments
@@ -47,3 +47,10 @@
   - **The token's reach:** in the platform org it could not read, create or delete a user (404 `AUTHZ-cdgFk`).
   - **For the smoke test:** setting the password sends a second email, "Password of user has changed", so pick the message by subject, not the newest one. The invite page can be driven with curl: a GET for the CSRF token and cookie, then a form POST.
   - **Not tried here:** enrolling the second factor at the first sign-in. Ticket 03 did that, with forced MFA.
+- 2027-01-01, **the adapter, its configuration and the chart values are built.** Left: the Local item, which needs the users org, the provisioner's token and the chart values in the env repo's `clusters/local` (ticket 05).
+  - The adapter is `internal/households/adapters/idp/zitadel.go`. Each call to Zitadel has 5 seconds.
+  - **Zitadel's errors are matched by their ID, never by status alone.** It also answers 404 when the token has no rights (`AUTHZ-cdgFk`), and so does the Gateway while Zitadel is down. Taking those for "no such user" would release the claim of someone who has an account. An unknown error is a provider failure, and the claim stands. An upgrade of Zitadel that changes one of the three IDs would show up as 503s.
+  - Zitadel requires a family name, so the display name is split at its first space, and a one-word name is used for both.
+  - With only one of the token and the org ID set, provisioning is off and the app logs a warning. The token is a `config.Secret`, which prints as `[redacted]`.
+  - Only the Deployment that serves the API gets the token: not `worker`, `migrate` or the operator pods.
+  - Tried against the local Zitadel, with the app run on the Mac: the lookup's three states, one email, a resume within the minute, a taken email, a login name of the platform org (claimed, then released), the password through the emailed link, a wrong token (503), and 15 times 6 concurrent creations of one user. The app's logs held no token, email, name, code or user ID. **Not tried:** signing in with a second factor and redeeming without the code, which the smoke test is to cover.

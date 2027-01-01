@@ -98,6 +98,21 @@ func TestBadValuesAreRejected(t *testing.T) {
 			[]string{"collector.pipelines.traces={otlphttp/tempo}"},
 			"otlphttp/tempo",
 		},
+		{
+			"identity provisioning without a users org", withProvisioning(),
+			[]string{"identityProvisioning.usersOrgId="},
+			"/identityProvisioning/usersOrgId",
+		},
+		{
+			"identity provisioning without a token", withProvisioning(),
+			[]string{"identityProvisioning.tokenSecret.name="},
+			"/identityProvisioning/tokenSecret/name",
+		},
+		{
+			"identity provisioning at an address that is not a URL", withProvisioning(),
+			[]string{"identityProvisioning.apiUrl=auth.example.test"},
+			"/identityProvisioning/apiUrl",
+		},
 		{"pipeline with no exporter", ok, []string{"collector.pipelines.traces=null"}, "traces"},
 	}
 	for _, tc := range cases {

@@ -139,6 +139,28 @@ reader URLs, OIDC, OpenTelemetry and extra CAs.
 {{- end }}
 {{- end }}
 
+{{/*
+Creating identities at the IdP (ADR-0031), for the containers that serve the
+API and no others: the token can create, change and delete app users.
+*/}}
+{{- define "wa.identityProvisioningEnv" -}}
+{{- with .Values.identityProvisioning }}
+{{- if .enabled -}}
+- name: WA_IDP_PROVISIONING_TOKEN
+  valueFrom:
+    secretKeyRef:
+      name: {{ .tokenSecret.name }}
+      key: {{ .tokenSecret.key }}
+- name: WA_IDP_USERS_ORG_ID
+  value: {{ .usersOrgId | quote }}
+{{- with .apiUrl }}
+- name: WA_IDP_API_URL
+  value: {{ . | quote }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- end }}
+
 {{/* Volume mounts and volumes for the extra CAs. */}}
 {{- define "wa.caVolumeMounts" -}}
 {{- if .Values.trust.caConfigMap.name }}

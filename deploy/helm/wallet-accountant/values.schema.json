@@ -196,6 +196,31 @@
         }
       }
     },
+    "identityProvisioning": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "usersOrgId": { "type": "string", "pattern": "^[^\\s\"]*$" },
+        "tokenSecret": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "name": { "type": "string" },
+            "key": { "$ref": "#/definitions/nonEmpty" }
+          }
+        },
+        "apiUrl": { "anyOf": [{ "const": "" }, { "$ref": "#/definitions/url" }] }
+      },
+      "if": { "properties": { "enabled": { "const": true } } },
+      "then": {
+        "required": ["usersOrgId", "tokenSecret"],
+        "properties": {
+          "usersOrgId": { "minLength": 1 },
+          "tokenSecret": { "required": ["name"], "properties": { "name": { "$ref": "#/definitions/nonEmpty" } } }
+        }
+      }
+    },
     "trust": {
       "type": "object",
       "additionalProperties": false,

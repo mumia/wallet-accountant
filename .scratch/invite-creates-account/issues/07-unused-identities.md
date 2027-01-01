@@ -28,3 +28,6 @@
 - 2027-01-01, from ticket 02: two gaps to close here.
   - The fold keeps the claim's issuer and subject but not its time, which the 7 and 30 days need: add it, with a `FoldSchemaVersion` bump.
   - Reissuing a bootstrap or recovery Invitation ends its claim, so the fold forgets that identity and the sweep can't find it. Keep superseded claims somewhere the sweep reads, or decide to leave those to the operator.
+- 2027-01-01, from ticket 04:
+  - `DeleteUser` must count only 404 `COMMAND-bd4ir1mblj` as already gone. A token without rights gets a 404 too (`AUTHZ-cdgFk`), and recording `invitation.identitydeleted` for that would leave the user in Zitadel for good.
+  - The chart gives the provisioner's token only to the Deployment that serves the API. With `app.runModes: [api, worker]` the sweep runs in `worker`, which then needs it as well.
