@@ -47,7 +47,7 @@ cleanup() {
 		flux --context "$CTX" get all -A >&2 2>&1 || true
 		$KUBECTL get pods -A >&2 2>&1 || true
 		$KUBECTL -n $NS logs deployment/wallet-accountant-all --tail=40 >&2 2>&1 || true
-		$KUBECTL -n $NS logs job/wallet-accountant-zitadel-setup --tail=40 >&2 2>&1 || true
+		$KUBECTL -n zitadel logs job/zitadel-public-clients --tail=40 >&2 2>&1 || true
 	fi
 	if [ -n "${SMOKE_KEEP:-}" ]; then
 		echo "smoke: SMOKE_KEEP is set; the cluster is kept" >&2
